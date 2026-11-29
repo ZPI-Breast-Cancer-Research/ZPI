@@ -20,9 +20,13 @@ liczby, polecenia) jest w `workers/extraction/experiments/EXPERIMENTS.md`, oblic
 
 | model | dokładność pól (`real`) | mocna strona | słaba strona | s / opis |
 |---|---|---|---|---|
-| Bielik 4.5B | 0,71 [0,66; 0,77] | węzły chłonne, niepewność najlepiej wskazuje błędy | przekłamuje przepisywany tekst | 47 |
-| Qwen3-4B | 0,75 [0,66; 0,83] | wierne cytaty, BI-RADS wniosku 12/12, większość pól | pomija prawidłowe węzły | 25 |
-| Gemma 3 4B | 0,70 [0,66; 0,75] | – | tworzy nadmiar zmian | 90 |
+| Bielik 4.5B | 0,74 [0,69; 0,80] | węzły chłonne, niepewność najlepiej wskazuje błędy | przekłamuje przepisywany tekst | 47 |
+| Qwen3-4B | 0,77 [0,69; 0,86] | wierne cytaty, BI-RADS wniosku 12/12, większość pól | pomija prawidłowe węzły | 25 |
+| Gemma 3 4B | 0,74 [0,69; 0,79] | – | tworzy nadmiar zmian | 90 |
+
+Ocena mierzy to, czego używa formularz weryfikacji: typ zmiany porównywany jest po rodzaju
+(zmiana ogniskowa, torbiel, zwapnienia, zaburzenie architektoniki), a pewność połączenia
+obserwacji, której formularz nie pokazuje, nie wlicza się do wyniku.
 
 ## Wnioski i obserwacje
 
@@ -35,9 +39,10 @@ liczby, polecenia) jest w `workers/extraction/experiments/EXPERIMENTS.md`, oblic
    niż o tym, który model jest lepszy.
 3. **Polski model nie wygrał z założenia.** Bielik rozumie strukturę opisu (węzły), ale słabiej
    przepisuje tekst dosłownie, a tego wymaga schemat (cytaty, lokalizacje, tekst wniosku).
-4. **Część błędów to konwencja złotego standardu, nie modelu.** Przykład: zwapnienia
-   niewspomniane w opisie (`null` czy `false`). Takie przypadki trzeba ustalić z radiologiem i
-   zapisać w prompcie.
+4. **Konwencję wyznacza to, jak wynik jest używany.** Pola tak/nie: `true`, gdy opis cechę
+   stwierdza; `false`, gdy jej zaprzecza; `null`, gdy o niej milczy. Formularz pokazuje wtedy
+   puste pole, zamiast faktu, którego w opisie nie ma. Złoty standard trzyma się tej reguły,
+   modele często wpisują `false` tam, gdzie opis milczy.
 5. **Dane syntetyczne są użyteczne, ale łatwiejsze.** Dają o 4–9 pp wyższe wyniki, ale
    odtwarzają te same błędy i podobny ranking. Nadają się do szybkiego testowania poprawek, nie do
    oceny końcowej. Ich skany są czystsze od prawdziwych (CER OCR 1,1% wobec 3,8%).
@@ -50,6 +55,8 @@ liczby, polecenia) jest w `workers/extraction/experiments/EXPERIMENTS.md`, oblic
 |---|---|
 | LLM tylko lokalnie | dane medyczne nie opuszczają infrastruktury |
 | kwantyzacja Q6_K dla wszystkich modeli | Bielik q8_0 z kontekstem 8k nie mieści się w 6 GB VRAM; równe warunki porównania |
+| ocena według formularza weryfikacji | metryka ma mierzyć to, co trafia do lekarza: typ zmiany po rodzaju, pola niewidoczne w formularzu poza wynikiem |
+| jedna konwencja pól tak/nie: `null`, gdy opis milczy | system przenosi dane z opisu, nie dopowiada; puste pole jest widoczne dla lekarza |
 | Gemma 3 4B odrzucona | nadmiar zmian, najsłabsza na danych syntetycznych, najwolniejsza |
 | wybór Bielik – Qwen3 odłożony | brak istotnej różnicy w dokładności; oba błędy wyglądają na naprawialne |
 
@@ -61,4 +68,4 @@ liczby, polecenia) jest w `workers/extraction/experiments/EXPERIMENTS.md`, oblic
 | reguła o dosłownym przepisywaniu naprawi Bielika | ponowne porównanie; Bielik wygrywa korelacją niepewności z błędami, ważną dla kolejki weryfikacji |
 | żadna poprawka promptu nie wystarczy | większy model (np. Bielik 11B) na mocniejszym sprzęcie albo serwerze uczelni |
 | z weryfikacji w aplikacji uzbiera się kilkaset poprawionych opisów | fine-tuning LoRA wybranego modelu; do tego czasu rozbudowa danych syntetycznych |
-| konwencje złotego standardu zostaną ustalone z radiologiem | aktualizacja złotego standardu i promptu, ponowna ocena |
+| radiolog uzna, że brak wzmianki w opisie MMG oznacza brak cechy | zmiana konwencji na `false`, aktualizacja złotego standardu i promptu, ponowna ocena |

@@ -27,6 +27,18 @@ Differences of a few points are noise until confidence intervals are added (queu
 Records with a different `gold_sha` were scored against another version of the ground truth and
 are not directly comparable.
 
+## Gold conventions
+
+What the ground truth (and the model) writes where a report can be read in more than one way.
+The scores measure what the review form uses (`frontend/src/review/rows.ts`).
+
+| Case | Convention | Why |
+|---|---|---|
+| Yes/no fields (`piersi.*` flags, `skora.naciek`, `naciek_skory`, `wezel.patologiczne`) | `true` – the report states it; `false` – it denies it („bez”, „nie stwierdza się”); `null` – it does not mention it. Prompt rule 5 | The form shows `null` as empty: „the report is silent” stays visible to the doctor instead of a `false` the report never said. Checked: the gold has `false` only where the text mentions the feature |
+| „Doły pachowe bez cech patologii” | A node with `patologiczne: false`, side `obustronnie` when no side is given. Prompt rules 6, 9 | The form shows every node with its place and „pathological”; a normal node tells „assessed, normal” apart from „not assessed” |
+| `obserwacja.typ` | Copied from the text; **scored by kind** (`lesion_type`: mass, cyst, calcifications, distortion, other) | The form keeps only the kind, decides from it which fields to show, and writes a normalised name when the doctor corrects it |
+| `polaczenie_obserwacji.pewne` | `true` only when the report links the observations explicitly. Prompt rule 8 | Not shown in the form: listed per field, left out of the pooled scores (`DIAGNOSTIC_FIELDS`) |
+
 ## Before measurements (not measured)
 
 State reached before the ground truth existed; changes were judged by reading outputs and the
@@ -61,8 +73,8 @@ so the prompt experiments below run on both.
 | 007 | Bigger / other model (e.g. Bielik 11B) | Upper bound for prompt-only work |
 | 008 | `normal-nodes` – rule: „doły pachowe bez cech patologii” is a node with `patologiczne: false` | Qwen3 `wezly_f1` up (it lists 15/33 nodes); deciding for the model choice |
 | 009 | `verbatim-diacritics` – rule: copy values letter by letter, with Polish characters | Bielik's words outside the source text (4%) down; `wniosek.tekst`, `lokalizacje` up |
-| 010 | `calcifications-null` – rule: `zwapnienia: null` when the report does not mention them | Spurious `piersi.zwapnienia` (models write `false`) down; first agree the convention with the gold |
-| 011 | `polaczenie-explicit` – stronger rule / example for `polaczenie_obserwacji.pewne` | `pewne: true` without an explicit link (10/14 on synthetic) down |
+| 010 | `flags-null` – yes/no fields: repeat the null rule in the schema descriptions / few-shot | Spurious `false` in `piersi.zwapnienia` (38/60 on synthetic) and other flags down; the convention is settled (see Gold conventions) |
+| 011 | `polaczenie-explicit` – stronger rule / example for `polaczenie_obserwacji.pewne` | Low priority: the field is not shown in the review form and is out of the pooled scores |
 
 Commands for 001 and 002 (LM Studio running, model loaded):
 
@@ -83,6 +95,19 @@ python -m workers.extraction experiment baseline-ocr --input data/reports --note
 - **Decision:** kept / reverted – why
 -->
 
+### `scoring-form-fields` – 2026-11-29 (scoring change, no model run)
+- **Hypothesis:** the scores penalise differences the review form does not see, which hides the
+  differences it does see.
+- **Change:** `obserwacja.*.typ` compared by kind of lesion (same patterns as the form's
+  `lesionType`) instead of verbatim text; `zmiana.polaczenie_obserwacji.pewne` kept per field but
+  left out of the pooled and per-document scores. Re-scored the cached `llm-comparison`
+  predictions.
+- **Result (`real`):** `field_accuracy` Bielik 0.711 → 0.741 [0.688, 0.799], Qwen3 0.745 → 0.770
+  [0.686, 0.861], Gemma 0.702 → 0.740 [0.692, 0.786]. `obserwacja.usg.typ` Bielik 0.38 → 0.85,
+  Qwen3 0.57 → 0.93, Gemma 0.44 → 0.94; `obserwacja.mammografia.typ` Bielik still the lowest
+  (0.57). Which differences are significant did not change.
+- **Decision:** kept. Scores from before this change are not comparable with later ones.
+
 ### `repeat-penalty` – 2026-11-29 (ad hoc script, no run record)
 - **Hypothesis:** Bielik's corrupted copies („mikrozwwapnień”) come from LM Studio's default repeat
   penalty – the client sends only `temperature: 0`.
@@ -102,7 +127,7 @@ python -m workers.extraction experiment baseline-ocr --input data/reports --note
   structured output, context 8192. Bielik 4.5B v3.0 Q6_K, Qwen3-4B-Instruct-2507 Q6_K,
   Gemma 3 4B Q6_K (GPU offload 0.8: its times are not comparable). Paired bootstrap over
   documents, 10 000 resamples, 95% percentile intervals.
-- **Result (`real`, 12 reports):**
+- **Result (`real`, 12 reports; scoring before `scoring-form-fields`, re-scored there):**
 
   | model | field_accuracy | zmiany_f1 | wezly_f1 | wniosek.birads | uncertainty ρ | s / report |
   |---|---|---|---|---|---|---|
