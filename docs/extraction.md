@@ -3,7 +3,8 @@
 Podsumowanie części badawczej ekstrakcji do raportu końcowego: najważniejsze wyniki, wnioski,
 decyzje i decyzje możliwe w przyszłości. Pełna baza wiedzy (hipotezy, konfiguracje, wszystkie
 liczby, polecenia) jest w `workers/extraction/experiments/EXPERIMENTS.md`, obliczenia w
-`notebook/03_llm_comparison.ipynb`.
+`notebook/03_llm_comparison.ipynb` (porównanie modeli) i `notebook/05_postprocessing.ipynb`
+(poprawki po modelu).
 
 ## Punkt wyjścia
 
@@ -23,6 +24,16 @@ liczby, polecenia) jest w `workers/extraction/experiments/EXPERIMENTS.md`, oblic
 | Bielik 4.5B | 0,74 [0,69; 0,80] | węzły chłonne, niepewność najlepiej wskazuje błędy | przekłamuje przepisywany tekst | 47 |
 | Qwen3-4B | 0,77 [0,69; 0,86] | wierne cytaty, BI-RADS wniosku 12/12, większość pól | pomija prawidłowe węzły | 25 |
 | Gemma 3 4B | 0,74 [0,69; 0,79] | – | tworzy nadmiar zmian | 90 |
+
+Po porównaniu sprawdzono dwa sposoby naprawy błędów systematycznych:
+
+| poprawka | Qwen3: węzły F1 | Bielik: słowa spoza tekstu OCR | efekt |
+|---|---|---|---|
+| reguły w prompcie (v7) | 0,54 → 0,46 | 4,4% → 5,5% | brak |
+| reguły w kodzie po modelu | 0,46 → **0,81** | 5,5% → **0,4%** | istotny |
+
+Po poprawkach w kodzie dokładność pól na prawdziwych opisach: Qwen3 0,79, Bielik 0,74. Żadna
+różnica między nimi nie jest istotna, także w węzłach (wcześniej Bielik był istotnie lepszy).
 
 Ocena mierzy to, czego używa formularz weryfikacji: typ zmiany porównywany jest po rodzaju
 (zmiana ogniskowa, torbiel, zwapnienia, zaburzenie architektoniki), a pewność połączenia
@@ -46,7 +57,16 @@ obserwacji, której formularz nie pokazuje, nie wlicza się do wyniku.
 5. **Dane syntetyczne są użyteczne, ale łatwiejsze.** Dają o 4–9 pp wyższe wyniki, ale
    odtwarzają te same błędy i podobny ranking. Nadają się do szybkiego testowania poprawek, nie do
    oceny końcowej. Ich skany są czystsze od prawdziwych (CER OCR 1,1% wobec 3,8%).
-6. **Sprzęt jest realnym ograniczeniem badań.** Konsumencki laptop nie wytrzymywał długiego
+6. **Małe modele nie słuchają dodatkowych reguł.** Trzy nowe reguły w prompcie nie zmieniły
+   żadnego z błędów, choć przykład w prompcie pokazywał dokładnie pomijany przypadek. Te same
+   błędy usunęły proste reguły w kodzie: dopisanie prawidłowego węzła ze zdania o dołach
+   pachowych i podmiana przekłamanego tekstu na najbliższy fragment tekstu z OCR. Dla modeli tej
+   wielkości poprawki w kodzie są skuteczniejsze niż dopisywanie instrukcji.
+7. **Wynik po poprawkach jest optymistyczny.** Reguły powstały po obejrzeniu błędów na tych samych
+   12 opisach, na których są oceniane, a dane syntetyczne powtarzają te same formułki. Za regułami
+   przemawia to, że wszystkie dopisane węzły są poprawne i że korzystają tylko z ogólnych
+   sformułowań i tekstu źródłowego. Rozstrzygający będzie test na nowych opisach.
+8. **Sprzęt jest realnym ograniczeniem badań.** Konsumencki laptop nie wytrzymywał długiego
    obciążenia GPU. Obliczenia muszą zapisywać postęp po każdym opisie.
 
 ## Podjęte decyzje
@@ -58,14 +78,18 @@ obserwacji, której formularz nie pokazuje, nie wlicza się do wyniku.
 | ocena według formularza weryfikacji | metryka ma mierzyć to, co trafia do lekarza: typ zmiany po rodzaju, pola niewidoczne w formularzu poza wynikiem |
 | jedna konwencja pól tak/nie: `null`, gdy opis milczy | system przenosi dane z opisu, nie dopowiada; puste pole jest widoczne dla lekarza |
 | Gemma 3 4B odrzucona | nadmiar zmian, najsłabsza na danych syntetycznych, najwolniejsza |
-| wybór Bielik – Qwen3 odłożony | brak istotnej różnicy w dokładności; oba błędy wyglądają na naprawialne |
+| prompt v7 zostaje | bez wpływu na wynik, ale zapisuje konwencje złotego standardu |
+| błędy systematyczne poprawiane w kodzie po modelu | reguły w prompcie nie działały, reguły w kodzie tak |
+| **Qwen3-4B wybrany (wstępnie)** | po poprawkach nie jest istotnie gorszy w niczym, 1,5–2× szybszy, wiernie przepisuje tekst bez poprawek; nie jest wykazany jako lepszy |
+| Bielik 4.5B modelem zapasowym | lepiej wskazuje swoje błędy niepewnością (ważne dla kolejki weryfikacji) |
 
 ## Możliwe przyszłe decyzje
 
 | jeśli… | to… |
 |---|---|
-| reguła o prawidłowych węzłach naprawi Qwen3 | **Qwen3 modelem produkcyjnym** (obecny kierunek): 2× szybszy, wierne cytaty |
-| reguła o dosłownym przepisywaniu naprawi Bielika | ponowne porównanie; Bielik wygrywa korelacją niepewności z błędami, ważną dla kolejki weryfikacji |
-| żadna poprawka promptu nie wystarczy | większy model (np. Bielik 11B) na mocniejszym sprzęcie albo serwerze uczelni |
+| test na nowych prawdziwych opisach potwierdzi wynik | Qwen3 zostaje modelem produkcyjnym na stałe |
+| na nowych opisach Bielik okaże się istotnie lepszy albo reguły przestaną działać | powrót do Bielika z poprawką tekstu; reguły do przeglądu |
+| kolejność kolejki weryfikacji okaże się ważniejsza niż szybkość | ponowne rozważenie Bielika (lepsza korelacja niepewności z błędami) |
+| reguły w kodzie nie wystarczą na nowych opisach | większy model (np. Bielik 11B) na mocniejszym sprzęcie albo serwerze uczelni |
 | z weryfikacji w aplikacji uzbiera się kilkaset poprawionych opisów | fine-tuning LoRA wybranego modelu; do tego czasu rozbudowa danych syntetycznych |
 | radiolog uzna, że brak wzmianki w opisie MMG oznacza brak cechy | zmiana konwencji na `false`, aktualizacja złotego standardu i promptu, ponowna ocena |
