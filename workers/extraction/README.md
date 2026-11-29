@@ -22,8 +22,10 @@ photo of a report → orientation → OCR → local LLM → JSON with warnings.
 
 ### 1. LLM server (LM Studio)
 
-1. *Discover* → `Bielik-4.5B-v3.0-Instruct-GGUF` (speakleash) → download **q8_0** (~4.8 GB, fits a
-   6 GB GPU).
+1. *Discover* → `second-state/Bielik-4.5B-v3.0-Instruct-GGUF` → download **Q6_K** (~3.9 GB).
+   The official speakleash repo has only q8_0, which with an 8k context needs ~6 GB of VRAM and
+   does not fit a 6 GB GPU. Keep a single quantisation downloaded, so the model id stays
+   `bielik-4.5b-v3.0-instruct`.
 2. *Developer* → select the model → *Load* settings:
    - **Context Length** `8192` (the model's maximum; the prompt + report + answer need ~6k tokens),
    - **GPU Offload** max (all layers on the GPU),
