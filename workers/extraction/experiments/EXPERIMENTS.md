@@ -45,22 +45,30 @@ names the lesion – expect a low `zmiana.birads` score in the baseline.
 
 ## Queue
 
+Bielik 4.5B q8_0 does not fit a 6 GB GPU with an 8k context; the experiments run on **Q6_K**
+(second-state). Model choice is open between Bielik and Qwen3-4B (see `llm-comparison` in the log),
+so the prompt experiments below run on both.
+
 | # | Experiment | Hypothesis |
 |---|---|---|
-| 001 | `baseline` – Bielik 4.5B q8_0, prompt v6, schema 3, 1 few-shot, structured, transcripts | Reference point for the LLM alone |
+| 001 | `baseline` – Bielik 4.5B Q6_K, prompt v6, schema 4, 1 few-shot, structured, transcripts | Reference point for the LLM alone |
 | 002 | `baseline-ocr` – same, `--input data/reports` | Gap to 001 = cost of OCR; CER shows how bad OCR is |
-| – | Confidence intervals in `eval` (bootstrap over documents) | Infrastructure, not a model change: tells which later differences are real |
+| – | Confidence intervals in `eval` (bootstrap over documents) | Done in notebook 03 (paired bootstrap); still missing in the `eval` CLI |
 | 003 | `few-shot-0` | Does the example help or only cost context? |
 | 004 | `no-structured` | Does enforcing the JSON schema change accuracy (not only parse failures)? |
-| 005 | `few-shot-birads` – few-shot example takes lesion BI-RADS from the conclusion | `zmiana.birads` up, nothing else down |
+| 005 | `few-shot-birads` – few-shot example takes lesion BI-RADS from the conclusion | `zmiana.birads` up, nothing else down (all three models miss it in llm-comparison) |
 | 006 | `schema-4-wnioski` – `wnioski: list[Wniosek]` | 6/12 reports have several conclusion lines; the single `wniosek` loses recommendations |
 | 007 | Bigger / other model (e.g. Bielik 11B) | Upper bound for prompt-only work |
+| 008 | `normal-nodes` – rule: „doły pachowe bez cech patologii” is a node with `patologiczne: false` | Qwen3 `wezly_f1` up (it lists 15/33 nodes); deciding for the model choice |
+| 009 | `verbatim-diacritics` – rule: copy values letter by letter, with Polish characters | Bielik's words outside the source text (4%) down; `wniosek.tekst`, `lokalizacje` up |
+| 010 | `calcifications-null` – rule: `zwapnienia: null` when the report does not mention them | Spurious `piersi.zwapnienia` (models write `false`) down; first agree the convention with the gold |
+| 011 | `polaczenie-explicit` – stronger rule / example for `polaczenie_obserwacji.pewne` | `pewne: true` without an explicit link (10/14 on synthetic) down |
 
 Commands for 001 and 002 (LM Studio running, model loaded):
 
 ```powershell
 $env:LLM_MODEL = "bielik-4.5b-v3.0-instruct"
-python -m workers.extraction experiment baseline --note "reference: Bielik 4.5B q8_0, prompt v6, schema 3, 1 few-shot, structured, transcripts"
+python -m workers.extraction experiment baseline --note "reference: Bielik 4.5B Q6_K, prompt v6, schema 4, 1 few-shot, structured, transcripts"
 python -m workers.extraction experiment baseline-ocr --input data/reports --note "reference with OCR: same config on the scans"
 ```
 
@@ -75,4 +83,57 @@ python -m workers.extraction experiment baseline-ocr --input data/reports --note
 - **Decision:** kept / reverted – why
 -->
 
-No measured experiments yet.
+### `repeat-penalty` – 2026-11-29 (ad hoc script, no run record)
+- **Hypothesis:** Bielik's corrupted copies („mikrozwwapnień”) come from LM Studio's default repeat
+  penalty – the client sends only `temperature: 0`.
+- **Change:** `repeat_penalty: 1.0` in the request; 6 synthetic reports with the most words outside
+  the source text, plus 2 reruns with default sampling as a control.
+- **Result:** words outside the source text 5, 6, 2, 3, 1, 1 vs 5, 4, 3, 3, 2, 2 before; control
+  5 and 6 (cached run: 5 and 4). No effect. The errors are the model's own: lost Polish characters
+  („chlonny”, „echogenicznosci”), typos („nacikająca”), added words („złośliwości”). Runs are not
+  fully repeatable at `temperature: 0`.
+- **Decision:** penalty left at the server default. Next: 009 `verbatim-diacritics` (the ASCII keys
+  of the schema may push Bielik towards writing without Polish characters).
+
+### `llm-comparison` – 2026-11-29 (notebook 03, no run record)
+- **Hypothesis:** among local ~4B models that fit 6 GB of VRAM, the Polish Bielik extracts Polish
+  MMG/USG reports best.
+- **Change:** same OCR text (PaddleOCR) for every model; prompt v6, schema 4, 1 few-shot,
+  structured output, context 8192. Bielik 4.5B v3.0 Q6_K, Qwen3-4B-Instruct-2507 Q6_K,
+  Gemma 3 4B Q6_K (GPU offload 0.8: its times are not comparable). Paired bootstrap over
+  documents, 10 000 resamples, 95% percentile intervals.
+- **Result (`real`, 12 reports):**
+
+  | model | field_accuracy | zmiany_f1 | wezly_f1 | wniosek.birads | uncertainty ρ | s / report |
+  |---|---|---|---|---|---|---|
+  | Bielik | 0.711 [0.656, 0.770] | 0.700 [0.553, 0.875] | 0.807 [0.702, 0.917] | 0.833 | 0.467 | 47 |
+  | Qwen3 | 0.745 [0.664, 0.834] | 0.718 [0.600, 0.848] | 0.542 [0.286, 0.746] | 1.000 | 0.302 | 25 |
+  | Gemma | 0.702 [0.659, 0.746] | 0.471 [0.319, 0.609] | 0.759 [0.667, 0.875] | 0.583 | 0.364 | 90 |
+
+  No significant difference in `field_accuracy` on `real`; on `synthetic` (30) Bielik and Qwen3
+  beat Gemma (+0.07, +0.08), not each other. Significant on both sets: Bielik > Qwen3 in nodes
+  (+0.28 / +0.51). Bielik, Qwen3 > Gemma in lesions on `real` (+0.23 borderline, +0.25).
+  Systematic errors: Qwen3 drops normal nodes (15/33 predicted, 13 matched); Gemma splits
+  lesions (61 predicted for 24 gold); Bielik corrupts copied text (4% of words not in the source,
+  Qwen3 0.3%), which costs it `wniosek.tekst` (0.33 vs 0.83) and `lokalizacje`. Qwen3 is better
+  in most single fields; Bielik's lead comes from nodes. Synthetic reports are 4–9 pp easier but
+  reproduce each model's errors.
+
+  Weakest fields, all models: `zmiana.polaczenie_obserwacji.pewne` (0.00–0.25: `true` without an
+  explicit link), `zmiana.birads` (0.38–0.62: missed when the BI-RADS is only in the conclusion),
+  `obserwacja.usg.typ` (0.38–0.57: generic „zmiana ogniskowa” instead of the quote),
+  `piersi.zwapnienia` (0.54–0.62: gold `null` when the report is silent, models write `false` –
+  a gold convention to settle, 38/60 cases on synthetic). `obserwacje_f1` counts observations of
+  matched lesions only, so its denominator differs per model: not comparable across models.
+
+  OCR input (PaddleOCR PP-OCRv6 medium, CPU): `real` CER 0.038, bag-of-words WER 0.040, worst
+  0.111, 132 s/page; `synthetic` CER 0.011, WER 0.043, worst 0.038, 65 s/page – the synthetic
+  scans are too clean.
+
+  Run conditions: RTX 4050 Laptop 6 GB, LM Studio llama.cpp CUDA 12 runtime 2.14.0. The laptop
+  hung several times under sustained load (`VIDEO_TDR_FAILURE`, later the GPU dropped off the PCIe
+  bus at 84 °C / 45 W); the notebook now writes each result with `fsync`, pauses to cool down and
+  logs the GPU every 5 s (`gpu__*.csv`).
+- **Decision:** Gemma dropped. Choice between Bielik and Qwen3 deferred until 008 and 009; leaning
+  to Qwen3 (faster, faithful copies, its weakness looks fixable in the prompt). Summary for the
+  project report: `docs/extraction.md`.
