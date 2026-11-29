@@ -16,6 +16,8 @@ from patients.orthanc_client import OrthancClient
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
+from segmentation.approval import approve_corrected_seg, approve_mask_in_case, reopen_mask
+from segmentation.approval import approve_mask as approve_segmentation_mask
 from segmentation.models import SegmentationResult
 from users.permissions import require_permission
 
@@ -150,9 +152,18 @@ def _main_lesion(report: dict):
     return max(lesions, key=rank)
 
 
+def _correction_saving(segmentation) -> bool:
+    """A corrected mask the worker has not converted yet (ADR 0004).
+
+    Until then ``measurements`` still hold the numbers of the model's mask; the worker replaces
+    them with the corrected mask's when it sets ``accepted_path``.
+    """
+    return segmentation.status == StatusChoices.CORRECTED and not segmentation.accepted_path
+
+
 def _mask_measurements(segmentation) -> dict | None:
-    """Measurements the worker stored for the model mask. A corrected mask has none yet (#25)."""
-    if segmentation is None or segmentation.status == StatusChoices.CORRECTED:
+    """Measurements of the mask on screen; none while a correction is still being saved."""
+    if segmentation is None or _correction_saving(segmentation):
         return None
     return segmentation.measurements
 
@@ -160,8 +171,8 @@ def _mask_measurements(segmentation) -> dict | None:
 def _overview_measurements(segmentation) -> dict | None:
     """What the overview shows as "Pomiary z segmentacji" (frontend/src/lesion-overview/api.ts).
 
-    The worker measures the model's mask. For a mask approved without changes that is the approved
-    mask; a corrected one is not measured yet (#25), so the model's numbers stand in and say so.
+    The worker measures the model's mask, and a corrected one once it has converted it. While a
+    correction is being saved the model's numbers stand in and say so.
     """
     measured = (segmentation.measurements if segmentation else None) or {}
     size = _largest_mm(measured)
@@ -169,7 +180,7 @@ def _overview_measurements(segmentation) -> dict | None:
         return None
     total = measured["volume_ml"]
     return {
-        "source": "model" if segmentation.status == StatusChoices.CORRECTED else "approved",
+        "source": "model" if _correction_saving(segmentation) else "approved",
         # measurements stored before the largest part was measured have the one volume only
         "largest": {"sizeMm": size, "volumeMl": measured.get("largest_volume_ml", total)},
         "totalMl": total,
@@ -316,10 +327,10 @@ def _result_shape(extraction, *, outcome, data, error, source) -> dict:
             "ocr_mean_confidence": extraction.ocr_confidence,
             "orientation_detector": ocr_settings.get("orientation"),
             "page_rotations": extraction.page_rotations or [],
-            # the LLM and the prompt belong to the extraction version (#118)
+            # the LLM and the prompt belong to the extraction version the report was run with
             "llm_provider": "",
-            "llm_model": model.name if model else "",
-            "prompt_version": "",
+            "llm_model": model.llm_model if model else "",
+            "prompt_version": model.prompt_version if model else "",
             "schema_version": extraction.schema_version or "",
         },
         "attempts": extraction.attempts or 0,
@@ -400,20 +411,6 @@ def _audit_object(study) -> str:
 
 def _mask_detail(mask_choice) -> str:
     return "corrected" if mask_choice == "corrected" else "no changes"
-
-
-def _approve_mask(segmentation, new_status, user) -> bool:
-    """Approve the model mask if it waits for review; True when it changed."""
-    if not segmentation or segmentation.status not in [
-        StatusChoices.COMPLETED,
-        StatusChoices.REJECTED,
-    ]:
-        return False
-    segmentation.status = new_status
-    segmentation.accepted_by = user
-    segmentation.accepted_at = timezone.now().date()
-    segmentation.save()
-    return True
 
 
 def _reopen(result) -> bool:
@@ -575,7 +572,6 @@ def approve_case(request, study_id):
     study = get_object_or_404(Study, orthanc_path=study_id)
     payload = request.data
     mask_choice = payload.get("mask", "confirmed")
-    new_status = StatusChoices.APPROVED if mask_choice == "confirmed" else StatusChoices.CORRECTED
 
     with transaction.atomic():
         segmentation = (
@@ -587,7 +583,9 @@ def approve_case(request, study_id):
         Study.objects.select_for_update().get(pk=study.pk)  # one manual form at a time
         extraction = ExtractionResult.objects.select_for_update().filter(study=study).active()
 
-        approved_mask = _approve_mask(segmentation, new_status, request.user)
+        approved_mask = approve_mask_in_case(
+            segmentation, request.user, corrected=mask_choice == "corrected"
+        )
         approved_form = bool(extraction) and extraction.status in [
             StatusChoices.COMPLETED,
             StatusChoices.REJECTED,
@@ -597,41 +595,46 @@ def approve_case(request, study_id):
         elif extraction is None:
             approved_form = _manual_report(study, payload, request.user) is not None
 
-    if approved_mask:
-        record_audit(
-            request,
-            kind="mask_approved",
-            object=_audit_object(study),
-            detail=_mask_detail(mask_choice),
-        )
-    if approved_form:
-        record_audit(
-            request,
-            kind="form_approved",
-            object=_audit_object(study),
-            detail="zatwierdzono komplet",
-        )
+        if approved_mask:
+            record_audit(
+                request,
+                kind="mask_approved",
+                object=_audit_object(study),
+                detail=_mask_detail(mask_choice),
+            )
+        if approved_form:
+            record_audit(
+                request,
+                kind="form_approved",
+                object=_audit_object(study),
+                detail="zatwierdzono komplet",
+            )
     return Response(status=status.HTTP_200_OK)
 
 
 @api_view(["POST"])
 @require_permission(["review"])
 def approve_mask(request, study_id):
+    """Approve the mask: JSON {mask}, or multipart with the corrected mask as DICOM SEG ("seg")."""
     study = get_object_or_404(Study, orthanc_path=study_id)
     payload = request.data
-    mask_choice = payload.get("mask", "confirmed")
-    new_status = StatusChoices.APPROVED if mask_choice == "confirmed" else StatusChoices.CORRECTED
+    seg_file = request.FILES.get("seg")
+    mask_choice = "corrected" if seg_file else payload.get("mask", "confirmed")
 
     with transaction.atomic():
-        segmentation = (
-            SegmentationResult.objects.select_for_update()
-            .filter(study=study)
-            .order_by("-id")
-            .first()
-        )
-        approved_mask = _approve_mask(segmentation, new_status, request.user)
+        if seg_file:
+            approve_corrected_seg(study, request.user, seg_file.read())
+        else:
+            segmentation = (
+                SegmentationResult.objects.select_for_update()
+                .filter(study=study)
+                .order_by("-id")
+                .first()
+            )
+            approve_segmentation_mask(
+                segmentation, request.user, corrected=mask_choice == "corrected"
+            )
 
-    if approved_mask:
         record_audit(
             request,
             kind="mask_approved",
@@ -653,18 +656,18 @@ def reopen_case(request, study_id):
             .order_by("-id")
             .first()
         )
-        reopened_mask = _reopen(segmentation)
+        reopened_mask = reopen_mask(segmentation)
         extraction = ExtractionResult.objects.select_for_update().filter(study=study).active()
         reopened_form = _reopen(extraction)
 
-    if reopened_mask:
-        record_audit(
-            request, kind="mask_unapproved", object=_audit_object(study), detail="reopened case"
-        )
-    if reopened_form:
-        record_audit(
-            request, kind="form_unapproved", object=_audit_object(study), detail="reopened case"
-        )
+        if reopened_mask:
+            record_audit(
+                request, kind="mask_unapproved", object=_audit_object(study), detail="reopened case"
+            )
+        if reopened_form:
+            record_audit(
+                request, kind="form_unapproved", object=_audit_object(study), detail="reopened case"
+            )
     return Response(status=status.HTTP_200_OK)
 
 
@@ -680,10 +683,10 @@ def unapprove_mask(request, study_id):
             .order_by("-id")
             .first()
         )
-        unapproved = _reopen(segmentation)
+        unapproved = reopen_mask(segmentation)
 
-    if unapproved:
-        record_audit(request, kind="mask_unapproved", object=_audit_object(study))
+        if unapproved:
+            record_audit(request, kind="mask_unapproved", object=_audit_object(study))
     return Response(status=status.HTTP_200_OK)
 
 
@@ -760,7 +763,7 @@ def review_overview(request, study_id):
         o_data = {}
 
     corrected = segmentation.status == StatusChoices.CORRECTED
-    saving = corrected and not segmentation.accepted_path
+    saving = _correction_saving(segmentation)
 
     measured = _mask_measurements(segmentation)
     by_field = {row["field"]: row["value"] for row in _report_rows(extraction) or []}
