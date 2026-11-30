@@ -31,9 +31,9 @@ import { ENGINE_ID, getEngine, historyMemo } from "./cornerstone";
 import { paintSeg } from "./dicomSeg";
 import { DicomWebError, findSeries, segSourceImageIds, seriesImageIds } from "./dicomweb";
 import type { Layout } from "./layout";
-import { applyPatch, interpolateMask, maskExtent, maskLesions, maskPatch, restoreSlice, type Box, type Extent, type Lesion, type MaskPatch } from "./maskTools";
-import { exportSeg, naturalizedHeader, SegExportError } from "./segExport";
-import SliceStrip from "./SliceStrip";
+import { applyPatch, axisAlong, interpolateMask, maskExtent, maskLesions, maskPatch, restoreSlice, type Box, type Extent, type Lesion, type MaskPatch } from "./maskTools";
+import { layerLoops } from "./outline";
+import { exportSeg, naturalizedHeader, SegExportError } from "./segExport";import SliceStrip from "./SliceStrip";
 import type { BrushShape, MaskState, Plane, Series, SegRef, Tool } from "./types";
 import "./viewer.css";
 
@@ -58,6 +58,9 @@ const ALIGNED: Record<Plane, Enums.OrientationAxis> = {
   sagittal: Enums.OrientationAxis.SAGITTAL_REFORMAT,
   coronal: Enums.OrientationAxis.CORONAL_REFORMAT,
 };
+// the model's proposal is an outline only; filled once corrected
+const maskFill = (state: MaskState) => (state === "corrected" ? 0.3 : state === "proposed" ? 0 : 0.15);
+const css = ([r, g, b]: Types.Color) => `rgb(${r} ${g} ${b})`;
 // a trackpad sends many small wheel events; one slice per this much scrolling
 const WHEEL_STEP = 60;
 // main view and side column as 1.6 : 1
@@ -305,6 +308,14 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
   const [extents, setExtents] = useState<Partial<Record<Plane, Extent>>>({});
   const [frames, setFrames] = useState<Partial<Record<Plane, boolean[]>>>({});
   const [grab, setGrab] = useState(false);
+  // the smooth outline of the mask (outline.ts): the labelmap read once per change, the lines of the slice
+  // on screen per plane; drawn straight into the SVG after every render, like the frames
+  const outline = useRef<{ on: boolean; data: ArrayLike<number> | null; lines: Partial<Record<Plane, { key: string; loops: Types.Point3[][] }>> }>({
+    on: false,
+    data: null,
+    lines: {},
+  });
+  const outlineEls = useRef<Partial<Record<Plane, SVGPathElement | null>>>({});
 
   const { main, single, split } = layout;
   // the zoom slider runs on log2, so 1×, 2×, 4× and 8× are evenly spaced
@@ -367,7 +378,9 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
     const onRendered = (event: Event) => {
       const { viewportId } = (event as CustomEvent<{ viewportId: string }>).detail;
       const plane = PLANES.find((p) => ids[p] === viewportId);
-      if (plane) placeFrames([plane]);
+      if (!plane) return;
+      placeFrames([plane]);
+      drawOutline([plane]);
     };
     for (const plane of PLANES) elements[plane].addEventListener(Enums.Events.IMAGE_RENDERED, onRendered);
 
@@ -473,7 +486,7 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
       for (const id of viewports) rendering.disableElement(id);
       engine.current = null;
     };
-    // startZoom, zoomOf, placeFrames, frameAt and openFrame only read refs
+    // startZoom, zoomOf, placeFrames, drawOutline, frameAt and openFrame only read refs
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids, viewports]);
 
@@ -567,11 +580,16 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
     };
   }, [ids, viewports, loaded, series, studyUid, mask, modelMask]);
 
+  // Off a brush, the mask is drawn as a smooth outline; while drawing, as its voxels, so the doctor sees
+  // exactly what the brush changes
+  const drawing = editable && (tool === "brush" || tool === "threshold" || tool === "eraser");
+  const smooth = !!shown && showMask && !drawing;
+
   // proposal and corrections in pink, a confirmed model mask in light grey
   useEffect(() => {
     if (!shown || !segmentation.state.getSegmentation(ids.mask)) return;
     for (const id of viewports) {
-      segmentation.config.visibility.setSegmentationRepresentationVisibility(id, { segmentationId: ids.mask, type: Labelmap }, showMask);
+      segmentation.config.visibility.setSegmentationRepresentationVisibility(id, { segmentationId: ids.mask, type: Labelmap }, showMask && !smooth);
       segmentation.config.color.setSegmentIndexColor(id, ids.mask, 1, maskState === "confirmed" ? LIGHT : PINK);
       segmentation.config.style.setRenderInactiveSegmentations(id, true);
       if (modelMask) {
@@ -579,8 +597,7 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
         segmentation.config.color.setSegmentIndexColor(id, ids.model, 1, PINK);
       }
     }
-    // the model's proposal is an outline only; filled once corrected
-    const fill = maskState === "corrected" ? 0.3 : maskState === "proposed" ? 0 : 0.15;
+    const fill = maskFill(maskState);
     segmentation.config.style.setStyle(
       { type: Labelmap, segmentationId: ids.mask },
       { renderOutline: true, outlineWidth: 1.5, outlineWidthInactive: 1.5, fillAlpha: fill, fillAlphaInactive: fill },
@@ -591,8 +608,26 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
         { renderFill: false, renderFillInactive: false, outlineWidth: 2, outlineWidthInactive: 2 },
       );
     }
+    outline.current.on = smooth;
+    drawOutline();
     engine.current?.render();
-  }, [ids, viewports, modelMask, shown, maskState, showMask, modelOutline]);
+    // drawOutline only reads refs
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ids, viewports, modelMask, shown, maskState, showMask, modelOutline, smooth]);
+
+  // the outline follows every change to the mask
+  useEffect(() => {
+    const onModified = (event: Event) => {
+      if ((event as CustomEvent<{ segmentationId: string }>).detail.segmentationId !== ids.mask) return;
+      outline.current.data = null;
+      outline.current.lines = {};
+      drawOutline();
+    };
+    eventTarget.addEventListener(ToolEnums.Events.SEGMENTATION_DATA_MODIFIED, onModified);
+    return () => eventTarget.removeEventListener(ToolEnums.Events.SEGMENTATION_DATA_MODIFIED, onModified);
+    // drawOutline only reads refs
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ids]);
 
   // Space held down turns any tool into the hand for a moment
   useEffect(() => {
@@ -860,6 +895,41 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
     return { x: box.x - (w - box.w) / 2, y: box.y - (h - box.h) / 2, w, h, on };
   }
 
+  function drawOutline(planes = PLANES) {
+    const state = outline.current;
+    const labelmap = cache.getVolume(ids.mask);
+    for (const plane of planes) {
+      const el = outlineEls.current[plane];
+      if (!el) continue;
+      const viewport = engine.current?.getViewport(ids[plane]) as Types.IVolumeViewport | undefined;
+      if (!state.on || !labelmap?.imageData || !viewport) {
+        el.setAttribute("d", "");
+        continue;
+      }
+      const camera = viewport.getCamera();
+      const axis = axisAlong(labelmap, camera.viewPlaneNormal!);
+      const layer = Math.round(csUtils.transformWorldToIndex(labelmap.imageData, camera.focalPoint!)[axis]);
+      const key = `${axis}:${layer}`;
+      let lines = state.lines[plane];
+      if (lines?.key !== key) {
+        state.data ??= labelmap.voxelManager!.getCompleteScalarDataArray!();
+        const inside = layer >= 0 && layer < labelmap.dimensions[axis];
+        lines = { key, loops: inside ? layerLoops(state.data, labelmap.dimensions, axis, layer) : [] };
+        state.lines[plane] = lines;
+      }
+      const path = lines.loops.map(
+        (loop) =>
+          loop
+            .map((ijk, n) => {
+              const [x, y] = viewport.worldToCanvas(csUtils.transformIndexToWorld(labelmap.imageData!, ijk));
+              return `${n ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+            })
+            .join("") + "Z",
+      );
+      el.setAttribute("d", path.join(""));
+    }
+  }
+
   function placeFrames(planes = PLANES) {
     let changed = false;
     for (const plane of planes) {
@@ -1085,6 +1155,17 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
                 role="img"
                 aria-label={t(`viewer.planeLabel.${plane}`)}
               />
+              <div className="viewer__frames">
+                <svg aria-hidden="true">
+                  <path
+                    ref={(el) => (outlineEls.current[plane] = el)}
+                    className="viewer__outline"
+                    stroke={css(maskState === "confirmed" ? LIGHT : PINK)}
+                    fill={css(maskState === "confirmed" ? LIGHT : PINK)}
+                    fillOpacity={maskFill(maskState)}
+                  />
+                </svg>
+              </div>
               {frames[plane]?.some(Boolean) && (
                 <div className="viewer__frames">
                   <svg aria-hidden="true">

@@ -5,6 +5,9 @@ from typing import Any
 
 from .scores import EntityScore, FieldScore, OCRScore, UncertaintyScore
 
+# Scored and listed, but left out of the pooled scores: the review form does not show them.
+DIAGNOSTIC_FIELDS = frozenset({"zmiana.polaczenie_obserwacji.pewne"})
+
 SUMMARY_GROUPS = (
     "piersi",
     "obserwacja.mammografia",
@@ -33,9 +36,12 @@ class Report:
         return self.entities.setdefault(name, EntityScore())
 
     def group_score(self, group: str | None = None) -> FieldScore:
-        """All field scores pooled, or only those of one ``SUMMARY_GROUPS`` group."""
+        """All field scores pooled, or only those of one ``SUMMARY_GROUPS`` group, without
+        ``DIAGNOSTIC_FIELDS``."""
         return FieldScore.pooled(
-            s for name, s in self.fields.items() if group is None or name.startswith(group + ".")
+            s
+            for name, s in self.fields.items()
+            if name not in DIAGNOSTIC_FIELDS and (group is None or name.startswith(group + "."))
         )
 
     def summary(self) -> dict[str, float | None]:

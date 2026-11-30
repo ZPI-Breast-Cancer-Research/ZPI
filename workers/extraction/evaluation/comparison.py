@@ -1,18 +1,27 @@
 """Comparison of one gold document with one prediction, field by field."""
 
 import math
+import re
 from collections.abc import Callable, Sequence
 from typing import Any, TypeVar
 
 from ..matching import fold, quote_similarity, text_similarity
 from ..schema import EkstrakcjaBadania, Obserwacja, Piersi, Wezel, Wniosek, Wymiary, Zmiana
-from .report import Report
+from .report import DIAGNOSTIC_FIELDS, Report
 from .scores import FieldScore
 
 TEXT_MIN_SIMILARITY = 0.9
 MATCH_MIN_SIMILARITY = 0.6
 PIERS_FLAGS = ("obrzek", "zwapnienia", "mikrozwapnienia", "zmiany_ogniskowe")
 OBS_EXACT = ("godzina", "ksztalt", "brzeg", "echogenicznosc", "jednorodnosc", "naciek_skory")
+# The review form keeps only the kind of a lesion, not the words of its type, and decides from
+# it which fields to show: same order and patterns as lesionType() in frontend/src/review/report.ts.
+LESION_TYPES = (
+    ("distortion", re.compile(r"architekt")),
+    ("calcifications", re.compile(r"zwapnie")),
+    ("cyst", re.compile(r"torbiel")),
+    ("mass", re.compile(r"ognisk|guz|zmian")),
+)
 
 T = TypeVar("T")
 
@@ -83,7 +92,7 @@ class Comparison:
             {fold(x) for x in gold.lokalizacje} or None,
             {fold(x) for x in pred.lokalizacje} or None,
         )
-        self._compare_field(f"{prefix}.typ", gold.typ, pred.typ, _same_text)
+        self._compare_field(f"{prefix}.typ", lesion_type(gold.typ), lesion_type(pred.typ))
         for name in OBS_EXACT:
             self._compare_field(f"{prefix}.{name}", getattr(gold, name), getattr(pred, name))
         for name in ("odleglosc_od_brodawki", "glebokosc"):
@@ -142,7 +151,10 @@ class Comparison:
             outcome = "correct"
         else:
             outcome = "wrong"
-        for score in (self.report.field_score(name), self._doc):
+        scores = [self.report.field_score(name)]
+        if name not in DIAGNOSTIC_FIELDS:
+            scores.append(self._doc)
+        for score in scores:
             setattr(score, outcome, getattr(score, outcome) + 1)
 
     def _match(
@@ -175,6 +187,21 @@ class Comparison:
         self._doc.missed += len(gold) - len(pairs)
         self._doc.spurious += len(pred) - len(pairs)
         return pairs
+
+
+def lesion_type(text: str | None) -> str | None:
+    """The kind of lesion the review form derives from ``typ``.
+
+    EXAMPLE:
+        lesion_type("ognisko hypoechogeniczne")  -> "mass"
+        lesion_type("zmiana ogniskowa")          -> "mass"
+        lesion_type("torbiele proste")           -> "cyst"
+        lesion_type("asymetria")                 -> "other"
+    """
+    if not text:
+        return None
+    folded = fold(text)
+    return next((kind for kind, words in LESION_TYPES if words.search(folded)), "other")
 
 
 def _attr(obj: Any, name: str) -> Any:
