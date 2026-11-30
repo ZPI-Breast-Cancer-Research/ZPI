@@ -1,10 +1,13 @@
-from workers.extraction.evaluation.comparison import Comparison
+import pytest
+
+from workers.extraction.evaluation.comparison import Comparison, lesion_type
 from workers.extraction.evaluation.scores import EntityScore, FieldScore
 from workers.extraction.schema import (
     Jednostka,
     KategoriaBiRads,
     Kwalifikator,
     Modalnosc,
+    PolaczenieObserwacji,
     Wniosek,
     Wymiary,
 )
@@ -178,3 +181,51 @@ def test_document_returns_its_own_counts_with_unpaired_items():
     assert doc.missed == 1
     assert doc.correct > 0
     assert comparison.report.group_score().correct > doc.correct
+
+
+@pytest.mark.parametrize(
+    ("text", "kind"),
+    [
+        ("ognisko hypoechogeniczne", "mass"),
+        ("Zmiana ogniskowa", "mass"),
+        ("torbiele proste", "cyst"),
+        ("skupisko mikrozwapnień", "calcifications"),
+        ("zaburzenie architektoniki", "distortion"),
+        ("asymetria", "other"),
+        (None, None),
+    ],
+)
+def test_lesion_type_is_the_kind_the_review_form_uses(text, kind):
+    assert lesion_type(text) == kind
+
+
+def test_observation_type_compared_by_kind_not_words():
+    # Arrange
+    gold = extraction(zmiany=[lesion(obserwacje=[usg_obs(typ="ognisko hypoechogeniczne")])])
+    same_kind = extraction(zmiany=[lesion(obserwacje=[usg_obs(typ="zmiana ogniskowa")])])
+    other_kind = extraction(zmiany=[lesion(obserwacje=[usg_obs(typ="torbiel prosta")])])
+
+    # Act
+    same_report = compare(gold, same_kind)
+    other_report = compare(gold, other_kind)
+
+    # Assert
+    assert same_report.fields["obserwacja.usg.typ"] == FieldScore(correct=1)
+    assert other_report.fields["obserwacja.usg.typ"] == FieldScore(wrong=1)
+
+
+def test_link_certainty_listed_but_not_pooled():
+    # Arrange: everything right except the certainty of the link between observations
+    gold = extraction()
+    pred = extraction(zmiany=[lesion(polaczenie_obserwacji=PolaczenieObserwacji(pewne=False))])
+    comparison = Comparison()
+
+    # Act
+    doc = comparison.document(gold, pred)
+
+    # Assert
+    report = comparison.report
+    assert report.fields["zmiana.polaczenie_obserwacji.pewne"] == FieldScore(wrong=1)
+    assert report.group_score().wrong == 0
+    assert report.group_score("zmiana").wrong == 0
+    assert doc.wrong == 0

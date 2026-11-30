@@ -36,7 +36,8 @@ def test_the_migration_puts_the_current_configuration_into_version_1():
     version = ModelVersion.objects.get(module="ext", version="1")
 
     assert version.status == ModelVersion.StatusChoices.PRODUCTION
-    assert version.prompt_version == "v6"
+    # 0006 saved the prompt of that time (v6), 0007 moved it to v7
+    assert version.prompt_version == "v7"
     [example] = version.few_shot_examples
     assert example["report"].startswith("Opis badania")
     assert "wniosek" in example["output"]
