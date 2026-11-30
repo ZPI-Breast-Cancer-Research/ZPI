@@ -184,6 +184,12 @@
   height: 100%;
 }
 
+.viewer__outline {
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  fill-rule: evenodd;
+}
+
 .viewer__frame {
   fill: var(--color-image-frame-fill);
   stroke: var(--color-image-frame);
