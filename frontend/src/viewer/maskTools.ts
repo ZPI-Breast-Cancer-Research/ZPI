@@ -12,7 +12,7 @@ export interface Extent {
 }
 
 // the voxel axis that runs along the view normal; direction holds the i, j and k axes as rows of three
-function axisAlong(volume: Types.IImageVolume, normal: Types.Point3) {
+export function axisAlong(volume: Types.IImageVolume, normal: Types.Point3) {
   let axis = 0;
   let best = -1;
   for (let a = 0; a < 3; a++) {
