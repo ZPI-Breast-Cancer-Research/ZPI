@@ -25,7 +25,14 @@ export function capturePosts(...paths: string[]): Sent[] {
     ...paths.map((path) =>
       http.post(path, async ({ request }) => {
         const text = await request.text();
-        sent.push({ path: new URL(request.url).pathname, csrf: request.headers.get("X-CSRFToken"), body: text ? JSON.parse(text) : null });
+        let body: unknown = null;
+        try {
+          body = text ? JSON.parse(text) : null;
+        } catch {
+          // jsdom's FormData reaches MSW only as "[object FormData]"; tests read it from api.post instead
+          body = text;
+        }
+        sent.push({ path: new URL(request.url).pathname, csrf: request.headers.get("X-CSRFToken"), body });
         return new HttpResponse(null, { status: 204 });
       }),
     ),

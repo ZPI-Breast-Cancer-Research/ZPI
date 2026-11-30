@@ -87,6 +87,24 @@ export async function referencedSeries(studyUid: string, seriesUid: string): Pro
   return String(uid);
 }
 
+/**
+ * The images a SEG was drawn on, as imageIds: its referenced series narrowed to the instances it lists.
+ * For the model's SEG these are the `pre` phase the worker chose, also when that phase is part of a
+ * series holding the whole dynamic acquisition. A correction is saved on the same images (ADR 0004).
+ */
+export async function segSourceImageIds(studyUid: string, seg: { seriesUid: string; sopUid: string }): Promise<string[]> {
+  const instances = await get(`/studies/${studyUid}/series/${seg.seriesUid}/metadata`);
+  const instance = instances.find((i) => tag(i, "00080018") === seg.sopUid) ?? instances[0];
+  const referenced = instance?.["00081115"]?.Value?.[0] as DicomJson | undefined;
+  const seriesUid = referenced && tag(referenced, "0020000E");
+  if (!seriesUid) throw new DicomWebError("not-found");
+  const listed = ((referenced["0008114A"]?.Value ?? []) as DicomJson[]).map((item) => String(tag(item, "00081155")));
+  const imageIds = await seriesImageIds(studyUid, String(seriesUid));
+  if (!listed.length) return imageIds;
+  const wanted = new Set(listed);
+  return imageIds.filter((imageId) => wanted.has(/\/instances\/([^/]+)\/frames\//.exec(imageId)?.[1] ?? ""));
+}
+
 // WADO-RS answers with multipart/related even for one instance; this returns the DICOM part of it
 export async function fetchInstance(studyUid: string, seriesUid: string, sopUid: string): Promise<ArrayBuffer> {
   let response: Response;

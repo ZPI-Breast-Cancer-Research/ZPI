@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { api } from "../api";
 
 import { caseReport, extraction } from "../test/extraction";
 import reviewCase from "../test/fixtures/review-case.json";
@@ -47,8 +49,23 @@ describe("approving", () => {
   it("sends the mask decision with the CSRF token from the cookie", async () => {
     document.cookie = "csrftoken=t0k3n";
     const sent = capturePosts(`/api/review/cases/${studyId}/approve-mask/`);
-    await approveMask(studyId, { mask: "corrected", edits: 3 });
-    expect(sent).toEqual([{ path: `/api/review/cases/${studyId}/approve-mask/`, csrf: "t0k3n", body: { mask: "corrected", edits: 3 } }]);
+    await approveMask(studyId, { mask: "confirmed", edits: 0 });
+    expect(sent).toEqual([{ path: `/api/review/cases/${studyId}/approve-mask/`, csrf: "t0k3n", body: { mask: "confirmed", edits: 0 } }]);
+  });
+
+  it("sends a corrected mask as a DICOM SEG file in the seg field", async () => {
+    const post = vi.spyOn(api, "post");
+    const sent = capturePosts(`/api/review/cases/${studyId}/approve-mask/`);
+    const seg = new Blob(["DICM"], { type: "application/dicom" });
+    await approveMask(studyId, { mask: "corrected", edits: 3 }, seg);
+
+    expect(sent.map((s) => s.path)).toEqual([`/api/review/cases/${studyId}/approve-mask/`]);
+    const form = post.mock.calls[0][1] as FormData;
+    expect(form).toBeInstanceOf(FormData);
+    expect((form.get("seg") as File).name).toBe("mask.dcm");
+    expect((form.get("seg") as File).size).toBe(4);
+    expect(form.get("edits")).toBe("3");
+    post.mockRestore();
   });
 
   it("sends the approved report with the check of each field", async () => {

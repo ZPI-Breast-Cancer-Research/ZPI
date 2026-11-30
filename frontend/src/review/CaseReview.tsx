@@ -17,6 +17,7 @@ import { useViewerLayout } from "../viewer/layout";
 import ViewerBar, { LayoutButton } from "../viewer/ViewerBar";
 import ViewerToolRail from "../viewer/ViewerToolRail";
 import type { BrushShape, Series, Tool } from "../viewer/types";
+import { SegExportError } from "../viewer/segExport";
 import { useMaskEditor } from "../viewer/useMaskEditor";
 import { approveCase, approveForm, approveMask, reopenCase, type FormPayload, type QueueEntry, type ReviewCase, unapproveForm, unapproveMask } from "./api";
 import { deleteDraft, loadDraft, saveDraft, type Draft } from "./draft";
@@ -184,8 +185,9 @@ export default function CaseReview({ data, queue }: Props) {
   // the last save the backend didn't take
   const [failed, setFailed] = useState<{ reason: string; retry: (() => void) | null } | null>(null);
   const fail = (error: unknown, again: () => void) => {
-    const reason = errorText(error);
-    const retry = canRetry(error) ? again : null;
+    // a mask that could not be written as a SEG is not sent at all, and trying again would not help
+    const reason = error instanceof SegExportError ? t(`review.mask.export.${error.kind}`) : errorText(error);
+    const retry = !(error instanceof SegExportError) && canRetry(error) ? again : null;
     setFailed({ reason, retry });
     toast(t("review.saveFailedToast", { n: data.studyNumber, reason }), retry ? { label: t("review.retry"), onClick: retry } : undefined);
   };
@@ -202,7 +204,14 @@ export default function CaseReview({ data, queue }: Props) {
   saveRef.current = save;
 
   const approveMaskNow = useMutation({
-    mutationFn: () => approveMask(data.studyId, { mask: corrected ? "corrected" : "confirmed", edits: mask.edits }),
+    mutationFn: async () => {
+      if (!corrected) return approveMask(data.studyId, { mask: "confirmed", edits: mask.edits });
+      // the correction itself goes as a DICOM SEG on the pre phase (ADR 0004); if it cannot be written
+      // nothing is sent and the doctor's edits stay on screen and in the draft
+      const seg = mask.viewer.current?.exportSeg();
+      if (!seg) throw new SegExportError("no-reference");
+      return approveMask(data.studyId, { mask: "corrected", edits: mask.edits }, seg);
+    },
     onSuccess: () => {
       touch();
       setMaskApproved(corrected ? "corrected" : "confirmed");

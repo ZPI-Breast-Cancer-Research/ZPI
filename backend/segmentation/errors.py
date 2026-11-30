@@ -19,6 +19,14 @@ class InvalidSeg(AppError):
     detail = "Przesłany plik nie jest maską DICOM SEG."
 
 
+class SegRequired(AppError):
+    """A corrected mask approved without its DICOM SEG: the correction itself would be lost."""
+
+    code = "seg_required"
+    status_code = 400
+    detail = "Poprawiona maska nie dotarła na serwer. Zatwierdź ją ponownie."
+
+
 class SegFromOtherStudy(AppError):
     """The corrected mask belongs to another study than the one being approved."""
 

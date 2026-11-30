@@ -56,13 +56,41 @@ def test_approve_case_approves_segmentation_and_extraction(
 
 
 @pytest.mark.django_db
-def test_approve_case_marks_segmentation_as_corrected(
+def test_approve_case_refuses_a_correction_without_its_seg(
     authenticated_client,
     study,
 ):
+    # a correction is saved only with its SEG, through approve-mask (T-06a)
     segmentation = SegmentationResult.objects.create(
         study=study,
         status=StatusChoices.COMPLETED,
+    )
+
+    response = authenticated_client.post(
+        reverse(
+            "approve-case",
+            kwargs={"study_id": study.orthanc_path},
+        ),
+        {"mask": "corrected"},
+        format="json",
+    )
+
+    segmentation.refresh_from_db()
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.data["code"] == "seg_required"
+    assert segmentation.status == StatusChoices.COMPLETED
+    assert not AuditLog.objects.exists()
+
+
+@pytest.mark.django_db
+def test_approve_case_after_a_saved_correction_keeps_it(
+    authenticated_client,
+    study,
+):
+    # the mask was approved with its SEG before, the form now completes the case
+    segmentation = SegmentationResult.objects.create(
+        study=study,
+        status=StatusChoices.CORRECTED,
     )
 
     response = authenticated_client.post(
@@ -230,10 +258,11 @@ def test_approve_mask_approves_segmentation(
 
 
 @pytest.mark.django_db
-def test_approve_mask_marks_segmentation_as_corrected(
+def test_approve_mask_refuses_a_correction_without_its_seg(
     authenticated_client,
     study,
 ):
+    # the corrected mask itself would be lost while the case reads "saved"
     segmentation = SegmentationResult.objects.create(
         study=study,
         status=StatusChoices.COMPLETED,
@@ -249,8 +278,10 @@ def test_approve_mask_marks_segmentation_as_corrected(
     )
 
     segmentation.refresh_from_db()
-    assert response.status_code == status.HTTP_200_OK
-    assert segmentation.status == StatusChoices.CORRECTED
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.data["code"] == "seg_required"
+    assert segmentation.status == StatusChoices.COMPLETED
+    assert not AuditLog.objects.exists()
 
 
 @pytest.mark.django_db

@@ -63,6 +63,33 @@ def test_case_detail_has_no_mask_without_a_seg(authenticated_client, study, stat
 
 
 @pytest.mark.django_db
+def test_case_detail_of_a_saved_correction_shows_the_corrected_seg(authenticated_client, study):
+    # Arrange: reopened later, the screen must show what the doctor saved, not the model's mask
+    _result(study, StatusChoices.CORRECTED, approved_seg=True)
+
+    # Act
+    response = _get(authenticated_client, study, "review-case-detail")
+
+    # Assert
+    assert response.data["mask"] == APPROVED_SEG
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("status_", [StatusChoices.COMPLETED, StatusChoices.APPROVED])
+def test_case_detail_of_an_uncorrected_mask_shows_the_model_seg(
+    authenticated_client, study, status_
+):
+    # Arrange
+    _result(study, status_, approved_seg=status_ == StatusChoices.APPROVED)
+
+    # Act
+    response = _get(authenticated_client, study, "review-case-detail")
+
+    # Assert
+    assert response.data["mask"] == MODEL_SEG
+
+
+@pytest.mark.django_db
 def test_case_detail_has_no_mask_when_orthanc_does_not_know_the_study(authenticated_client, study):
     # Arrange
     _result(study, StatusChoices.COMPLETED)

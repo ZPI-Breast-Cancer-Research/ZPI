@@ -1,4 +1,5 @@
 import { cache, Enums, eventTarget, setVolumesForViewports, utilities as csUtils, volumeLoader, type Types } from "@cornerstonejs/core";
+import { wadors } from "@cornerstonejs/dicom-image-loader";
 import {
   BrushTool,
   Enums as ToolEnums,
@@ -28,11 +29,11 @@ import { formatOneDecimal } from "../format";
 import { t } from "../i18n";
 import { ENGINE_ID, getEngine, historyMemo } from "./cornerstone";
 import { paintSeg } from "./dicomSeg";
-import { DicomWebError, findSeries, seriesImageIds } from "./dicomweb";
+import { DicomWebError, findSeries, segSourceImageIds, seriesImageIds } from "./dicomweb";
 import type { Layout } from "./layout";
 import { applyPatch, axisAlong, interpolateMask, maskExtent, maskLesions, maskPatch, restoreSlice, type Box, type Extent, type Lesion, type MaskPatch } from "./maskTools";
 import { layerLoops } from "./outline";
-import SliceStrip from "./SliceStrip";
+import { exportSeg, naturalizedHeader, SegExportError } from "./segExport";import SliceStrip from "./SliceStrip";
 import type { BrushShape, MaskState, Plane, Series, SegRef, Tool } from "./types";
 import "./viewer.css";
 
@@ -140,6 +141,8 @@ export interface ViewerHandle {
   goToSlice: (index: number) => void;
   // the corrections as a small box to keep as a draft, and back
   getPatch: () => MaskPatch | null;
+  // the mask on screen as a DICOM SEG on the pre phase, for approving a correction; throws SegExportError
+  exportSeg: () => Blob;
   applyPatch: (patch: MaskPatch) => boolean;
 }
 
@@ -152,6 +155,12 @@ async function loadVolume(studyUid: string, seriesUid: string) {
     (volume as Types.IStreamingImageVolume).load();
   }
   return cache.getVolume(volumeId);
+}
+
+// The grid the masks lie on: the images of the pre phase (ADR 0004), only their geometry, no pixels.
+async function gridVolume(imageIds: string[]) {
+  const volumeId = `cornerstoneStreamingImageVolume:grid:${imageIds[0]}:${imageIds.length}`;
+  return cache.getVolume(volumeId) ?? (await volumeLoader.createAndCacheVolume(volumeId, { imageIds }));
 }
 
 // an empty labelmap over the volume's grid, with the SEG painted into it when there is one
@@ -257,6 +266,8 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
   const els = useRef<Record<Plane, HTMLDivElement | null>>({ axial: null, sagittal: null, coronal: null });
   const engine = useRef<ReturnType<typeof getEngine> | null>(null);
   const seriesUids = useRef<Partial<Record<Series, string>>>({});
+  // the pre images the masks lie on; null when they could not be found and the masks lie on post
+  const gridImageIds = useRef<string[] | null>(null);
   const editing = useRef<{ changed: boolean } | null>(null);
   const hovered = useRef<Plane | null>(null);
   // a plane's camera scale from before the user zoomed or panned it; none means it still fits the view
@@ -495,13 +506,19 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
       if (cancelled) return;
       seriesUids.current = found;
       callbacks.current.onSeriesFound?.(Object.keys(found) as Series[]);
-      // masks live on the main (post-contrast) series grid
       const main = await loadVolume(studyUid, found.post!);
       if (cancelled || !main) return;
-      maskCenter.current = await addMask(ids.mask, main, mask);
+      // The masks lie on the pre phase, so a correction is saved on the images the model read (ADR 0004):
+      // the ones its SEG names, else the series taken for pre. On screen any phase shows them in place.
+      const reference = await (mask ? segSourceImageIds(studyUid, mask) : found.pre ? seriesImageIds(studyUid, found.pre) : Promise.resolve(null)).catch(() => null);
+      if (cancelled) return;
+      const grid = reference && reference.length > 1 ? await gridVolume(reference) : null;
+      if (cancelled) return;
+      gridImageIds.current = grid ? reference : null;
+      maskCenter.current = await addMask(ids.mask, grid ?? main, mask);
       if (cancelled) return;
       original.current = (cache.getVolume(ids.mask)!.voxelManager!.getCompleteScalarDataArray!() as Uint8Array).slice();
-      if (modelMask) await addMask(ids.model, main, modelMask);
+      if (modelMask) await addMask(ids.model, grid ?? main, modelMask);
       if (cancelled) return;
       setLoaded(true);
     })().catch((error) => !cancelled && setProblem(error instanceof DicomWebError ? error.kind : "unavailable"));
@@ -800,6 +817,15 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
       getPatch: () => {
         const labelmap = cache.getVolume(ids.mask);
         return labelmap && original.current ? maskPatch(labelmap, original.current) : null;
+      },
+      exportSeg: () => {
+        const labelmap = cache.getVolume(ids.mask);
+        const imageIds = gridImageIds.current;
+        if (!labelmap || !imageIds) throw new SegExportError("no-reference");
+        const bytes = exportSeg(labelmap, imageIds, (imageId) => naturalizedHeader(wadors.metaDataManager.get(imageId) as never), {
+          softwareVersion: __APP_VERSION__,
+        });
+        return new Blob([bytes], { type: "application/dicom" });
       },
       applyPatch: (patch) => {
         const labelmap = cache.getVolume(ids.mask);
