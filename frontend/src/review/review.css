@@ -255,6 +255,13 @@
   overflow: auto;
 }
 
+.review__not-analysed {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--color-warning);
+  color: var(--color-warning);
+}
+
 .review__form .panel {
   flex: none;
 }
@@ -352,6 +359,10 @@
 
 .mask-strip__state--corrected {
   color: var(--color-corrected);
+}
+
+.mask-strip__state--blocked {
+  color: var(--color-warning);
 }
 
 .mask-strip__state small {

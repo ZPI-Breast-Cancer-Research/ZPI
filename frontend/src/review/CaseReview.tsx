@@ -164,8 +164,14 @@ export default function CaseReview({ data, queue }: Props) {
   // approved on its own, the mask is locked; the case still waits for the form
   const [maskApproved, setMaskApproved] = useState(data.maskApproved);
   const locked = maskApproved !== null;
-  const lockedRef = useRef(locked);
-  lockedRef.current = locked;
+  // no mask to work on yet: the model is still running, failed, or its mask did not load (T-01)
+  const noMask = !locked && ["processing", "failed", "unavailable"].includes(data.maskState);
+  // the image was never analysed: approving the report alone must not read as "no lesion"
+  const notAnalysed = data.maskState === "processing" || data.maskState === "failed";
+  // nothing can be painted: approved, or there is nothing it could be saved with
+  const frozen = locked || noMask;
+  const lockedRef = useRef(frozen);
+  lockedRef.current = frozen;
 
   // the queue is ordered least certain first; the next case is the first other one unless picked
   const remaining = queue.filter((q) => q.studyId !== data.studyId);
@@ -437,7 +443,7 @@ export default function CaseReview({ data, queue }: Props) {
           <ViewerToolRail
             tool={tool === "threshold" && !gridMatch ? "brush" : tool}
             onTool={setTool}
-            locked={locked}
+            locked={frozen}
             onUndo={() => (touch(), mask.undo())}
             canUndo={mask.edits > 0}
             thresholdOk={gridMatch}
@@ -482,7 +488,7 @@ export default function CaseReview({ data, queue }: Props) {
               maskState={locked ? "confirmed" : corrected ? "corrected" : "proposed"}
               showMask={showMask}
               tool={tool === "threshold" && !gridMatch ? "brush" : tool}
-              editable={!locked}
+              editable={!frozen}
               maskFrame={showFrame}
               brushShape={brushShape}
               brushRadius={brushRadius}
@@ -501,7 +507,8 @@ export default function CaseReview({ data, queue }: Props) {
             <MaskStrip
               corrected={corrected}
               approved={locked}
-              empty={!data.mask}
+              state={data.maskState}
+              failure={data.maskFailure}
               pending={approveMaskNow.isPending || unapproveMaskNow.isPending}
               onApprove={() => approveMaskNow.mutate()}
               onUnapprove={() => unapproveMaskNow.mutate()}
@@ -528,6 +535,11 @@ export default function CaseReview({ data, queue }: Props) {
         ) : (
           <section className="review__form" aria-label={t("review.form")}>
             <div className="review__form-body">
+              {notAnalysed && (
+                <p className="review__not-analysed" role="note">
+                  {t("review.mask.notAnalysed")}
+                </p>
+              )}
               <Panel title={t("review.report")}>
                 <div className="review__section">
                   {report ? (

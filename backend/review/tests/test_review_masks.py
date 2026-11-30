@@ -5,6 +5,7 @@ from unittest import mock
 import pytest
 from django.urls import reverse
 from extraction.models import StatusChoices
+from patients.errors import OrthancUnavailable
 from rest_framework import status
 from segmentation.models import SegmentationResult
 
@@ -117,3 +118,88 @@ def test_overview_of_a_corrected_mask_has_no_approved_seg_until_it_is_stored(
 
     # Assert
     assert response.data["masks"] == {"approved": None, "model": MODEL_SEG}
+
+
+# T-01: a null mask alone would read as "the model found nothing"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("status_", "model_seg", "state", "failure"),
+    [
+        (StatusChoices.PENDING, False, "processing", None),
+        (StatusChoices.PROCESSING, False, "processing", None),
+        (StatusChoices.FAILED, False, "failed", "other"),
+        (StatusChoices.REJECTED, False, "failed", "other"),
+        (StatusChoices.COMPLETED, False, "empty", None),
+        (StatusChoices.COMPLETED, True, "ready", None),
+        (StatusChoices.APPROVED, False, "empty", None),
+        (StatusChoices.APPROVED, True, "ready", None),
+    ],
+    ids=[
+        "pending",
+        "processing",
+        "failed",
+        "rejected",
+        "empty",
+        "proposed",
+        "confirmed-empty",
+        "confirmed",
+    ],
+)
+def test_case_detail_says_what_the_mask_is(
+    authenticated_client, study, status_, model_seg, state, failure
+):
+    # Arrange
+    _result(study, status_, model_seg=model_seg)
+
+    # Act
+    response = _get(authenticated_client, study, "review-case-detail")
+
+    # Assert
+    assert response.data["maskState"] == state
+    assert response.data["maskFailure"] == failure
+
+
+@pytest.mark.django_db
+def test_case_detail_is_processing_before_the_worker_made_a_result(authenticated_client, study):
+    # Act
+    response = _get(authenticated_client, study, "review-case-detail")
+
+    # Assert
+    assert response.data["maskState"] == "processing"
+
+
+@pytest.mark.django_db
+def test_case_detail_says_why_the_segmentation_failed(authenticated_client, study):
+    # Arrange
+    result = _result(study, StatusChoices.FAILED, model_seg=False)
+    result.error = "DICOM conversion status niekompletne: post2 missing"
+    result.save()
+
+    # Act
+    response = _get(authenticated_client, study, "review-case-detail")
+
+    # Assert
+    assert response.data["maskState"] == "failed"
+    assert response.data["maskFailure"] == "incomplete"
+    assert "post2" not in str(response.data)
+
+
+@pytest.mark.django_db
+def test_case_detail_mask_is_unavailable_not_empty_when_orthanc_is_down(
+    authenticated_client, study
+):
+    # Arrange
+    _result(study, StatusChoices.COMPLETED)
+
+    # Act
+    with mock.patch("review.views.OrthancClient") as orthanc:
+        orthanc.return_value.list_studies.side_effect = OrthancUnavailable("down")
+        response = authenticated_client.get(
+            reverse("review-case-detail", kwargs={"study_id": study.orthanc_path})
+        )
+
+    # Assert
+    assert response.data["mask"] is None
+    assert response.data["maskState"] == "unavailable"

@@ -10,6 +10,8 @@
   "extractionVersion": "demo-ext-1.0.0",
   "studyUid": "2.25.190623026198283903021199658259517825685",
   "mask": null,
+  "maskState": "ready",
+  "maskFailure": null,
   "report": {
     "originalUrl": "/api/review/cases/26564f74-bb5d39af-dc72a279-17cda776-b2177883/report-scan/",
     "result": {

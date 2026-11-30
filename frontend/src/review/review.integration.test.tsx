@@ -282,3 +282,75 @@ describe("a save the backend didn't take", () => {
     expect(await button(t("review.mask.unapprove"))).toBeInTheDocument();
   });
 });
+
+// T-01: a case reaches the queue when its report is read, the image may not be analysed yet
+describe("the mask before there is one to approve", () => {
+  const approveButton = () => screen.getByRole("button", { name: t("review.mask.approve") });
+
+  it("says the analysis failed and why, and nothing can be approved or painted", async () => {
+    const sent = backend({ maskState: "failed", maskFailure: "incomplete" });
+    renderReview();
+
+    expect(await screen.findByText(t("review.mask.failed", { reason: t("review.mask.failure.incomplete") }))).toBeInTheDocument();
+    expect(screen.queryByText(t("review.mask.empty"))).not.toBeInTheDocument();
+    expect(approveButton()).toBeDisabled();
+    expect(screen.getByRole("button", { name: "brush stroke" })).toBeDisabled();
+    expect(screen.getByRole("note")).toHaveTextContent(t("review.mask.notAnalysed"));
+    expect(sent).toEqual([]);
+  });
+
+  it("says the analysis is still running, and the mask cannot be approved", async () => {
+    backend({ maskState: "processing", maskFailure: null });
+    renderReview();
+
+    expect(await screen.findByText(t("review.mask.processing"))).toBeInTheDocument();
+    expect(approveButton()).toBeDisabled();
+    expect(screen.getByRole("note")).toHaveTextContent(t("review.mask.notAnalysed"));
+  });
+
+  it("does not call a mask that did not load an empty one", async () => {
+    backend({ maskState: "unavailable", maskFailure: null });
+    renderReview();
+
+    expect(await screen.findByText(t("review.mask.unavailable"))).toBeInTheDocument();
+    expect(screen.queryByText(t("review.mask.empty"))).not.toBeInTheDocument();
+    expect(approveButton()).toBeDisabled();
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+
+  it("asks to confirm explicitly that there is no lesion when the model found none", async () => {
+    const sent = backend({ maskState: "empty", maskFailure: null });
+    const user = userEvent.setup();
+    renderReview();
+
+    expect(await screen.findByText(t("review.mask.empty"))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("review.mask.approve") })).not.toBeInTheDocument();
+    await user.click(await button(t("review.mask.approveEmpty")));
+
+    await waitFor(() => expect(paths(sent)).toEqual(["approve-mask"]));
+    expect(sent[0].body).toEqual({ mask: "confirmed", edits: 0 });
+  });
+
+  it("lets the doctor draw a lesion the model missed and approve it as a correction", async () => {
+    const sent = backend({ maskState: "empty", maskFailure: null });
+    const user = userEvent.setup();
+    renderReview();
+    await user.click(await button("brush stroke"));
+    await user.click(await button(t("review.mask.approve")));
+
+    await waitFor(() => expect(paths(sent)).toEqual(["approve-mask"]));
+    expect(sent[0].body).toEqual({ mask: "corrected", edits: 1 });
+  });
+
+  it("does not show the mask as approved when the backend refuses it", async () => {
+    backend();
+    failing("approve-mask", () => HttpResponse.json({ code: "not_approvable", detail: "Tej maski nie można teraz zatwierdzić. Odśwież przypadek." }, { status: 409 }));
+    const user = userEvent.setup();
+    renderReview();
+    await user.click(await button(t("review.mask.approve")));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Tej maski nie można teraz zatwierdzić.");
+    expect(screen.queryByText(t("review.mask.approved"))).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("review.mask.unapprove") })).not.toBeInTheDocument();
+  });
+});

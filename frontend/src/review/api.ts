@@ -17,6 +17,11 @@ export interface SegmentationInfo {
   series: { pre: string | null; post1: string | null; post2: string | null } | null;
 }
 
+// what the review screen can say about the mask (review_case_detail); null alone does not mean "nothing found"
+export type MaskState = "processing" | "failed" | "unavailable" | "empty" | "ready";
+// why the segmentation failed (backend segmentation/failures.py)
+export type MaskFailure = "incomplete" | "ambiguous" | "geometry" | "pacs" | "other";
+
 export interface ReviewCase {
   studyId: string;
   studyNumber: string;
@@ -29,6 +34,8 @@ export interface ReviewCase {
   extractionVersion: string | null;
   studyUid: string | null;
   mask: SegRef | null;
+  maskState: MaskState;
+  maskFailure: MaskFailure | null;
   report: CaseReport | null;
   reportPending: boolean;
   segmentation: SegmentationInfo | null;
@@ -101,6 +108,8 @@ export async function fetchCase(studyId: string): Promise<ReviewCase> {
       extractionVersion: noReport ? null : "3",
       studyUid,
       mask: null,
+      maskState: "empty",
+      maskFailure: null,
       report: null,
       reportPending: false,
       segmentation: { series: null },

@@ -18,6 +18,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from segmentation.approval import approve_corrected_seg, approve_mask_in_case, reopen_mask
 from segmentation.approval import approve_mask as approve_segmentation_mask
+from segmentation.failures import failure_kind
 from segmentation.models import SegmentationResult
 from users.permissions import require_permission
 
@@ -134,6 +135,38 @@ def _approved_seg(segmentation, study_uid):
     if approved is None and segmentation.status == StatusChoices.APPROVED:
         return _model_seg(segmentation, study_uid)
     return approved
+
+
+def _mask_state(segmentation, mask):
+    """What the review screen can say about the mask (T-01); ``mask`` is what it is sent.
+
+    A null mask alone does not mean the model found nothing: it may still run, have failed, or
+    its SEG may be in Orthanc while Orthanc did not answer.
+    """
+    if segmentation is None or segmentation.status in (
+        StatusChoices.PENDING,
+        StatusChoices.PROCESSING,
+    ):
+        return "processing"
+    # REJECTED is no longer set (one way to approve, T-07); an old one is not a result either
+    if segmentation.status in (StatusChoices.FAILED, StatusChoices.REJECTED):
+        return "failed"
+    if mask is not None:
+        return "ready"
+    # the worker writes no SEG for an empty mask (segmentation.run)
+    if segmentation.model_seg_series_uid or segmentation.approved_seg_series_uid:
+        return "unavailable"
+    return "empty"
+
+
+def _mask_failure(segmentation):
+    if segmentation is None:
+        return None
+    if segmentation.status == StatusChoices.FAILED:
+        return failure_kind(segmentation.error)
+    if segmentation.status == StatusChoices.REJECTED:
+        return "other"
+    return None
 
 
 def _main_lesion(report: dict):
@@ -522,6 +555,7 @@ def review_case_detail(request, study_id):
     except (OrthancUnauthorized, OrthancUnavailable):
         o_study = {}
 
+    mask = _model_seg(segmentation, o_study.get("study_instance_uid"))
     mask_approved_val = None
     if segmentation:
         if segmentation.status == StatusChoices.APPROVED:
@@ -545,8 +579,11 @@ def review_case_detail(request, study_id):
         "segmentationVersion": _model_version(segmentation) or "-",
         "extractionVersion": _model_version(extraction),
         "studyUid": o_study.get("study_instance_uid"),
-        # null while there is no SEG: still processing, rejected, or the model found nothing
-        "mask": _model_seg(segmentation, o_study.get("study_instance_uid")),
+        # null while there is no SEG to show; maskState says why
+        "mask": mask,
+        # processing, failed, unavailable, empty or ready; maskFailure: why it failed, as a code
+        "maskState": _mask_state(segmentation, mask),
+        "maskFailure": _mask_failure(segmentation),
         "report": _report_payload(extraction, study.orthanc_path),
         "proposals": proposals,
         "measurements": {

@@ -1,13 +1,15 @@
 import Hint from "../components/Hint";
 import { t } from "../i18n";
 import Icon from "../viewer/icons";
+import type { MaskFailure, MaskState } from "./api";
 
 interface Props {
   corrected: boolean;
   // approved on its own: locked until the approval is taken back
   approved: boolean;
-  // the model found nothing to segment
-  empty?: boolean;
+  // what there is to approve; a null mask alone may still be running, failed or not loaded
+  state: MaskState;
+  failure?: MaskFailure | null;
   // slices that differ from the model's mask in the main view
   edited: number;
   // empty slices between drawn ones, numbered from 0
@@ -30,7 +32,8 @@ export default function MaskStrip(props: Props) {
   const {
     corrected,
     approved,
-    empty,
+    state,
+    failure,
     edited,
     gaps,
     version,
@@ -45,7 +48,19 @@ export default function MaskStrip(props: Props) {
     showFrame,
     onToggleFrame,
   } = props;
-  const state = approved ? "review.mask.approved" : corrected ? "review.mask.corrected" : empty ? "review.mask.empty" : "review.mask.proposed";
+  // nothing to approve yet: the model is still running, failed, or its mask did not load
+  const blocked = !approved && (state === "processing" || state === "failed" || state === "unavailable");
+  // the doctor confirms there is nothing to mark, unless they drew something the model missed
+  const confirmsEmpty = state === "empty" && !corrected;
+  const label = approved
+    ? t("review.mask.approved")
+    : corrected
+      ? t("review.mask.corrected")
+      : state === "failed"
+        ? t("review.mask.failed", { reason: t(`review.mask.failure.${failure ?? "other"}`) })
+        : state === "processing" || state === "unavailable" || state === "empty"
+          ? t(`review.mask.${state}`)
+          : t("review.mask.proposed");
   return (
     <div className="mask-strip" aria-label={t("review.mask")}>
       <MaskToggle shown={showMask} onToggle={onToggleMask} />
@@ -54,8 +69,11 @@ export default function MaskStrip(props: Props) {
         {!showFrame && t("viewer.maskHidden")}
         <kbd>O</kbd>
       </button>
-      <span className={corrected && !approved ? "mask-strip__state mask-strip__state--corrected" : "mask-strip__state"} title={version && t("review.maskVersion", { v: version })}>
-        {t(state)}
+      <span
+        className={blocked ? "mask-strip__state mask-strip__state--blocked" : corrected && !approved ? "mask-strip__state mask-strip__state--corrected" : "mask-strip__state"}
+        title={version && t("review.maskVersion", { v: version })}
+      >
+        {label}
         {corrected && edited > 0 && <small> {t(edited === 1 ? "review.mask.onSlice" : "review.mask.onSlices", { n: edited })}</small>}
       </span>
       {!approved && gaps.length > 0 && (
@@ -84,8 +102,14 @@ export default function MaskStrip(props: Props) {
                 {t("review.mask.restore")}
               </button>
             )}
-            <button type="button" className="btn btn--confirm" disabled={pending} title={t("review.mask.approveTitle")} onClick={onApprove}>
-              {t("review.mask.approve")}
+            <button
+              type="button"
+              className="btn btn--confirm"
+              disabled={pending || blocked}
+              title={t(confirmsEmpty ? "review.mask.approveEmptyTitle" : "review.mask.approveTitle")}
+              onClick={onApprove}
+            >
+              {t(confirmsEmpty ? "review.mask.approveEmpty" : "review.mask.approve")}
             </button>
           </>
         )}
