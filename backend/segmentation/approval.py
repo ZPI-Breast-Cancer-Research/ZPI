@@ -15,7 +15,7 @@ from django.utils import timezone
 from patients.orthanc_client import OrthancClient
 from pydicom.errors import InvalidDicomError
 
-from .errors import InvalidSeg, NotApprovable, SegFromOtherStudy
+from .errors import InvalidSeg, NotApprovable, SegFromOtherStudy, SegRequired
 from .models import SegmentationResult, StatusChoices
 
 CONVERT_TASK = "segmentation.correction_from_dicom_seg"
@@ -111,10 +111,13 @@ def approve_mask_in_case(result: SegmentationResult | None, user, *, corrected: 
 
     A mask already approved on its own (approve-mask, then the form later) is not an error.
     True when this call approved it, False when it was approved before. Any other state
-    (running, failed, no result) raises NotApprovable.
+    (running, failed, no result) raises NotApprovable. A correction comes only with its SEG,
+    through approve-mask, so approving one here raises SegRequired.
     """
     if result is not None and result.status in VERIFIED:
         return False
+    if corrected and result is not None and result.status == StatusChoices.COMPLETED:
+        raise SegRequired(f"result {result.pk}: corrected without a SEG")
     approve_mask(result, user, corrected=corrected)
     return True
 

@@ -125,14 +125,22 @@ export async function approveCase(studyId: string, payload: ApprovalPayload): Pr
   await request(api.post(`/api/review/cases/${studyId}/approve/`, payload));
 }
 
-// the mask on its own; the case stays in the queue for its form
-export async function approveMask(studyId: string, payload: Pick<ApprovalPayload, "mask" | "edits">): Promise<void> {
+// The mask on its own; the case stays in the queue for its form. A corrected mask goes with its DICOM SEG
+// (ADR 0004): without the file the backend refuses it (seg_required), as the correction would be lost.
+export async function approveMask(studyId: string, payload: Pick<ApprovalPayload, "mask" | "edits">, seg?: Blob): Promise<void> {
   if (MOCK_API) {
     masksApproved.set(studyId, payload.mask);
     record("mask_approved", label(studyId));
     return mockDelay(undefined, 300);
   }
-  await request(api.post(`/api/review/cases/${studyId}/approve-mask/`, payload));
+  if (!seg) {
+    await request(api.post(`/api/review/cases/${studyId}/approve-mask/`, payload));
+    return;
+  }
+  const form = new FormData();
+  form.append("seg", seg, "mask.dcm");
+  form.append("edits", String(payload.edits));
+  await request(api.post(`/api/review/cases/${studyId}/approve-mask/`, form));
 }
 
 // back in the queue when its mask approval is taken back

@@ -60,12 +60,12 @@ def test_approve_case_leaves_mask_and_form_entries(authenticated_client, study, 
     ExtractionResult.objects.create(study=study, status=StatusChoices.COMPLETED)
 
     # Act
-    authenticated_client.post(_url("approve-case", study), {"mask": "corrected"}, format="json")
+    authenticated_client.post(_url("approve-case", study), {"mask": "confirmed"}, format="json")
 
     # Assert
     entries = {e.kind: e for e in AuditLog.objects.all()}
     assert set(entries) == {"mask_approved", "form_approved"}
-    assert entries["mask_approved"].detail == "corrected"
+    assert entries["mask_approved"].detail == "no changes"
     assert entries["mask_approved"].user == reviewer
     assert entries["mask_approved"].object == f"#{str(study.id).zfill(4)}"
 

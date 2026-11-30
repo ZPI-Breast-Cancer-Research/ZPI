@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { api } from "../api";
 import { t } from "../i18n";
 import { deleteDraft, loadDraft, saveDraft } from "./draft";
 import type { Extraction } from "./extraction";
@@ -11,6 +12,7 @@ import reviewCase from "../test/fixtures/review-case.json";
 import queue from "../test/fixtures/review-queue.json";
 import { radiologist, renderScreen } from "../test/render";
 import { capturePosts, http, HttpResponse, server, type JsonBodyType } from "../test/server";
+import { viewerControls } from "../test/viewer";
 import ReviewPage from "../pages/ReviewPage";
 
 vi.mock("../viewer/Viewer", () => import("../test/viewer"));
@@ -142,8 +144,9 @@ describe("verifying a case", () => {
     expect(sent[2].body).toMatchObject({ mask: "confirmed", edits: 0, report: report() });
   });
 
-  it("approves a corrected mask with the number of edits", async () => {
+  it("approves a corrected mask with the mask itself as a DICOM SEG", async () => {
     const sent = backend();
+    const post = vi.spyOn(api, "post");
     const user = userEvent.setup();
     renderReview();
     await user.click(await button("brush stroke"));
@@ -151,8 +154,30 @@ describe("verifying a case", () => {
     await user.click(await button(t("review.mask.approve")));
 
     await waitFor(() => expect(paths(sent)).toEqual(["approve-mask"]));
-    expect(sent[0].body).toEqual({ mask: "corrected", edits: 2 });
+    const [, form] = post.mock.calls.find(([url]) => String(url).endsWith("/approve-mask/"))!;
+    expect((form as FormData).get("seg")).toBeInstanceOf(Blob);
+    expect((form as FormData).get("edits")).toBe("2");
     expect(await button(t("review.mask.unapprove"))).toBeInTheDocument();
+    post.mockRestore();
+  });
+
+  it("sends nothing when the corrected mask cannot be written as a SEG, and says why", async () => {
+    const sent = backend();
+    viewerControls.exportFails = "empty";
+    try {
+      const user = userEvent.setup();
+      renderReview();
+      await user.click(await button("brush stroke"));
+      await user.click(await button(t("review.mask.approve")));
+
+      const message = await screen.findByRole("status");
+      await waitFor(() => expect(message).toHaveTextContent(t("review.mask.export.empty")));
+      expect(within(message).queryByRole("button", { name: t("review.retry") })).not.toBeInTheDocument();
+      expect(sent).toEqual([]);
+      expect(screen.getByRole("button", { name: t("review.mask.approve") })).toBeInTheDocument();
+    } finally {
+      viewerControls.exportFails = null;
+    }
   });
 
   it("sends a corrected field as corrected", async () => {

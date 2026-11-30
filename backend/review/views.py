@@ -18,6 +18,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from segmentation.approval import approve_corrected_seg, approve_mask_in_case, reopen_mask
 from segmentation.approval import approve_mask as approve_segmentation_mask
+from segmentation.errors import SegRequired
 from segmentation.models import SegmentationResult
 from users.permissions import require_permission
 
@@ -124,6 +125,15 @@ def _model_seg(segmentation, study_uid):
     if segmentation is None:
         return None
     return _seg_ref(study_uid, segmentation.model_seg_series_uid, segmentation.model_seg_sop_uid)
+
+
+def _review_seg(segmentation, study_uid):
+    """The mask on the review screen: a saved correction once there is one, else the model's."""
+    if segmentation is not None and segmentation.status == StatusChoices.CORRECTED:
+        approved = _approved_seg(segmentation, study_uid)
+        if approved is not None:
+            return approved
+    return _model_seg(segmentation, study_uid)
 
 
 def _approved_seg(segmentation, study_uid):
@@ -545,8 +555,9 @@ def review_case_detail(request, study_id):
         "segmentationVersion": _model_version(segmentation) or "-",
         "extractionVersion": _model_version(extraction),
         "studyUid": o_study.get("study_instance_uid"),
-        # null while there is no SEG: still processing, rejected, or the model found nothing
-        "mask": _model_seg(segmentation, o_study.get("study_instance_uid")),
+        # null while there is no SEG: still processing, rejected, or the model found nothing;
+        # a saved correction shows itself, not the model's mask it replaced
+        "mask": _review_seg(segmentation, o_study.get("study_instance_uid")),
         "report": _report_payload(extraction, study.orthanc_path),
         "proposals": proposals,
         "measurements": {
@@ -620,6 +631,9 @@ def approve_mask(request, study_id):
     payload = request.data
     seg_file = request.FILES.get("seg")
     mask_choice = "corrected" if seg_file else payload.get("mask", "confirmed")
+    if mask_choice == "corrected" and not seg_file:
+        # without the SEG the correction would be lost while the case reads "saved"
+        raise SegRequired("corrected without a SEG")
 
     with transaction.atomic():
         if seg_file:
