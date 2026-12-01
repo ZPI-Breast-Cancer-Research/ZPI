@@ -425,3 +425,142 @@ def test_fold_limits_the_evaluation_to_its_validation_cases(tmp_path):
     summary = json.loads((tmp_path / "out" / "summary.json").read_text(encoding="utf-8"))
     assert code == 0
     assert (summary["overall"]["n"], summary["missing"]) == (1, [])
+
+
+# --- model.json ---
+
+
+def _trainer_dir(root: Path, folds=(0,), channels=None, labels=None) -> Path:
+    """A trainer folder as nnU-Net leaves it, with empty checkpoints."""
+    from workers.segmentation.channels import channel_names
+
+    results = root / "Dataset502_DCE3" / "nnUNetTrainer__nnUNetPlans__3d_fullres"
+    results.mkdir(parents=True)
+    (results / "plans.json").write_text("{}", encoding="utf-8")
+    dataset = {
+        "channel_names": channel_names() if channels is None else channels,
+        "labels": nnunet.LABELS if labels is None else labels,
+    }
+    (results / "dataset.json").write_text(json.dumps(dataset), encoding="utf-8")
+    for fold in folds:
+        (results / f"fold_{fold}").mkdir()
+        (results / f"fold_{fold}" / "checkpoint_final.pth").touch()
+    return results
+
+
+def test_model_json_is_read_by_the_worker(tmp_path):
+    from workers.segmentation.models.base import read_model_info
+    from workers.training.segmentation import model_spec as ms
+
+    results = _trainer_dir(tmp_path)
+
+    ms.write_model_spec(results, ms.build_model_spec(results, "502-v1", [0]))
+
+    info = read_model_info(results)
+    assert (info.backend, info.name, info.version) == ("nnunet", "Dataset502_DCE3", "502-v1")
+    assert info.channels == CHANNELS
+    assert info.options == {"folds": [0], "tile_step_size": 0.5, "disable_tta": False}
+
+
+def test_model_json_records_where_the_weights_come_from(tmp_path):
+    from workers.training.segmentation import model_spec as ms
+
+    spec = ms.build_model_spec(_trainer_dir(tmp_path), "502-v1", [0])
+
+    assert spec["source"]["trainer"] == "nnUNetTrainer"
+    assert spec["source"]["plans"] == "nnUNetPlans"
+    assert spec["source"]["configuration"] == "3d_fullres"
+    assert "created_at" in spec["source"]
+
+
+def test_model_json_refuses_a_missing_checkpoint(tmp_path):
+    from workers.training.segmentation import model_spec as ms
+
+    results = _trainer_dir(tmp_path, folds=(0,))
+
+    with pytest.raises(ms.ModelSpecError, match="fold_1"):
+        ms.build_model_spec(results, "502-v1", [0, 1])
+    assert not (results / "model.json").exists()
+
+
+def test_model_json_refuses_another_channel_order(tmp_path):
+    from workers.training.segmentation import model_spec as ms
+
+    swapped = {"0": "post1", "1": "pre", "2": "post2"}
+    results = _trainer_dir(tmp_path, channels=swapped)
+
+    with pytest.raises(ms.ModelSpecError, match="Channel order"):
+        ms.build_model_spec(results, "502-v1", [0])
+
+
+def test_model_json_refuses_a_dataset_without_the_tumor_label(tmp_path):
+    from workers.training.segmentation import model_spec as ms
+
+    results = _trainer_dir(tmp_path, labels={"background": 0, "lesion": 2})
+
+    with pytest.raises(ms.ModelSpecError, match="tumor"):
+        ms.build_model_spec(results, "502-v1", [0])
+
+
+@pytest.mark.parametrize("version", ["", "502/v1", "502 v1", ".hidden", "v" * 51])
+def test_model_json_refuses_a_version_that_cannot_name_a_folder(tmp_path, version):
+    from workers.training.segmentation import model_spec as ms
+
+    with pytest.raises(ms.ModelSpecError, match="Invalid version"):
+        ms.build_model_spec(_trainer_dir(tmp_path), version, [0])
+
+
+def test_model_json_is_not_replaced_without_force(tmp_path):
+    from workers.training.segmentation import model_spec as ms
+
+    results = _trainer_dir(tmp_path)
+    ms.write_model_spec(results, ms.build_model_spec(results, "502-v1", [0]))
+    before = (results / "model.json").read_bytes()
+
+    with pytest.raises(ms.ModelSpecError, match="already exists"):
+        ms.write_model_spec(results, ms.build_model_spec(results, "502-v2", [0]))
+    assert (results / "model.json").read_bytes() == before
+
+    ms.write_model_spec(results, ms.build_model_spec(results, "502-v2", [0]), force=True)
+    assert json.loads((results / "model.json").read_text(encoding="utf-8"))["version"] == "502-v2"
+
+
+def test_model_json_loads_the_all_fold(tmp_path):
+    from workers.training.segmentation import model_spec as ms
+
+    results = _trainer_dir(tmp_path, folds=("all",))
+
+    assert ms.main(["--results", str(results), "--version", "al-1", "--folds", "all"]) == 0
+    spec = json.loads((results / "model.json").read_text(encoding="utf-8"))
+    assert spec["options"]["folds"] == ["all"]
+
+
+def test_model_json_dry_run_writes_nothing(tmp_path, capsys):
+    from workers.training.segmentation import model_spec as ms
+
+    results = _trainer_dir(tmp_path)
+
+    assert ms.main(["--results", str(results), "--version", "502-v1", "--dry-run"]) == 0
+    assert json.loads(capsys.readouterr().out)["version"] == "502-v1"
+    assert not (results / "model.json").exists()
+
+
+def test_model_json_needs_a_name_outside_a_dataset_folder(tmp_path):
+    from workers.training.segmentation import model_spec as ms
+
+    results = _trainer_dir(tmp_path)
+    moved = tmp_path / "weights"
+    results.rename(moved)
+
+    with pytest.raises(ms.ModelSpecError, match="--name"):
+        ms.build_model_spec(moved, "502-v1", [0])
+    assert ms.build_model_spec(moved, "502-v1", [0], name="DCE3")["name"] == "DCE3"
+
+
+def test_model_json_cli_reports_errors_without_a_traceback(tmp_path, capsys):
+    from workers.training.segmentation import model_spec as ms
+
+    results = _trainer_dir(tmp_path)
+
+    assert ms.main(["--results", str(results), "--version", "502-v1", "--folds", "3"]) == 1
+    assert "fold_3" in capsys.readouterr().err
