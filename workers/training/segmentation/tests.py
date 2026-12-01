@@ -430,7 +430,15 @@ def test_fold_limits_the_evaluation_to_its_validation_cases(tmp_path):
 # --- model.json ---
 
 
-def _trainer_dir(root: Path, folds=(0,), channels=None, labels=None) -> Path:
+@pytest.fixture(autouse=True)
+def _trainer_lookup_without_nnunet(monkeypatch):
+    """The trainer lookup needs nnU-Net and torch; tests decide what it finds."""
+    from workers.training.segmentation import model_spec as ms
+
+    monkeypatch.setattr(ms, "_find_trainer", lambda name: None)
+
+
+def _trainer_dir(root: Path, folds=(0,), channels=None, labels=None, checkpoint=None) -> Path:
     """A trainer folder as nnU-Net leaves it, with empty checkpoints."""
     from workers.segmentation.channels import channel_names
 
@@ -444,7 +452,7 @@ def _trainer_dir(root: Path, folds=(0,), channels=None, labels=None) -> Path:
     (results / "dataset.json").write_text(json.dumps(dataset), encoding="utf-8")
     for fold in folds:
         (results / f"fold_{fold}").mkdir()
-        (results / f"fold_{fold}" / "checkpoint_final.pth").touch()
+        (results / f"fold_{fold}" / (checkpoint or "checkpoint_final.safetensors")).touch()
     return results
 
 
@@ -470,6 +478,7 @@ def test_model_json_records_where_the_weights_come_from(tmp_path):
     assert spec["source"]["trainer"] == "nnUNetTrainer"
     assert spec["source"]["plans"] == "nnUNetPlans"
     assert spec["source"]["configuration"] == "3d_fullres"
+    assert spec["source"]["checkpoint_format"] == "safetensors"
     assert "created_at" in spec["source"]
 
 
@@ -564,3 +573,49 @@ def test_model_json_cli_reports_errors_without_a_traceback(tmp_path, capsys):
 
     assert ms.main(["--results", str(results), "--version", "502-v1", "--folds", "3"]) == 1
     assert "fold_3" in capsys.readouterr().err
+
+
+def test_model_json_refuses_a_pickle_checkpoint_and_names_the_converter(tmp_path):
+    from workers.training.segmentation import model_spec as ms
+
+    results = _trainer_dir(tmp_path, checkpoint="checkpoint_final.pth")
+
+    with pytest.raises(ms.ModelSpecError, match="nnUNetv2_convert_checkpoints_to_safetensors"):
+        ms.build_model_spec(results, "502-v1", [0])
+    assert not (results / "model.json").exists()
+
+
+def test_model_json_takes_a_converted_folder_that_kept_the_pth(tmp_path):
+    from workers.training.segmentation import model_spec as ms
+
+    results = _trainer_dir(tmp_path)
+    (results / "fold_0" / "checkpoint_final.pth").touch()  # --keep_pth leaves it
+
+    assert ms.build_model_spec(results, "502-v1", [0])["options"]["folds"] == [0]
+
+
+def test_model_json_refuses_a_trainer_nnunet_cannot_find(tmp_path, monkeypatch):
+    from workers.training.segmentation import model_spec as ms
+
+    asked = []
+    monkeypatch.setattr(ms, "_find_trainer", lambda name: asked.append(name) or False)
+
+    with pytest.raises(ms.ModelSpecError, match="nnUNet_extTrainer"):
+        ms.build_model_spec(_trainer_dir(tmp_path), "502-v1", [0])
+    assert asked == ["nnUNetTrainer"]
+
+
+def test_model_json_takes_a_trainer_nnunet_finds(tmp_path, monkeypatch):
+    from workers.training.segmentation import model_spec as ms
+
+    monkeypatch.setattr(ms, "_find_trainer", lambda name: True)
+
+    assert ms.build_model_spec(_trainer_dir(tmp_path), "502-v1", [0])["version"] == "502-v1"
+
+
+def test_our_trainers_are_where_nnunet_ext_trainer_points():
+    env = (Path(__file__).parents[3] / ".env.example").read_text(encoding="utf-8")
+    trainers = Path(__file__).parents[2] / "segmentation" / "trainers"
+
+    assert "nnUNet_extTrainer=/app/workers/segmentation/trainers" in env
+    assert (trainers / "nnUNetTrainer_PGPS_500epochs.py").exists()

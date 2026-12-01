@@ -5,6 +5,11 @@ folder, the one with plans.json, dataset.json and fold_<f>/. Everything that can
 folder is read, not typed: the channel order is checked against channels.py, because a model trained
 on another order gives wrong masks without any error.
 
+Checkpoints are safetensors files (nnU-Net 2.9). A .pth is a pickle, which runs any code it holds
+when loaded, so a folder with only .pth checkpoints is refused until nnU-Net's own converter has
+replaced them. The trainer class is looked up the way inference looks it up (in nnU-Net or in
+``nnUNet_extTrainer``), because the worker cannot build the network without it.
+
 Pure Python with no Django imports, like the rest of this package.
 """
 
@@ -25,7 +30,10 @@ from workers.segmentation.models.registry import ADAPTERS
 
 BACKEND = "nnunet"
 MODEL_JSON = "model.json"
-CHECKPOINT = "checkpoint_final.pth"
+CHECKPOINT = "checkpoint_final.safetensors"
+LEGACY_CHECKPOINT = "checkpoint_final.pth"
+CONVERT_HINT = "convert it first: nnUNetv2_convert_checkpoints_to_safetensors -i <results folder>"
+TRAINERS_DIR = "workers/segmentation/trainers"
 # the version names a MinIO prefix and a cache directory, and fits ModelVersion.version (50)
 VERSION_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,49}")
 DATASET_DIR_RE = re.compile(r"Dataset\d{3}_.+")
@@ -73,13 +81,37 @@ def _check_dataset(results_dir: Path) -> None:
 def _check_folds(results_dir: Path, folds: list[Fold]) -> None:
     if not folds:
         raise ModelSpecError("No folds given")
-    missing = [
-        str(results_dir / f"fold_{fold}" / CHECKPOINT)
-        for fold in folds
-        if not (results_dir / f"fold_{fold}" / CHECKPOINT).exists()
-    ]
-    if missing:
-        raise ModelSpecError("Missing checkpoint: " + ", ".join(missing))
+    missing = [fold for fold in folds if not (results_dir / f"fold_{fold}" / CHECKPOINT).exists()]
+    if not missing:
+        return
+    paths = ", ".join(str(results_dir / f"fold_{fold}" / CHECKPOINT) for fold in missing)
+    if any((results_dir / f"fold_{fold}" / LEGACY_CHECKPOINT).exists() for fold in missing):
+        raise ModelSpecError(f"Missing checkpoint: {paths}; found an old .pth, {CONVERT_HINT}")
+    raise ModelSpecError(f"Missing checkpoint: {paths}")
+
+
+def _find_trainer(name: str) -> bool | None:
+    """Whether nnU-Net finds the trainer class; None when nnU-Net is not installed here."""
+    try:
+        from nnunetv2.utilities.find_objects import recursive_find_trainer_class_by_name
+    except ImportError:
+        return None
+    try:
+        recursive_find_trainer_class_by_name(name)
+    except (RuntimeError, AssertionError):
+        return False
+    return True
+
+
+def _check_trainer(results_dir: Path) -> None:
+    parts = results_dir.resolve().name.split("__")
+    if len(parts) != len(TRAINER_DIR_PARTS):
+        return
+    if _find_trainer(parts[0]) is False:
+        raise ModelSpecError(
+            f"nnU-Net cannot find the trainer {parts[0]}, so the worker cannot load this model; "
+            f"put the class in {TRAINERS_DIR} and set nnUNet_extTrainer to that folder"
+        )
 
 
 def _model_name(results_dir: Path, name: str | None) -> str:
@@ -104,6 +136,7 @@ def _source(results_dir: Path) -> dict[str, str]:
         source["nnunet_version"] = package_version("nnunetv2")
     except PackageNotFoundError:
         pass
+    source["checkpoint_format"] = "safetensors"
     source["created_at"] = datetime.now(UTC).isoformat(timespec="seconds")
     return source
 
@@ -130,6 +163,7 @@ def build_model_spec(
     _read_json(results_dir / "plans.json")
     _check_dataset(results_dir)
     _check_folds(results_dir, folds)
+    _check_trainer(results_dir)
 
     return {
         "backend": BACKEND,
