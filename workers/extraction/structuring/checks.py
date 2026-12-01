@@ -21,7 +21,7 @@ STEMS = {
     Ksztalt.OKRAGLY: ("okrag",),
     Ksztalt.OWALNY: ("owal",),
     Ksztalt.NIEREGULARNY: ("nieregular",),
-    Brzeg.OBWIEDZIONY: ("obwiedz", "ostro odgranicz"),
+    Brzeg.OBWIEDZIONY: ("obwiedz", "ostro odgranicz", "dobrze odgranicz", "dobrze ogranicz"),
     Brzeg.NIEOSTRY: ("nieostr",),
     Brzeg.ZATARTY: ("zatar",),
     Brzeg.MIKROPLATOWATY: ("mikroplat",),

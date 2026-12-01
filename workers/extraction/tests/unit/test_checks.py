@@ -213,6 +213,9 @@ def test_echogenicity_synonyms_support_the_value(quote, value):
     [
         ("zmiana ostro odgraniczona 5 mm", False),
         ("zmiana o obwiedzionych zarysach 5 mm", False),
+        ("zmiana dobrze odgraniczona 5 mm", False),
+        ("dobrze ograniczony guzek 5 mm", False),
+        ("słabo odgraniczone ognisko 5 mm", True),
         # A stem must start a word: "nieostro" contains "ostro", but is the opposite.
         ("zmiana nieostro odgraniczona 5 mm", True),
     ],

@@ -37,6 +37,8 @@ The scores measure what the review form uses (`frontend/src/review/rows.ts`).
 | Yes/no fields (`piersi.*` flags, `skora.naciek`, `naciek_skory`, `wezel.patologiczne`) | `true` – the report states it; `false` – it denies it („bez”, „nie stwierdza się”); `null` – it does not mention it. Prompt rule 5 | The form shows `null` as empty: „the report is silent” stays visible to the doctor instead of a `false` the report never said. Checked: the gold has `false` only where the text mentions the feature |
 | „Doły pachowe bez cech patologii” | A node with `patologiczne: false`, side `obustronnie` when no side is given. Prompt rules 6, 9 | The form shows every node with its place and „pathological”; a normal node tells „assessed, normal” apart from „not assessed” |
 | `obserwacja.typ` | Copied from the text; **scored by kind** (`lesion_type`: mass, cyst, calcifications, distortion, other) | The form keeps only the kind, decides from it which fields to show, and writes a normalised name when the doctor corrects it |
+| „dobrze odgraniczona / ograniczony” | `brzeg: obwiedziony`, like „ostro odgraniczona” (`checks.py` knows both) | The BI-RADS „circumscribed”; the radiologists' common wording |
+| Typos of the source in text values (`typ`, `lokalizacje`, `uwagi`, `wniosek.tekst`) | Corrected in the gold („kwadarnatów” → „kwadrantów”); quotes stay verbatim | The form shows the value to the doctor; a quote must still be found in the text |
 | `polaczenie_obserwacji.pewne` | `true` only when the report links the observations explicitly. Prompt rule 8 | Not shown in the form: listed per field, left out of the pooled scores (`DIAGNOSTIC_FIELDS`) |
 
 ## Before measurements (not measured)
@@ -59,7 +61,7 @@ names the lesion – expect a low `zmiana.birads` score in the baseline.
 
 Bielik 4.5B q8_0 does not fit a 6 GB GPU with an 8k context; the experiments run on **Q6_K**
 (second-state). Model chosen for now: **Qwen3-4B** with the post-processing rules (see
-`postprocess-rules` in the log; not yet checked on unseen reports); Bielik stays the fallback.
+`postprocess-rules`, `postprocess-pipeline` and `holdout` in the log); Bielik stays the fallback.
 
 | # | Experiment | Hypothesis |
 |---|---|---|
@@ -73,9 +75,10 @@ Bielik 4.5B q8_0 does not fit a 6 GB GPU with an 8k context; the experiments run
 | 007 | Bigger / other model (e.g. Bielik 11B) | Upper bound for prompt-only work |
 | ~~008–010~~ | Done as prompt v7 (`prompt-v7` in the log) | No effect on the errors they targeted |
 | 011 | `polaczenie-explicit` – stronger rule / example for `polaczenie_obserwacji.pewne` | Low priority: the field is not shown in the review form and is out of the pooled scores |
-| 012 | `postprocess` in the pipeline – the two rules of `postprocess-rules` after parsing, with unit tests; side of added nodes from the axilla words only | Same gain as in notebook 05 on fresh runs; `wezel.strona` back to the v7 level |
-| 013 | `flags-null-code` – the null convention in code: a yes/no flag set to `false` whose feature the text does not mention becomes `null` | Spurious `false` (12–54 per set) down; v7 rule 5 did not move them |
-| 014 | `holdout` – 10–20 new real reports nobody has looked at, gold typed by hand, frozen rules, both models | The first independent score; decides Qwen3 vs Bielik for good. Rules must not be tuned on these reports |
+| ~~012–013~~ | Done: `structuring/postprocess.py` in the pipeline (`postprocess-pipeline` in the log) | Gain kept on the cached v7 answers; `wezel.strona` above v7 |
+| ~~014~~ | Done: `holdout` in the log (17 reports from the web, gold drafted by Claude) | Rules hold for flags and text; nodes barely fire; Qwen3 stays |
+| 017 | `modality-cue` – a report without a header is read as USG when it uses USG-only words (echogeniczność, elastografia, głębokość) | Qwen3 calls 5/17 USG reports `mammografia` on `holdout`, which costs half of `zmiany_f1`; prompt rule 7 says a report without a header may be mammography |
+| 018 | `holdout-2` – a second fresh set (hospital reports with their headers, or the web again) for any rule changed after `holdout` | `holdout` was looked at; a rule fixed on it needs new reports to be scored |
 | 015 | `rerun-noise` – the same model and prompt run twice on `real` | How much the scores move between runs at `temperature: 0` (seen in `repeat-penalty`); differences smaller than that are noise |
 | 016 | `qwen-lesions` – read where Qwen3 loses `zmiany_f1` on `synthetic` (−0.14 vs Bielik, v7) | A systematic error (merged / dropped lesions) or synthetic-only; not seen on `real` |
 
@@ -97,6 +100,94 @@ python -m workers.extraction experiment baseline-ocr --input data/reports --note
 - **Result:** field_accuracy a% → b%, … (from `experiment` output); notable fields: …
 - **Decision:** kept / reverted – why
 -->
+
+### `holdout` – 2026-11-30 (`data/web_reports`, no run record) = queue 014
+- **Hypothesis:** the frozen rules of `postprocess-pipeline` keep their gain on real reports
+  nobody tuned them on, and Qwen3 is not worse than Bielik there.
+- **Data:** 19 real Polish breast reports pasted by patients into Q&A pages (16 from
+  znanylekarz.pl, 3 pasted in chat), text only (no OCR): almost all USG, short, many without a
+  header or a conclusion line, with abbreviations and phone autocorrect noise („zmian
+  gotówkowych”, „doły puchowe bez zmian węglowych”). Git-ignored, never pushed. 17 have gold
+  (web06, web10 give no lesion side): 39 lesions, 19 nodes. **The gold was drafted by Claude**,
+  the model that also wrote the 012–013 rules, before any model run and to the prompt rules, with
+  the user deciding the open cases („dobrze odgraniczona” = `obwiedziony`, typos corrected in
+  values, web14 flags `false`). So it is not a fully independent gold.
+- **Change:** none – frozen rules, prompt v7, 1 few-shot, structured output, context 8192,
+  Q6_K, as notebook 03. Raw answers saved (`data/exports/llm_comparison/holdout/`), rules applied
+  offline (`data/web_reports/_tools/run_holdout.py`, `score_holdout.py`). 34/34 answers parsed.
+- **Result:**
+
+  | model | variant | field_accuracy | zmiany_f1 | wezly_f1 | wniosek | spurious flags | words outside text | s / report |
+  |---|---|---|---|---|---|---|---|---|
+  | Qwen3 | raw | 0.625 | 0.381 | 0.467 | 0.55 | 23 | 1.2% | 19 |
+  | Qwen3 | rules | 0.679 | 0.381 | 0.500 | 0.55 | 1 | 0.0% | 19 |
+  | Bielik | raw | 0.478 | 0.531 | 0.524 | 0.28 | 63 | 8.3% | 29 |
+  | Bielik | rules | 0.547 | 0.531 | 0.524 | 0.28 | 7 | 4.0% | 29 |
+
+  Paired bootstrap (10 000 draws of reports): rules − raw `field_accuracy` +0.055 [0.019, 0.099]
+  Qwen3 and +0.071 [0.049, 0.103] Bielik, both significant; `wezly_f1` not significant.
+  Qwen3 − Bielik with rules: `field_accuracy` +0.130 [0.063, 0.207] (significant), `zmiany_f1`
+  −0.13 [−0.38, 0.16] and `wezly_f1` −0.03 [−0.27, 0.22] (not significant).
+  - *Modality:* Qwen3 calls 5 of 17 USG reports `mammografia` (no header, prompt rule 7); Bielik
+    adds `mammografia` to 11 of 17 (the few-shot example is MMG+USG). A wrong modality moves the
+    observations under the other modality, so lesions and nodes do not match. With the gold
+    modality put on every answer (a diagnostic, not a score): `zmiany_f1` Qwen3 0.38 → 0.64,
+    Bielik 0.53 → 0.75; `wezly_f1` 0.50 → 0.63 and 0.52 → 0.71.
+  - *Flags (013):* the rule that generalises best – spurious `false` 23 → 1 (Qwen3) and 63 → 7
+    (Bielik); most of the `field_accuracy` gain.
+  - *Text (snap):* Bielik's words outside the text 8.3% → 4.0% (12 reports had 5.5% → 0.4%).
+  - *Nodes:* the rule added only 2 nodes (Qwen3), one with the wrong side: „…9mm.Doły pachowe bez
+    zmian.” has no space after the period, so the sentence is not split and the side comes from
+    „w piersi lewej”. The web wordings are mostly outside its phrase list („bez cech
+    limfadenopatii”, „wolne od struktur patologicznych”, „bez patologicznych węzłów”, „w
+    normie”), so Qwen3's missing normal nodes are mostly not fixed here.
+  - Also seen: Qwen3 makes an intramammary node a node (the gold makes it a lesion), and gives
+    `okolica` the location of a lesion („obwodowo”); Bielik `wniosek.tekst` 0.08.
+- **Decision:** rules kept – the flag and text rules hold on unseen reports; the node rule does
+  not transfer beyond its phrase list (expected for a list written on 12 reports). **Qwen3
+  stays** the model: significantly better in `field_accuracy`, about 1.5× faster, no worse in
+  lesions or nodes. Caveats: the set is not like the hospital reports (no headers, retyped,
+  mostly USG, fragments), 17 reports, gold by Claude. Next: 017 (modality from USG-only words),
+  then the node phrases and the sentence split without a space after the period – but any rule
+  changed now must be scored on new reports (018), not on these.
+
+### `postprocess-pipeline` – 2026-11-30 (cached v7 answers, no LLM run) = queue 012, 013
+- **Hypothesis:** the rules of `postprocess-rules` keep their gain as pipeline code; adding a
+  node per region of a sentence fixes the side of added nodes; a yes/no flag set to `false` for a
+  feature the text never names is the models' error, not the report's, and can be set to `null`.
+- **Change:** `structuring/postprocess.py`, called in `extract_from_text` after parsing
+  (`postprocess` = normal nodes → verbatim text → flags), unit tests in
+  `tests/unit/test_postprocess.py`.
+  - *nodes:* same trigger as in notebook 05, but a sentence is split into regions („,” and
+    „oraz”), each region its own node with the side from its own words; a region other than the
+    axilla keeps its name from the text („nad- i podobojczyce”, „okolica podobojczykowa”), as in
+    the gold. All 5 wrong sides of notebook 05 were such sentences („Dół pachowy prawy, nad- i
+    podobojczyce lewe bez cech patologii.” → one `obustronnie` node, gold: two nodes). The USG
+    part also starts at „W USG” (no change on either set).
+  - *flags (013):* `false` → `null` when the folded text has no word of the feature: `obrzek`,
+    `zwapn`/`kalcyf` (not after „mikro”), `mikrozwapn`, `ognisk|zmian|guz|torbiel|zageszcz`,
+    `naciek` (for `skora.naciek` and `naciek_skory`). `true` is never changed. Checked first on
+    the gold: the rule changes none of its values on either set.
+  - *text:* as in notebook 05.
+- **Result (v7 → all rules; notebook 05 both rules in brackets):**
+
+  | model | set | field_accuracy | wezly_f1 | wezel.strona | spurious flags |
+  |---|---|---|---|---|---|
+  | Qwen3 | real | 0.786 → 0.820 (0.792) | 0.458 → 0.862 (0.806) | 0.91 → 0.96 (0.84) | 12 → 5 |
+  | Bielik | real | 0.734 → 0.763 (0.739) | 0.780 → 0.909 (0.857) | 0.91 → 0.93 (0.81) | 16 → 10 |
+  | Qwen3 | synthetic | 0.850 → 0.898 | 0.505 → 0.882 (0.873) | 1.00 → 1.00 | 40 → 5 |
+  | Bielik | synthetic | 0.831 → 0.875 | 0.871 → 0.923 | 0.96 → 0.93 | 54 → 11 |
+
+  Added nodes: Qwen3 17 on `real` (32 on `synthetic`), Bielik 7 (6); every added node has the
+  side of a gold node quoting the same sentence. The flag rule alone: Qwen3 `real` 0.786 → 0.799,
+  `piersi.zwapnienia` 0.57 → 0.81. Bielik's `wezel.strona` on `synthetic` drops because of
+  matching, not added nodes: its own USG node with a MMG quote (synthetic19) pairs with a
+  different gold node once the new ones are there. The spurious flags left are features the text
+  names elsewhere (the rule looks at the whole report, not the breast) – mostly
+  `zmiany_ogniskowe`, as nearly every report says „zmian”. No bootstrap this time.
+- **Decision:** kept, in the pipeline for every model. Rules frozen from here: the region split
+  and the flag words were written after looking at the same reports (3 sentences, the gold
+  convention), so the caveats of `postprocess-rules` hold; queue 014 is the independent check.
 
 ### `postprocess-rules` – 2026-11-29 (notebook 05, no run record)
 - **Hypothesis:** the systematic errors that prompt v7 did not fix are regular enough to be fixed
@@ -142,7 +233,7 @@ python -m workers.extraction experiment baseline-ocr --input data/reports --note
 - **Next:** move both rules into the pipeline after parsing, with unit tests (012), and fix the
   side of added nodes.
 
-### `prompt-v7` – 2026-11-29 (notebook 04, no run record) = queue 008, 009, 010
+### `prompt-v7` – 2026-11-29 (notebook 04, removed; results in `data/exports/llm_comparison/prompt-v7/`) = queue 008, 009, 010
 - **Hypothesis:** three prompt rules fix the systematic errors of `llm-comparison`: Qwen3 lists
   normal nodes (008), Bielik copies text letter by letter with Polish characters (009), both
   write `null` instead of `false` for a feature the report does not mention (010).
