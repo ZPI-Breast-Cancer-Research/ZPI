@@ -45,12 +45,26 @@ class StudyGone(Exception):
 _models: dict[Path, SegmentationModel] = {}
 
 
-def _model() -> SegmentationModel:
+def _model_dir() -> Path:
+    """The weights of the version in use; SEGMENTATION_MODEL_DIR for one without its own folder.
+
+    A version promoted on the models screen is picked up by the next run, without a restart.
+    """
+    production = ModelVersion.objects.filter(
+        module=ModelVersion.ModuleChoices.SEG, status=ModelVersion.StatusChoices.PRODUCTION
+    ).first()
+    if production is not None and production.weights_path:
+        return Path(production.weights_path)
     model_dir = os.getenv(MODEL_DIR_ENV)
     if not model_dir:
         raise SegmentationError(f"Environment variable {MODEL_DIR_ENV} is not set")
-    path = Path(model_dir)
+    return Path(model_dir)
+
+
+def _model() -> SegmentationModel:
+    path = _model_dir()
     if path not in _models:
+        _models.clear()  # the replaced version must not keep its weights in GPU memory
         _models[path] = get_segmentation_model(path)
     return _models[path]
 
@@ -139,22 +153,22 @@ def _is_empty(mask_path: Path) -> bool:
 
 
 def _calculate_uncertainty(prob_map_path: Path) -> float | None:
-    """Oblicza średnią entropię na mapie prawdopodobieństwa wewnątrz obszaru guza."""
+    """Mean binary entropy (bits) of the voxels the model gives p > 0.05 of being tumour.
+
+    None when no voxel is above that (unknown, so the case goes to the top of the review
+    queue) or the file cannot be read. Only the voxels above the threshold are converted to
+    float64, so a whole MRI volume is not copied several times.
+    """
     try:
-        prob_img = nib.load(prob_map_path)
-        probs = prob_img.get_fdata()
-        # Entropia Shannon: -p * log(p) - (1-p) * log(1-p)
-        eps = 1e-7
-        probs = np.clip(probs, eps, 1.0 - eps)
-        entropy = -(probs * np.log2(probs) + (1.0 - probs) * np.log2(1.0 - probs))
-        mask = probs > 0.05
-
-        if np.any(mask):
-            return float(np.mean(entropy[mask]))
-
-        return None
+        probs = np.asarray(nib.load(prob_map_path).dataobj, dtype=np.float32)
+        lesion = probs[probs > 0.05].astype(np.float64)
+        if lesion.size == 0:
+            return None
+        p = np.clip(lesion, 1e-7, 1.0 - 1e-7)
+        entropy = -(p * np.log2(p) + (1.0 - p) * np.log2(1.0 - p))
+        return float(entropy.mean())
     except Exception as exc:
-        logger.warning("Nie udało się wyliczyć entropii z %s: %s", prob_map_path, exc)
+        logger.warning("Uncertainty not computed from %s: %s", prob_map_path, exc)
         return None
 
 

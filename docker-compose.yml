@@ -143,9 +143,24 @@ services:
     build: {context: ., dockerfile: workers/training/Dockerfile}
     profiles: ["ml"]
     env_file: .env
-    depends_on: [redis, postgres, minio, mlflow]
+    depends_on: [redis, postgres, minio, orthanc, mlflow]
     volumes: [./backend:/app/backend, ./workers:/app/workers, ./data:/data]
-    # TODO: GPU reservation
+    # nnU-Net uses shared memory for its data loaders
+    shm_size: 8gb
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]
+
+  # Starts the nightly retraining check (CELERY_BEAT_SCHEDULE, docs/active-learning.md)
+  scheduler:
+    build: {context: ., dockerfile: workers/training/Dockerfile}
+    profiles: ["ml"]
+    env_file: .env
+    depends_on: [redis, postgres]
+    volumes: [./backend:/app/backend, ./workers:/app/workers]
+    command: ["celery", "-A", "config", "beat", "--loglevel=info",
+              "--schedule=/tmp/celerybeat-schedule"]
 
   llm-model:
     image: amazon/aws-cli:latest

@@ -106,6 +106,13 @@ prediction with a different shape or affine than its ground truth stops the run 
 Models are selected on cross-validation. The frozen test set is used once, for the final evaluation
 of the chosen model.
 
+## Retraining on the radiologists' corrections
+
+`retrain.py`, `al_dataset.py`, `finetune.py` and `gate.py` run the active-learning loop
+(Celery task `training.run`): MAMA-MIA train + verified app masks → fine-tune → comparison with
+the version in use → CANDIDATE or REJECTED. They need the manifest and Dataset501 preprocessed
+as above. See [docs/active-learning.md](../../../docs/active-learning.md).
+
 ## Tests
 
 ```bash

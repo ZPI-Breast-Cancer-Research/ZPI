@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import environ
+from celery.schedules import crontab
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -142,3 +143,18 @@ CELERY_TASK_ROUTES = {
 }
 CELERY_TASK_ACKS_LATE = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+
+# Active learning of the segmentation model (docs/active-learning.md, mlops/retraining.py)
+RETRAIN_AUTO = env.bool("RETRAIN_AUTO", default=True)  # False: only the button starts it
+RETRAIN_THRESHOLD = env.int("RETRAIN_THRESHOLD", default=100)  # new corrections needed
+RETRAIN_HOUR = env.int("RETRAIN_HOUR", default=2)  # the nightly check, local time
+RETRAIN_HOLDOUT_PCT = 20  # studies kept out of training for good, to judge the candidates
+RETRAIN_RETRY_HOURS = 24  # wait after a run that broke
+RETRAIN_FULL_EVERY = 3  # every third version is trained from scratch instead of fine-tuned
+CELERY_TIMEZONE = TIME_ZONE  # the beat schedule is in local time, like the dashboard window
+CELERY_BEAT_SCHEDULE = {
+    "segmentation-retraining-check": {
+        "task": "training.check",
+        "schedule": crontab(hour=RETRAIN_HOUR, minute=0),
+    },
+}
