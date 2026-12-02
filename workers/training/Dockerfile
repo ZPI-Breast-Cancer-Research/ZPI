@@ -14,6 +14,8 @@ RUN pip install --no-cache-dir -r backend/requirements.txt \
 
 COPY backend backend
 COPY workers/__init__.py workers/
+# the conversion and the inference adapter are shared with segmentation (export, evaluation)
+COPY workers/segmentation workers/segmentation
 COPY workers/training workers/training
 
 CMD ["celery", "-A", "config", "worker", "-Q", "training", "-I", "workers.training.tasks", "--concurrency=1", "--loglevel=info"]

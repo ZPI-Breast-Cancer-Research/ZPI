@@ -1,7 +1,6 @@
 from datetime import timedelta
 
 from audit.utils import record_audit
-from celery import current_app
 from django.conf import settings
 from django.db.models import Count, Q
 from django.db.models.functions import TruncWeek
@@ -17,13 +16,13 @@ from segmentation.models import SegmentationResult
 from segmentation.models import StatusChoices as SegStatus
 from users.permissions import require_permission
 
+from . import retraining
 from .decisions import UNDECIDED, wrong_status
 from .extraction_versions import few_shot_report_ids
 from .models import ModelVersion, ModuleUsagePeriod
 
 VERIFIED = (SegStatus.APPROVED, SegStatus.CORRECTED)
-# retraining starts when enough corrections have piled up; override in settings.py
-RETRAIN_THRESHOLD = getattr(settings, "RETRAIN_THRESHOLD", 50)
+# the hour of the nightly check (workers/training/tasks.py); override in settings.py
 RETRAIN_HOUR = getattr(settings, "RETRAIN_HOUR", 2)
 WEEKS = 8
 
@@ -100,22 +99,16 @@ def _weekly_corrected(db_versions):
 
 
 def _next_retraining(db_versions):
-    """Corrections collected since the newest version was created, and the next nightly window."""
-    corrections = SegmentationResult.objects.filter(status=SegStatus.CORRECTED)
-    newest = db_versions.first()
-    if newest:
-        corrections = corrections.filter(
-            accepted_at__gte=timezone.localtime(newest.created_at).date()
-        )
-
+    """Corrections no version has used yet (mlops/retraining.py), and the next nightly window."""
     now = timezone.localtime()
-    window = now.replace(hour=RETRAIN_HOUR, minute=0, second=0, microsecond=0)
+    hour = getattr(settings, "RETRAIN_HOUR", RETRAIN_HOUR)
+    window = now.replace(hour=hour, minute=0, second=0, microsecond=0)
     if window <= now:
         window += timedelta(days=1)
 
     return {
-        "corrections": corrections.count(),
-        "threshold": RETRAIN_THRESHOLD,
+        "corrections": retraining.new_corrections().count(),
+        "threshold": retraining.threshold(),
         "window": window.strftime("%Y-%m-%dT%H:%M"),
     }
 
@@ -131,8 +124,6 @@ def segmentation_overview(request):
     )
 
     prod_model = db_versions.filter(status=ModelVersion.StatusChoices.PRODUCTION).first()
-
-    candidate_model = db_versions.filter(status=ModelVersion.StatusChoices.CANDIDATE).first()
 
     training_model = db_versions.filter(status=ModelVersion.StatusChoices.TRAINING).first()
 
@@ -170,31 +161,26 @@ def segmentation_overview(request):
         }
 
     # Dane potrzebne do określenia, czy można rozpocząć trening.
-    retraining = _next_retraining(db_versions)
-
-    can_start_training = (
-        retraining["corrections"] >= retraining["threshold"]
-        and training_model is None
-        and candidate_model is None
-    )
+    next_run = _next_retraining(db_versions)
 
     training_data = {
-        "corrections": retraining["corrections"],
-        "threshold": retraining["threshold"],
-        "window": retraining["window"],
-        "canStart": can_start_training,
+        "corrections": next_run["corrections"],
+        "threshold": next_run["threshold"],
+        "window": next_run["window"],
+        "auto": getattr(settings, "RETRAIN_AUTO", True),
+        "canStart": retraining.refusal() is None,
         "run": None,
     }
 
-    # Informacje o aktualnie trwającym treningu.
-    # Dokładne epoch/ETA wymagają pobrania danych z MLflow.
+    # the worker writes the progress after every epoch (workers/training/segmentation/finetune.py)
     if training_model:
+        progress = training_model.training_progress or {}
         training_data["run"] = {
             "version": training_model.version,
-            "epoch": None,
-            "epochs": None,
-            "etaHours": None,
-            # Brak implementacji zatrzymywania treningu w pokazanym backendzie.
+            "epoch": progress.get("epoch"),
+            "epochs": progress.get("epochs"),
+            "etaHours": progress.get("eta_hours"),
+            "stage": progress.get("stage"),
             "canStop": False,
         }
 
@@ -272,6 +258,8 @@ def segmentation_overview(request):
                 "proposedBy": _person(model_version.proposed_by),
                 "decidedBy": _person(model_version.decided_by),
                 "reason": model_version.reason or None,
+                # candidate vs the version in use on the same cases (docs/active-learning.md)
+                "comparison": measured.get("comparison"),
             }
         )
 
@@ -465,12 +453,11 @@ def rollback_model(request, version):
 @api_view(["POST"])
 @require_permission(["proposeModels"])
 def start_training(request):
-    current_app.send_task("training.run", kwargs={"training_run_id": 1})
-
-    record_audit(
-        request,
-        kind="training_started",
-        object="v-new",
-        detail="Uruchomiono nocny trening na zgromadzonych poprawkach",
-    )
-    return Response(status=200)
+    """Start now instead of waiting for the night; the same rules as the nightly check."""
+    try:
+        version = retraining.start(request)
+    except retraining.TrainingRefused as refused:
+        return Response(
+            {"code": refused.code, "detail": refused.detail}, status=status.HTTP_409_CONFLICT
+        )
+    return Response({"version": version.version}, status=status.HTTP_200_OK)

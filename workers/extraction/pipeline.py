@@ -16,6 +16,7 @@ from .orientation import OrientationDetector, get_orientation_detector, make_upr
 from .schema import ExtractionResult, Provenance, llm_json_schema
 from .structuring.checks import check_extraction
 from .structuring.parsing import parse_response
+from .structuring.postprocess import postprocess
 from .structuring.prompting import PROMPT_VERSION, Example, build_messages
 
 MAX_ATTEMPTS = 2
@@ -214,6 +215,8 @@ def extract_from_text(
             messages = [*messages, *_retry_messages(response.text, last_error)]
             continue
 
+        # systematic errors of the LLM fixed by rules (structuring/postprocess.py)
+        data = postprocess(data, text)
         return ExtractionResult(
             source=source,
             status="ok",

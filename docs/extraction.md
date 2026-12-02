@@ -31,13 +31,40 @@ Po porównaniu sprawdzono dwa sposoby naprawy błędów systematycznych:
 |---|---|---|---|
 | reguły w prompcie (v7) | 0,54 → 0,46 | 4,4% → 5,5% | brak |
 | reguły w kodzie po modelu | 0,46 → **0,81** | 5,5% → **0,4%** | istotny |
+| reguły w pipeline + pola tak/nie | 0,46 → **0,86** | 5,5% → **0,4%** | dokładność pól Qwen3 0,79 → 0,82 |
 
 Po poprawkach w kodzie dokładność pól na prawdziwych opisach: Qwen3 0,79, Bielik 0,74. Żadna
 różnica między nimi nie jest istotna, także w węzłach (wcześniej Bielik był istotnie lepszy).
+Reguły działają teraz w pipeline'ie (`workers/extraction/structuring/postprocess.py`). Zdanie
+o kilku okolicach („Dół pachowy prawy, nad- i podobojczyce lewe bez cech patologii”) daje węzeł
+na każdą okolicę z jej stroną, a pole tak/nie z `false` dla cechy, której opis nie wymienia,
+dostaje `null`. Na zapisanych odpowiedziach v7: dokładność pól Qwen3 0,82, Bielik 0,76.
 
 Ocena mierzy to, czego używa formularz weryfikacji: typ zmiany porównywany jest po rodzaju
 (zmiana ogniskowa, torbiel, zwapnienia, zaburzenie architektoniki), a pewność połączenia
 obserwacji, której formularz nie pokazuje, nie wlicza się do wyniku.
+
+### Test na nowych opisach
+
+Reguły zamrożono i sprawdzono na 17 prawdziwych opisach, których wcześniej nikt nie oglądał.
+Pochodzą z internetu: pacjentki wklejały je na portale z pytaniami do lekarzy. Są to głównie
+opisy USG, przepisane ręcznie, często bez nagłówka i wniosku. Złoty standard przygotował Claude
+(ten sam model, który pisał reguły), a wątpliwe przypadki rozstrzygnął autor.
+
+| model | dokładność pól: bez reguł → z regułami | zmiany F1 | węzły F1 | s / opis |
+|---|---|---|---|---|
+| Qwen3-4B | 0,62 → **0,68** | 0,38 | 0,50 | 19 |
+| Bielik 4.5B | 0,48 → **0,55** | 0,53 | 0,52 | 29 |
+
+- Reguły istotnie poprawiają dokładność pól u obu modeli. Najwięcej daje reguła pól tak/nie
+  (fałszywe `false`: 23 → 1 i 63 → 7); poprawka tekstu zmniejsza przekłamania Bielika o połowę.
+- Reguła węzłów prawie nie działa na nowych opisach: zna tylko formułki z 12 opisów szpitalnych,
+  a w internecie radiolodzy piszą inaczej („bez cech limfadenopatii”, „wolne od struktur
+  patologicznych”).
+- Qwen3 jest istotnie lepszy od Bielika w dokładności pól (+0,13), w zmianach i węzłach różnica
+  jest nieistotna.
+- Największy nowy błąd: opis bez nagłówka „USG” Qwen3 bierze za mammografię (5 z 17), przez co
+  zmiany nie łączą się z wzorcem. Przy poprawnej modalności zmiany F1 wynosi 0,64 (Bielik 0,75).
 
 ## Wnioski i obserwacje
 
@@ -80,14 +107,17 @@ obserwacji, której formularz nie pokazuje, nie wlicza się do wyniku.
 | Gemma 3 4B odrzucona | nadmiar zmian, najsłabsza na danych syntetycznych, najwolniejsza |
 | prompt v7 zostaje | bez wpływu na wynik, ale zapisuje konwencje złotego standardu |
 | błędy systematyczne poprawiane w kodzie po modelu | reguły w prompcie nie działały, reguły w kodzie tak |
-| **Qwen3-4B wybrany (wstępnie)** | po poprawkach nie jest istotnie gorszy w niczym, 1,5–2× szybszy, wiernie przepisuje tekst bez poprawek; nie jest wykazany jako lepszy |
+| konwencja `null` dla pól tak/nie wymuszana w kodzie | reguła 5 promptu nie zmieniła odpowiedzi; reguła w kodzie nie zmienia żadnej wartości złotego standardu |
+| reguły zamrożone | powstały na tych samych 12 opisach; kolejne zmiany tylko po teście na nowych opisach |
+| **Qwen3-4B wybrany** | po poprawkach nie jest istotnie gorszy w niczym, 1,5–2× szybszy, wiernie przepisuje tekst; na nowych opisach istotnie lepszy w dokładności pól |
 | Bielik 4.5B modelem zapasowym | lepiej wskazuje swoje błędy niepewnością (ważne dla kolejki weryfikacji) |
 
 ## Możliwe przyszłe decyzje
 
 | jeśli… | to… |
 |---|---|
-| test na nowych prawdziwych opisach potwierdzi wynik | Qwen3 zostaje modelem produkcyjnym na stałe |
+| test na opisach szpitalnych z nagłówkami da podobny wynik | Qwen3 zostaje modelem produkcyjnym na stałe |
+| modalność bez nagłówka nadal będzie mylona | rozpoznawanie USG po słowach typowych dla USG (echogeniczność, elastografia), sprawdzone na kolejnych nowych opisach |
 | na nowych opisach Bielik okaże się istotnie lepszy albo reguły przestaną działać | powrót do Bielika z poprawką tekstu; reguły do przeglądu |
 | kolejność kolejki weryfikacji okaże się ważniejsza niż szybkość | ponowne rozważenie Bielika (lepsza korelacja niepewności z błędami) |
 | reguły w kodzie nie wystarczą na nowych opisach | większy model (np. Bielik 11B) na mocniejszym sprzęcie albo serwerze uczelni |
