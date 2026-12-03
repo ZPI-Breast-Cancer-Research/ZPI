@@ -301,6 +301,8 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [shown, setShown] = useState<Series | null>(null);
+  // the volume of the series on screen, for the body outline in 3D
+  const [shownVolume, setShownVolume] = useState<string | null>(null);
   const [slices, setSlices] = useState<Record<Plane, { index: number; count: number }>>({
     axial: { index: 0, count: 0 },
     sagittal: { index: 0, count: 0 },
@@ -502,6 +504,7 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
     setProblem(null);
     setLoaded(false);
     setShown(null);
+    setShownVolume(null);
     setExtents({});
     if (!studyUid) {
       setProblem("no-study");
@@ -579,6 +582,7 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
       rendering.render();
       setWindowChanged(false);
       setShown(series);
+      setShownVolume(volume.volumeId);
     })().catch((error) => !cancelled && setProblem(error instanceof DicomWebError ? error.kind : "unavailable"));
 
     return () => {
@@ -1205,7 +1209,7 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
         );
       })}
 
-      {show3d && shown && showMask && <MaskView3D maskId={ids.mask} color={maskState === "confirmed" ? LIGHT : PINK} />}
+      {show3d && shown && showMask && <MaskView3D maskId={ids.mask} imageId={shownVolume} color={maskState === "confirmed" ? LIGHT : PINK} />}
 
       {(!shown || problem) && (
         <div className="viewer__status" role={problem ? "alert" : "status"}>
