@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 
 import { errorText } from "../api";
@@ -11,6 +11,7 @@ import { formatDate, formatDecimal, formatMetric, formatNumber, formatOneDecimal
 import { hasMessage, t, type MessageKey } from "../i18n";
 import { fetchOverview, type Overview } from "../lesion-overview/api";
 import "../lesion-overview/lesion-overview.css";
+import StudyHistory from "../lesion-overview/StudyHistory";
 import { queryKeys } from "../queryKeys";
 import "../review/review.css";
 import { fromExtraction } from "../review/report";
@@ -59,6 +60,8 @@ export default function LesionOverviewPage() {
   const [show3d, setShow3d] = useState(false);
   const [showOriginal, setShowOriginal] = useState(false);
   const [lesionAt, setLesionAt] = useState(0);
+  // another study from the history has its own lesions; the series and the tool stay
+  useEffect(() => setLesionAt(0), [studyId]);
   const reviews = useCan()("review");
   const { data, error, refetch } = useQuery({ queryKey: queryKeys.overview(studyId, search), queryFn: () => fetchOverview(studyId) });
 
@@ -121,6 +124,8 @@ export default function LesionOverviewPage() {
       }
     >
       <div className="overview">
+        <StudyHistory current={data} />
+
         <section className="overview__view" aria-label={t("viewer.image")}>
           {/* read only: no rail, just looking around */}
           <ViewerBar
@@ -148,6 +153,7 @@ export default function LesionOverviewPage() {
             </div>
           </ViewerBar>
           <Viewer
+            key={data.studyId}
             studyUid={data.studyUid}
             mask={data.masks.approved}
             modelMask={data.masks.model}

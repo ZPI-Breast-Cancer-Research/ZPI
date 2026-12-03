@@ -1,10 +1,134 @@
 .overview {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 460px;
+  grid-template-columns: auto minmax(0, 1fr) 460px;
   gap: var(--island-gap);
   height: 100%;
   min-height: 0;
   padding: var(--island-gap);
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--island-gap);
+  width: 220px;
+  min-height: 0;
+}
+
+.history .panel {
+  flex: 1;
+  overflow: hidden;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-raised);
+}
+
+.history .history__chart {
+  flex: none;
+}
+
+/* folded away like the form in the review, on the other side */
+.history-tab {
+  width: 40px;
+}
+
+.history-tab .icon,
+.history__hide .icon {
+  transform: scaleX(-1);
+}
+
+.history__hide {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-right: -8px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--color-ink-muted);
+  cursor: pointer;
+}
+
+.history__hide:hover {
+  background: var(--color-button-hover);
+  color: var(--color-ink);
+}
+
+.history__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history__list li > * {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 1px 8px;
+  /* both lines, also before the second one is there */
+  min-height: 58px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-ink-muted);
+  text-decoration: none;
+}
+
+.history__list b {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.history__list .history__size {
+  grid-area: 1 / 2 / 3 / 3;
+  font-variant-numeric: tabular-nums;
+}
+
+.history__list a:hover {
+  background: var(--color-hover);
+}
+
+.history__list a[aria-current] {
+  background: var(--color-selected);
+  color: var(--color-ink);
+}
+
+.history__error {
+  padding: 10px 14px;
+  color: var(--color-ink-muted);
+}
+
+.history__chart svg {
+  display: block;
+  width: 100%;
+}
+
+.history__chart polyline,
+.history__axis {
+  fill: none;
+  stroke: var(--color-ink-muted);
+  stroke-width: 2;
+}
+
+.history__axis {
+  stroke: var(--color-rule);
+  stroke-width: 1;
+}
+
+.history__chart circle {
+  fill: var(--color-ink);
+}
+
+.history__chart text {
+  fill: var(--color-ink-faint);
+  font-size: 12px;
+  text-anchor: middle;
+}
+
+.history__chart .history__value {
+  fill: var(--color-ink);
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .overview__view {
@@ -16,6 +140,13 @@
   background: var(--color-image);
   border-radius: var(--radius);
   box-shadow: var(--shadow-well);
+}
+
+/* next to the history the strip may need a second line */
+.overview__view .mask-strip {
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  padding-block: 8px;
 }
 
 .overview__info {
@@ -57,6 +188,15 @@
 
 @media (max-width: 1360px) {
   .overview {
-    grid-template-columns: minmax(0, 1fr) 400px;
+    grid-template-columns: auto minmax(0, 1fr) 400px;
+  }
+
+  /* with the history open the bar fits one line only without the pictures */
+  .history + .overview__view .view-tabs svg {
+    display: none;
+  }
+
+  .history + .overview__view .view-tabs button {
+    padding-left: 14px;
   }
 }

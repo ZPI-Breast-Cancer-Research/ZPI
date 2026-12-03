@@ -78,7 +78,7 @@ const todayAt = (time: string) => `${toIsoDate(new Date())}T${time}`;
 
 function mockRows(): StudyRow[] {
   const verifiedAt: Record<string, string> = { s6: todayAt("09:12"), s7: todayAt("08:47"), s8: todayAt("10:40") };
-  return (
+  const rows = (
     [
       ["processing", "missing", null],
       ["queued", "extracting", null],
@@ -100,6 +100,15 @@ function mockRows(): StudyRow[] {
     verifiedAt: verifiedAt[`s${i + 1}`] ?? null,
     closed: false,
   }));
+  // P-0143 has been here before
+  const earlier = ["2025-09-18", "2025-03-12", "2024-01-15"].map((studyDate, i) => ({
+    ...rows[6],
+    id: `s${i + 9}`,
+    number: String(i + 9).padStart(4, "0"),
+    studyDate,
+    verifiedAt: null,
+  }));
+  return [...rows, ...earlier];
 }
 
 // mock rows follow what was approved on the review screen in this session

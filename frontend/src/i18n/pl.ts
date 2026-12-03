@@ -714,6 +714,11 @@ export const pl = {
   "overview.agreement.value": "Dice {dice} · objętość {volume}",
   "overview.loading": "Wczytywanie przeglądu…",
 
+  "history.title": "Historia badań",
+  "history.hide": "Schowaj historię badań",
+  "history.show": "Pokaż historię badań",
+  "history.error": "Nie udało się wczytać innych badań.",
+
   "settings.profile": "Moje dane",
   "settings.profileNote": "Dane konta zmienia administrator. Jeśli coś się nie zgadza, zgłoś to administratorowi.",
   "settings.login": "Login",
