@@ -166,9 +166,6 @@ other kinds stay empty. A version can be edited only in status `new`; once propo
 | `trained_at` | datetime | `seg` | |
 | `training_cases` | integer | `seg` | |
 | `celery_task_id` | varchar | `seg` | Lets a running training be stopped. |
-| `base_version_id` | integer (FK → `module_version`) | `seg` | The version fine-tuned from; empty for a run from scratch ([active learning](active-learning.md)). |
-| `weights_path` | varchar | `seg` | Folder with `model.json` and the weights; empty: `SEGMENTATION_MODEL_DIR`. |
-| `training_progress` | json | `seg` | `{stage, epoch, epochs, eta_hours, at}` while it trains. |
 | `dataset` | varchar | all | Name of the set the version was trained on and its metrics were computed on; written by the worker. |
 | `metrics` | json | all | See below. |
 | `metrics_cases` | integer | all | Number of cases the metrics were computed on. |
@@ -179,24 +176,9 @@ Keys of `metrics`:
 
 | Module | Keys |
 | :--- | :--- |
-| `seg` | `dice`, `iou`, `dice_small`, `volume_error_pct`; a retrained version also `hd95`, `dice_app`, `comparison` (the gate), `skipped` |
+| `seg` | `dice`, `iou`, `dice_small`, `volume_error_pct` |
 | `ocr` | `cer`, `word_error`, `worst_cer`, `mean_confidence`, `seconds_per_page` |
 | `ext` | `field_accuracy` (per field), `f1`, `precision`, `recall` |
-
-### `training_case`
-
-A verified mask a `seg` version was trained (`train`) or judged (`holdout`) on, frozen when the
-training started ([active learning](active-learning.md)). A `CORRECTED` mask in no row is a new
-correction; their number starts the next training.
-
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `id` | integer (PK) | |
-| `model_version_id` | integer (FK → `module_version`) | Unique together with `segmentation_id`. |
-| `segmentation_id` | integer (FK → `segmentation_results`) | |
-| `role` | varchar | `train` or `holdout`; fixed per study. |
-| `label_path` | varchar | The mask in the `masks` bucket at the start. |
-| `corrected` | boolean | `CORRECTED`, not `APPROVED` as it was. |
 
 ### `module_usage_period`
 
