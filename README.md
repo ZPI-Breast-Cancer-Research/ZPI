@@ -356,6 +356,8 @@ cd frontend && npm run lint && npm run build           # frontend
 
 Segmentation and training worker tests need torch/nnU-Net and are not run in CI.
 
+Where tests live and how they are split into unit and integration: [`docs/testing.md`](docs/testing.md).
+
 ## Git workflow
 
 `master` is protected: all changes go through a pull request with at least 1 approval. No direct pushes, no force pushes.
