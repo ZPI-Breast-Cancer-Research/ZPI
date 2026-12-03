@@ -24,6 +24,17 @@ describe("StudiesPage", () => {
     for (const study of studies) expect(within(table).getByText(study.patient_id)).toBeInTheDocument();
   });
 
+  it("shows all studies of a patient, also outside the current filter", async () => {
+    const waiting = studies.find((s) => s.segmentation_status === "COMPLETED")!;
+    const verified = { ...waiting, orthanc_id: "earlier", segmentation_status: "APPROVED", extraction_status: "APPROVED" };
+    backend([...studies, verified]);
+    renderScreen(<StudiesPage />, { route: "/badania?filtr=to_review", user: radiologist });
+    await userEvent.click(await screen.findByRole("button", { name: waiting.patient_id }));
+    expect(screen.getAllByRole("button", { name: waiting.patient_id })).toHaveLength(2);
+    expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(3);
+    expect(screen.getByRole("searchbox", { name: t("studies.search") })).toHaveValue(waiting.patient_id);
+  });
+
   it("lets the radiologist add studies", async () => {
     backend(studies);
     renderScreen(<StudiesPage />, { route: "/badania?dzis=0", user: radiologist });

@@ -112,6 +112,7 @@ export const pl = {
   "studies.noReport": "Bez opisu",
   "studies.filter": "Filtr statusu",
   "studies.search": "Numer lub ID pacjentki",
+  "studies.patientTitle": "Pokaż badania tej pacjentki",
   "studies.count.one": "{n} badanie",
   "studies.count.few": "{n} badania",
   "studies.count.many": "{n} badań",

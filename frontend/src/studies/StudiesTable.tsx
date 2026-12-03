@@ -193,13 +193,31 @@ export default function StudiesTable({ rows, selectedId, onSelect, onAttach, fil
                   tabIndex={0}
                   aria-current={row.id === selectedId ? "true" : undefined}
                   onClick={() => onSelect(row)}
-                  onKeyDown={(event) => event.key === "Enter" && onSelect(row)}
+                  onKeyDown={(event) => event.key === "Enter" && event.target === event.currentTarget && onSelect(row)}
                 >
                   <td className="cell-strong">
                     {row.image === "error" && <WarningIcon />}
                     {row.number ? `#${row.number}` : "—"}
                   </td>
-                  <td>{row.patientId}</td>
+                  <td>
+                    {row.patientId === "—" ? (
+                      "—"
+                    ) : (
+                      <button
+                        type="button"
+                        className="link studies__patient"
+                        title={t("studies.patientTitle")}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setQuery(row.patientId);
+                          // her studies in every state, not only the filtered one
+                          onFilter("all");
+                        }}
+                      >
+                        {row.patientId}
+                      </button>
+                    )}
+                  </td>
                   <td>{row.studyDate ? formatDate(row.studyDate) : "—"}</td>
                   <td>{row.image ? <span className={IMAGE_CLASS[row.image]}>{t(`studies.image.${row.image}`)}</span> : "—"}</td>
                   <td>

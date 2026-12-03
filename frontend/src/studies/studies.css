@@ -60,6 +60,14 @@
   white-space: nowrap;
 }
 
+.studies__patient {
+  margin: -4px 0;
+  padding: 4px 0;
+  color: inherit;
+  font: inherit;
+  text-decoration-color: var(--color-rule-strong);
+}
+
 .studies__report {
   display: inline-flex;
   align-items: center;
