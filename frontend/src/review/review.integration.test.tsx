@@ -103,6 +103,16 @@ describe("ReviewPage", () => {
     expect(screen.getByText("Nie znaleziono.")).toBeInTheDocument();
   });
 
+  it("turns the tools off while the mask is shown in 3D", async () => {
+    const user = userEvent.setup();
+    backend();
+    renderReview();
+    await user.click(await button(t("viewer.3d")));
+    expect(await button(t("viewer.brush"))).toHaveAttribute("aria-disabled", "true");
+    await user.click(await button(t("viewer.slices")));
+    expect(await button(t("viewer.brush"))).not.toHaveAttribute("aria-disabled");
+  });
+
   it("waits while the worker hasn't read the report", async () => {
     backend({ report: "pending" });
     renderReview();

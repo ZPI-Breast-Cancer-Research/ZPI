@@ -21,29 +21,38 @@ interface Props {
   series: Series;
   onSeries: (series: Series) => void;
   available: Series[];
+  // no series or tools in 3D
+  show3d?: boolean;
+  // slices or 3D, at the left edge
+  tabs?: ReactNode;
   // icon buttons in the corner that change the screen layout
   corner?: ReactNode;
 }
 
-export default function ViewerBar({ children, series, onSeries, available, corner }: Props) {
+export default function ViewerBar({ children, series, onSeries, available, show3d = false, tabs, corner }: Props) {
   return (
     <div className="viewer-bar">
-      {children}
-      <div className="segmented viewer-bar__series" role="radiogroup" aria-label={t("viewer.series")}>
-        {(["post", "sub", "pre"] as Series[]).map((s) => (
-          <button
-            key={s}
-            type="button"
-            role="radio"
-            aria-checked={series === s}
-            aria-pressed={series === s}
-            disabled={!available.includes(s)}
-            onClick={() => onSeries(s)}
-          >
-            {t(`viewer.series.${s}`)}
-          </button>
-        ))}
-      </div>
+      {tabs}
+      {!show3d && (
+        <>
+          {children}
+          <div className="segmented viewer-bar__series" role="radiogroup" aria-label={t("viewer.series")}>
+            {(["post", "sub", "pre"] as Series[]).map((s) => (
+              <button
+                key={s}
+                type="button"
+                role="radio"
+                aria-checked={series === s}
+                aria-pressed={series === s}
+                disabled={!available.includes(s)}
+                onClick={() => onSeries(s)}
+              >
+                {t(`viewer.series.${s}`)}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {corner && <div className="viewer-bar__corner">{corner}</div>}
     </div>
   );

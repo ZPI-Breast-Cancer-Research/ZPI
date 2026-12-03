@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
@@ -66,6 +67,15 @@ describe("LesionOverviewPage", () => {
     });
     expect(await valueOf(t("overview.largestSize"), 1)).toHaveTextContent("6 mm");
     expect(await valueOf(t("overview.quadrant"))).toHaveTextContent(t("field.quadrant.upper_outer"));
+  });
+
+  it("switches between the slices and the mask in 3D", async () => {
+    const user = userEvent.setup();
+    renderOverview();
+    await user.click(await screen.findByRole("button", { name: t("viewer.3d") }));
+    expect(screen.queryByRole("radiogroup", { name: t("viewer.series") })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: t("viewer.slices") }));
+    expect(screen.getByRole("radiogroup", { name: t("viewer.series") })).toBeInTheDocument();
   });
 
   it("asks for a report before comparing", async () => {
