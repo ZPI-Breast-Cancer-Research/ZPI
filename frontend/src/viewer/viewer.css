@@ -251,6 +251,17 @@
   right: 10px;
 }
 
+/* the slices keep their size under the 3D view, so they come back as they were */
+.viewer--3d > :is(.viewer__well, .viewer__divider) {
+  visibility: hidden;
+}
+
+.viewer__solid {
+  position: absolute;
+  inset: 0;
+  background: var(--color-image);
+}
+
 .viewer__status {
   position: absolute;
   inset: 0;

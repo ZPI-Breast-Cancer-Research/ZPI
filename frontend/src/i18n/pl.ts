@@ -414,6 +414,7 @@ export const pl = {
   "viewer.zoomOut": "Oddal",
   "viewer.zoomOutTitle": "Oddal (−)",
   "viewer.slices": "Przekroje",
+  "viewer.solid": "Maska w 3D",
   "viewer.series": "Seria",
   "viewer.series.post": "Po kontraście",
   "viewer.series.sub": "Subtrakcja",
