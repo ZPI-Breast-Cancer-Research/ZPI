@@ -2,6 +2,7 @@ import { api, request } from "../api";
 import { mockDelay, mockScenario, mockStudyUid, MOCK_API } from "../mock";
 import type { SegRef } from "../viewer/types";
 import { isCaseReport, type CaseReport, type Extraction } from "../review/extraction";
+import { listStudies } from "../studies/api";
 
 export interface OverviewReport {
   source: CaseReport;
@@ -48,6 +49,9 @@ export interface Overview {
   };
 }
 
+// mm and ml of P-0143's earlier studies in the mock; the first one had no lesion
+const MOCK_EARLIER: Record<string, [number, number] | null> = { s9: [14, 1.62], s10: [9, 0.78], s11: null };
+
 // ?mock=saving / ?mock=no-report preview the other states
 export async function fetchOverview(studyId: string): Promise<Overview> {
   if (MOCK_API) {
@@ -55,19 +59,21 @@ export async function fetchOverview(studyId: string): Promise<Overview> {
     const saving = scenario === "saving";
     const noReport = scenario === "no-report";
     const studyUid = await mockStudyUid(0);
+    const row = (await listStudies()).find((study) => study.id === studyId);
+    const size = studyId in MOCK_EARLIER ? MOCK_EARLIER[studyId] : ([18, 2.41] as const);
     return mockDelay({
       studyId,
-      studyNumber: "0007",
-      patientId: "P-0143",
+      studyNumber: row?.number ?? "0007",
+      patientId: row?.patientId ?? "P-0143",
       age: null,
-      studyDate: "2026-10-20",
+      studyDate: row?.studyDate ?? "2026-10-20",
       description: "MR piersi z kontrastem",
       status: saving ? "saving" : "verified",
       studyUid,
       // mock studies are not in Orthanc, so there is no SEG to point to
       masks: { approved: null, model: null },
       mask: { corrected: true, version: 1, date: "2026-10-21", by: "Użytkownik" },
-      measurements: saving ? null : { source: "approved", largest: { sizeMm: 18, volumeMl: 2.41 }, totalMl: 2.41 },
+      measurements: saving || !size ? null : { source: "approved", largest: { sizeMm: size[0], volumeMl: size[1] }, totalMl: size[1] },
       report: null,
       comparison: [
         { feature: "largestSize", fromMask: null, fromReport: "16 mm", match: null },

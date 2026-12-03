@@ -60,6 +60,19 @@
   white-space: nowrap;
 }
 
+/* after the number, so the numbers stay in one line */
+.studies__number .warning-icon {
+  margin: 0 0 0 6px;
+}
+
+.studies__patient {
+  margin: -4px 0;
+  padding: 4px 0;
+  color: inherit;
+  font: inherit;
+  text-decoration-color: var(--color-rule-strong);
+}
+
 .studies__report {
   display: inline-flex;
   align-items: center;

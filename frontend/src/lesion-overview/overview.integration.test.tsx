@@ -17,7 +17,10 @@ vi.mock("../viewer/Viewer", () => import("../test/viewer"));
 const url = `/api/review/cases/${overview.studyId}/review-overview/`;
 
 function renderOverview(changes: Partial<Record<keyof Overview, JsonBodyType>> = {}, user: User = radiologist) {
-  server.use(http.get(url, () => HttpResponse.json({ ...overview, ...changes })));
+  server.use(
+    http.get(url, () => HttpResponse.json({ ...overview, ...changes })),
+    http.get("/api/studies", () => HttpResponse.json([])),
+  );
   renderScreen(
     <Routes>
       <Route path="badania/:studyId" element={<LesionOverviewPage />} />

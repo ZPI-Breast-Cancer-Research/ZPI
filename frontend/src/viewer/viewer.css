@@ -104,6 +104,35 @@
   overflow: hidden;
 }
 
+/* a narrow view keeps its buttons; the slider and the slice count go first */
+.viewer__head {
+  container-type: inline-size;
+}
+
+@container (max-width: 500px) {
+  .viewer__zoom-range {
+    display: none;
+  }
+}
+
+@container (max-width: 420px) {
+  .viewer__pos:has(+ .viewer__head-end .viewer__zoom) > span {
+    display: none;
+  }
+}
+
+@container (max-width: 300px) {
+  .viewer__pos > span {
+    display: none;
+  }
+}
+
+@container (max-width: 250px) {
+  .viewer__pos {
+    display: none;
+  }
+}
+
 .viewer__head b {
   color: var(--color-ink);
   font-weight: 600;

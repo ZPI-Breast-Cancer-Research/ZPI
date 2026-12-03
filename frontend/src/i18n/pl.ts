@@ -112,6 +112,7 @@ export const pl = {
   "studies.noReport": "Bez opisu",
   "studies.filter": "Filtr statusu",
   "studies.search": "Numer lub ID pacjentki",
+  "studies.patientTitle": "Pokaż badania tej pacjentki",
   "studies.count.one": "{n} badanie",
   "studies.count.few": "{n} badania",
   "studies.count.many": "{n} badań",
@@ -713,6 +714,11 @@ export const pl = {
   "overview.agreement.same": "bez zmian",
   "overview.agreement.value": "Dice {dice} · objętość {volume}",
   "overview.loading": "Wczytywanie przeglądu…",
+
+  "history.title": "Historia badań",
+  "history.hide": "Schowaj historię badań",
+  "history.show": "Pokaż historię badań",
+  "history.error": "Nie udało się wczytać innych badań.",
 
   "settings.profile": "Moje dane",
   "settings.profileNote": "Dane konta zmienia administrator. Jeśli coś się nie zgadza, zgłoś to administratorowi.",
