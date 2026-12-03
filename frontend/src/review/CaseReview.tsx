@@ -16,6 +16,7 @@ import { usePreferences } from "../settings/preferences";
 import { useViewerLayout } from "../viewer/layout";
 import ViewerBar, { LayoutButton } from "../viewer/ViewerBar";
 import ViewerToolRail from "../viewer/ViewerToolRail";
+import ViewTabs from "../viewer/ViewTabs";
 import type { BrushShape, Series, Tool } from "../viewer/types";
 import { SegExportError } from "../viewer/segExport";
 import { useMaskEditor } from "../viewer/useMaskEditor";
@@ -59,6 +60,7 @@ export default function CaseReview({ data, queue }: Props) {
   const [tool, setTool] = useState<Tool>("pan");
   const [preferred] = usePreferences();
   const [layout, setLayout] = useViewerLayout();
+  const [show3d, setShow3d] = useState(false);
   const [series, setSeries] = useState<Series>(preferred.series);
   const [showMask, setShowMask] = useState(preferred.maskShown);
   const [showFrame, setShowFrame] = useState(preferred.frameShown);
@@ -166,7 +168,7 @@ export default function CaseReview({ data, queue }: Props) {
   const [maskApproved, setMaskApproved] = useState(data.maskApproved);
   const locked = maskApproved !== null;
   const lockedRef = useRef(locked);
-  lockedRef.current = locked;
+  lockedRef.current = locked || show3d;
 
   // the queue is ordered least certain first; the next case is the first other one unless picked
   const remaining = queue.filter((q) => q.studyId !== data.studyId);
@@ -455,15 +457,19 @@ export default function CaseReview({ data, queue }: Props) {
             onFill={() => fillRef.current()}
             canRestoreSlice={!!maskInfo?.currentEdited}
             onRestoreSlice={() => restoreSliceRef.current()}
-          />
+            show3d={show3d}
+          >
+            <ViewTabs show3d={show3d} onShow3d={setShow3d} />
+          </ViewerToolRail>
           <div className="review__viewer">
             <ViewerBar
               series={series}
               onSeries={setSeries}
               available={available}
+              show3d={show3d}
               corner={
                 <>
-                  <LayoutButton layout={layout} onLayout={setLayout} />
+                  {!show3d && <LayoutButton layout={layout} onLayout={setLayout} />}
                   {!fullView && (
                     <button type="button" title={t("review.hideForm")} aria-label={t("review.hideForm")} onClick={() => setFullView(true)}>
                       <Icon name="hideSide" />
@@ -506,6 +512,7 @@ export default function CaseReview({ data, queue }: Props) {
               onMaskInfo={setMaskInfo}
               layout={layout}
               onLayout={setLayout}
+              show3d={show3d}
             />
             <MaskStrip
               corrected={corrected}
@@ -517,7 +524,10 @@ export default function CaseReview({ data, queue }: Props) {
               edited={maskInfo?.edited ?? 0}
               gaps={maskInfo?.gaps ?? []}
               version={data.segmentationVersion}
-              onGoTo={(index) => mask.viewer.current?.goToSlice(index)}
+              onGoTo={(index) => {
+                setShow3d(false);
+                mask.viewer.current?.goToSlice(index);
+              }}
               onFill={() => fillRef.current()}
               onRestore={() => (touch(), mask.restoreModel())}
               showMask={showMask}

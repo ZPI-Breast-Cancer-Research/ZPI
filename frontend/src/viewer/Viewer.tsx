@@ -31,6 +31,7 @@ import { ENGINE_ID, getEngine, historyMemo } from "./cornerstone";
 import { paintSeg } from "./dicomSeg";
 import { DicomWebError, findSeries, segSourceImageIds, seriesImageIds } from "./dicomweb";
 import type { Layout } from "./layout";
+import MaskView3D from "./MaskView3D";
 import { applyPatch, axisAlong, interpolateMask, maskExtent, maskLesions, maskPatch, restoreSlice, type Box, type Extent, type Lesion, type MaskPatch } from "./maskTools";
 import { layerLoops } from "./outline";
 import { exportSeg, naturalizedHeader, SegExportError } from "./segExport";import SliceStrip from "./SliceStrip";
@@ -119,6 +120,8 @@ interface Props {
   // which plane is big and whether the others show; the page keeps it (useViewerLayout)
   layout: Layout;
   onLayout: Dispatch<SetStateAction<Layout>>;
+  // the mask in 3D, over the slices
+  show3d?: boolean;
 }
 
 export interface MaskInfo {
@@ -247,6 +250,7 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
     onMaskInfo,
     layout,
     onLayout: setLayout,
+    show3d = false,
   },
   ref,
 ) {
@@ -317,6 +321,8 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
   });
   const outlineEls = useRef<Partial<Record<Plane, SVGPathElement | null>>>({});
 
+  const show3dRef = useRef(show3d);
+  show3dRef.current = show3d;
   const { main, single, split } = layout;
   // the zoom slider runs on log2, so 1×, 2×, 4× and 8× are evenly spaced
   const zoomLevel = Math.min(3, Math.max(0, Math.log2(zoom ?? 1)));
@@ -724,7 +730,7 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
   useEffect(() => {
     const viewportOf = (plane: Plane) => engine.current?.getViewport(ids[plane]);
     const onKey = (event: KeyboardEvent) => {
-      if ((event.target as HTMLElement).matches("input, select, textarea")) return;
+      if (show3dRef.current || (event.target as HTMLElement).matches("input, select, textarea")) return;
       // only over the images, so Space still presses a focused button elsewhere
       if (event.key === " " && hovered.current) {
         event.preventDefault();
@@ -1036,7 +1042,7 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
   return (
     <div
       ref={rootEl}
-      className={single ? "viewer viewer--single" : "viewer"}
+      className={`viewer${single ? " viewer--single" : ""}${show3d ? " viewer--3d" : ""}`}
       style={single ? undefined : { gridTemplateColumns: `minmax(0, ${split ?? DEFAULT_SPLIT}fr) 8px minmax(0, ${1 - (split ?? DEFAULT_SPLIT)}fr)` }}
       // the brush paints in every view, so a stroke anywhere can change the mask
       onPointerDownCapture={() => {
@@ -1198,6 +1204,8 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
           </section>
         );
       })}
+
+      {show3d && shown && showMask && <MaskView3D maskId={ids.mask} color={maskState === "confirmed" ? LIGHT : PINK} />}
 
       {(!shown || problem) && (
         <div className="viewer__status" role={problem ? "alert" : "status"}>

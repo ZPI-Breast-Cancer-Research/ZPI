@@ -25,6 +25,7 @@ import { usePreferences } from "../settings/preferences";
 import { useViewerLayout } from "../viewer/layout";
 import Viewer from "../viewer/Viewer";
 import ViewerBar, { LayoutButton } from "../viewer/ViewerBar";
+import ViewTabs from "../viewer/ViewTabs";
 
 // the backend sends plain numbers and area codes ("upper_outer"); on screen "16 mm" and "KGZ"
 function comparisonValue(feature: Overview["comparison"][number]["feature"], value: string | number | null): string {
@@ -55,6 +56,7 @@ export default function LesionOverviewPage() {
   const [series, setSeries] = useState<Series>(preferred.series);
   const [available, setAvailable] = useState<Series[]>(["post"]);
   const [layout, setLayout] = useViewerLayout();
+  const [show3d, setShow3d] = useState(false);
   const [showOriginal, setShowOriginal] = useState(false);
   const [lesionAt, setLesionAt] = useState(0);
   const reviews = useCan()("review");
@@ -121,7 +123,14 @@ export default function LesionOverviewPage() {
       <div className="overview">
         <section className="overview__view" aria-label={t("viewer.image")}>
           {/* read only: no rail, just looking around */}
-          <ViewerBar series={series} onSeries={setSeries} available={available} corner={<LayoutButton layout={layout} onLayout={setLayout} />}>
+          <ViewerBar
+            series={series}
+            onSeries={setSeries}
+            available={available}
+            show3d={show3d}
+            tabs={<ViewTabs show3d={show3d} onShow3d={setShow3d} />}
+            corner={!show3d && <LayoutButton layout={layout} onLayout={setLayout} />}
+          >
             <div className="segmented" role="group" aria-label={t("viewer.tools")}>
               {(["pan", "window"] as Tool[]).map((name) => (
                 <button
@@ -154,6 +163,7 @@ export default function LesionOverviewPage() {
             }}
             layout={layout}
             onLayout={setLayout}
+            show3d={show3d}
           />
           <div className="mask-strip">
             <MaskToggle shown={showMask} onToggle={() => setShowMask((s) => !s)} />

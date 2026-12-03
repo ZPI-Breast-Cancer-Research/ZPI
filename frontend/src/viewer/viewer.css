@@ -251,6 +251,17 @@
   right: 10px;
 }
 
+/* the slices keep their size under the 3D view, so they come back as they were */
+.viewer--3d > :is(.viewer__well, .viewer__divider) {
+  visibility: hidden;
+}
+
+.viewer__solid {
+  position: absolute;
+  inset: 0;
+  background: var(--color-image);
+}
+
 .viewer__status {
   position: absolute;
   inset: 0;
@@ -356,6 +367,97 @@
   background: var(--color-rule);
 }
 
+/* slices or 3D, with a picture: in a row on the viewer bar, stacked at the bottom of the tool rail */
+.view-tabs {
+  display: flex;
+  flex: none;
+}
+
+.view-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 14px 0 8px;
+  background: none;
+  border: 0;
+  color: var(--color-ink-muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.view-tabs button:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+
+.view-tabs [aria-pressed="true"] {
+  background: var(--color-selected);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.view-tabs svg {
+  flex: none;
+  width: 48px;
+  height: 32px;
+  background: var(--color-image);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--color-rule);
+}
+
+.view-tabs__slice {
+  fill: var(--color-image-label);
+  opacity: 0.35;
+}
+
+.view-tabs__outline {
+  fill: none;
+  stroke: var(--color-primary);
+}
+
+.view-tabs__solid {
+  fill: var(--color-primary);
+}
+
+.view-tabs__shade {
+  fill: var(--color-primary-split);
+}
+
+.viewer-bar .view-tabs {
+  align-self: stretch;
+  margin: -6px 0 -6px -10px;
+  border-right: 1px solid var(--color-rule);
+}
+
+.viewer-bar .view-tabs button + button {
+  border-left: 1px solid var(--color-rule);
+}
+
+.tool-rail .view-tabs {
+  flex-direction: column;
+  gap: 2px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-rule);
+}
+
+.tool-rail .view-tabs button {
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  height: 66px;
+  padding: 0;
+  border-radius: var(--radius);
+  font-size: var(--text-label);
+}
+
+.tool-rail .view-tabs svg {
+  width: 54px;
+  height: 36px;
+}
+
 /* bar above the images: the active tool's options on the left, the series on the right */
 .viewer-bar {
   display: flex;
@@ -369,7 +471,9 @@
   border-bottom: 1px solid var(--color-rule);
 }
 
-.viewer-bar__series {
+.viewer-bar__series,
+.viewer-bar__corner:first-child,
+.view-tabs + .viewer-bar__corner {
   margin-left: auto;
 }
 
@@ -377,8 +481,13 @@
 .viewer-bar__corner {
   display: flex;
   align-self: stretch;
-  margin: -6px -10px -6px 0;
+  margin-block: -6px;
+  margin-right: -10px;
   border-left: 1px solid var(--color-rule);
+}
+
+.viewer-bar__corner:empty {
+  display: none;
 }
 
 .viewer-bar__corner button {
