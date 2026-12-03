@@ -45,26 +45,12 @@ class StudyGone(Exception):
 _models: dict[Path, SegmentationModel] = {}
 
 
-def _model_dir() -> Path:
-    """The weights of the version in use; SEGMENTATION_MODEL_DIR for one without its own folder.
-
-    A version promoted on the models screen is picked up by the next run, without a restart.
-    """
-    production = ModelVersion.objects.filter(
-        module=ModelVersion.ModuleChoices.SEG, status=ModelVersion.StatusChoices.PRODUCTION
-    ).first()
-    if production is not None and production.weights_path:
-        return Path(production.weights_path)
+def _model() -> SegmentationModel:
     model_dir = os.getenv(MODEL_DIR_ENV)
     if not model_dir:
         raise SegmentationError(f"Environment variable {MODEL_DIR_ENV} is not set")
-    return Path(model_dir)
-
-
-def _model() -> SegmentationModel:
-    path = _model_dir()
+    path = Path(model_dir)
     if path not in _models:
-        _models.clear()  # the replaced version must not keep its weights in GPU memory
         _models[path] = get_segmentation_model(path)
     return _models[path]
 

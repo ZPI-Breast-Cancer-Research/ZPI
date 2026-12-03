@@ -109,35 +109,15 @@ def test_rollback_nonexistent_model_returns_404(authenticated_client):
 
 
 @pytest.mark.django_db
-def test_start_training_creates_the_version_and_sends_celery_task(
-    authenticated_client, settings, django_capture_on_commit_callbacks
-):
-    from mlops import retraining
+def test_start_training_sends_celery_task(authenticated_client):
+    from mlops import views
 
-    settings.RETRAIN_THRESHOLD = 0
-    with (
-        mock.patch.object(retraining.current_app, "send_task") as send_task,
-        django_capture_on_commit_callbacks(execute=True),
-    ):
+    with mock.patch.object(views.current_app, "send_task") as send_task:
         response = authenticated_client.post(reverse("start-training"))
 
     assert response.status_code == status.HTTP_200_OK
-    version = ModelVersion.objects.get(version=response.json()["version"])
-    assert version.status == ModelVersion.StatusChoices.TRAINING
-    send_task.assert_called_once_with(
-        "training.run", kwargs={"version_id": version.pk}, task_id=version.celery_task_id
-    )
 
-
-@pytest.mark.django_db
-def test_start_training_without_enough_corrections_is_refused(authenticated_client, settings):
-    settings.RETRAIN_THRESHOLD = 5
-
-    response = authenticated_client.post(reverse("start-training"))
-
-    assert response.status_code == status.HTTP_409_CONFLICT
-    assert response.json()["code"] == "not_enough_data"
-    assert not ModelVersion.objects.filter(status=ModelVersion.StatusChoices.TRAINING).exists()
+    send_task.assert_called_once_with("training.run", kwargs={"training_run_id": 1})
 
 
 @pytest.mark.django_db
@@ -207,14 +187,14 @@ def test_only_admin_decides_about_a_model(client_as, candidate_model, action, ro
         ("radiologist", status.HTTP_403_FORBIDDEN),
     ],
 )
-def test_training_is_started_by_roles_that_propose_models(client_as, role, expected, settings):
-    settings.RETRAIN_THRESHOLD = 0
+def test_training_is_started_by_roles_that_propose_models(client_as, role, expected):
+    from mlops import views
 
-    response = client_as(role).post(reverse("start-training"))
+    with mock.patch.object(views.current_app, "send_task") as send_task:
+        response = client_as(role).post(reverse("start-training"))
 
     assert response.status_code == expected
-    started = ModelVersion.objects.filter(status=ModelVersion.StatusChoices.TRAINING).exists()
-    assert started == (expected == status.HTTP_200_OK)
+    assert send_task.called == (expected == status.HTTP_200_OK)
 
 
 @pytest.mark.django_db

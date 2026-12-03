@@ -72,25 +72,6 @@ class ModelVersion(models.Model):
     training_cases = models.PositiveIntegerField(null=True, blank=True)
     celery_task_id = models.CharField(max_length=64, blank=True, default="")
 
-    # module seg, active learning (docs/active-learning.md)
-    base_version = models.ForeignKey(
-        "self",
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="derived_versions",
-        help_text="The version whose weights this one was fine-tuned from; empty for a full run",
-    )
-    weights_path = models.CharField(
-        max_length=500,
-        blank=True,
-        default="",
-        help_text="Folder with model.json and the nnU-Net weights; empty: SEGMENTATION_MODEL_DIR",
-    )
-    training_progress = models.JSONField(
-        default=dict, blank=True, help_text='{"epoch", "epochs", "eta_hours"} while it trains'
-    )
-
     dataset = models.CharField(
         max_length=100,
         blank=True,
@@ -166,38 +147,3 @@ class ModuleUsagePeriod(models.Model):
             if self.ended_at
             else f"{self.module_version} since {self.started_at:%Y-%m-%d}"
         )
-
-
-class TrainingCase(models.Model):
-    """A verified mask a segmentation version was trained or evaluated on, frozen at the start.
-
-    A mask in no version's set is new data; their count starts the retraining
-    (mlops/retraining.py). A study is in the holdout for good (``retraining.role``), so a
-    later version never trains on what an earlier one was judged by.
-    """
-
-    class RoleChoices(models.TextChoices):
-        TRAIN = "train", "Train"
-        HOLDOUT = "holdout", "Holdout"
-
-    model_version = models.ForeignKey(
-        ModelVersion, on_delete=models.CASCADE, related_name="training_set"
-    )
-    segmentation = models.ForeignKey(
-        "segmentation.SegmentationResult", on_delete=models.CASCADE, related_name="training_uses"
-    )
-    role = models.CharField(max_length=10, choices=RoleChoices.choices)
-    # the mask as it was at the start; a later reopen does not change what the version saw
-    label_path = models.CharField(max_length=500)
-    corrected = models.BooleanField(help_text="CORRECTED by a radiologist, not APPROVED as it was")
-
-    class Meta:
-        db_table = "training_case"
-        constraints = [
-            models.UniqueConstraint(
-                fields=["model_version", "segmentation"], name="uniq_training_case"
-            ),
-        ]
-
-    def __str__(self):
-        return f"{self.model_version} {self.role} {self.segmentation_id}"

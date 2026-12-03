@@ -641,33 +641,6 @@ def test_uncertainty_of_an_unreadable_file_is_unknown(tmp_path):
     assert _calculate_uncertainty(path) is None
 
 
-# --- model in use ---
-
-
-@pytest.mark.django_db
-def test_the_worker_loads_the_weights_of_the_version_in_use(monkeypatch, tmp_path):
-    from mlops.models import ModelVersion
-
-    from workers.segmentation import tasks
-
-    monkeypatch.setenv(tasks.MODEL_DIR_ENV, str(tmp_path / "first"))
-    first = ModelVersion.objects.create(
-        module="seg", name="dce3", version="1.0.0", status="production"
-    )
-
-    # the first model has no folder of its own: the environment one
-    assert tasks._model_dir() == tmp_path / "first"
-
-    retrained = ModelVersion.objects.create(
-        module="seg", name="dce3-al", version="1.1.0", weights_path=str(tmp_path / "1.1.0")
-    )
-    retrained.put_in_use(None)
-    first.refresh_from_db()
-
-    # promoted on the models screen: the next run uses it, without a restart
-    assert tasks._model_dir() == tmp_path / "1.1.0"
-
-
 # --- measurements ---
 
 
