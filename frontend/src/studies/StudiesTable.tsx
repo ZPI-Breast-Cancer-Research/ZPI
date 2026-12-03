@@ -195,9 +195,9 @@ export default function StudiesTable({ rows, selectedId, onSelect, onAttach, fil
                   onClick={() => onSelect(row)}
                   onKeyDown={(event) => event.key === "Enter" && event.target === event.currentTarget && onSelect(row)}
                 >
-                  <td className="cell-strong">
-                    {row.image === "error" && <WarningIcon />}
+                  <td className="cell-strong studies__number">
                     {row.number ? `#${row.number}` : "—"}
+                    {row.image === "error" && <WarningIcon />}
                   </td>
                   <td>
                     {row.patientId === "—" ? (
