@@ -2,8 +2,7 @@ from unittest import mock
 
 import requests
 from django.test import SimpleTestCase
-
-from .mlflow_client import MlflowClient, MlflowUnavailable
+from mlops.mlflow_client import MlflowClient, MlflowUnavailable
 
 ALIAS_URL = "http://mlflow.test:5000/api/2.0/mlflow/registered-models/alias"
 
