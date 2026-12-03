@@ -29,7 +29,8 @@ dependencies = [
 # Segmentation / training workers (GPU)
 ml = [
     "torch>=2.3",
-    "nnunetv2>=2.5",
+    # the commit Dataset502 was trained with (2.9, safetensors); nnunetv2==2.9.* once on PyPI
+    "nnunetv2 @ https://github.com/MIC-DKFZ/nnUNet/archive/9920db74331c3a8a6813357c9ba4fde5e5104998.tar.gz",
     "SimpleITK>=2.3",
     "dicom2nifti>=2.4",
     "sentence-transformers>=3.0", # embeddingi do doboru przykładów few-shot
