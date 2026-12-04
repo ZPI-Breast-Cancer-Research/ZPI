@@ -45,7 +45,11 @@ server {
         proxy_set_header X-Forwarded-For $remote_addr;
     }
 
+    # Orthanc only for reading: GET/HEAD (limit_except), and in /dicom-web/ only the study, series
+    # and instance resources. No STOW, no /dicom-web/servers (sending studies to another PACS).
+    # The backend checks the same in /_auth/orthanc.
     location /ohif/ {
+        limit_except GET { deny all; }
         auth_request /_auth/orthanc;
         proxy_pass http://orthanc:8042/ohif/;
         proxy_set_header Authorization "Basic ${ORTHANC_GATEWAY_AUTH}";
@@ -53,6 +57,11 @@ server {
     }
 
     location /dicom-web/ {
+        # $uri is decoded and normalised, so /dicom-web/studies/../servers is refused too
+        if ($uri !~ "^/dicom-web/(studies|series|instances)(/|$)") {
+            return 403;
+        }
+        limit_except GET { deny all; }
         # Frames are raw pixel data and shrink ~2.5x on MRI. They come as
         # multipart/related; type=...; boundary=..., and nginx matches gzip_types against the whole
         # header (it strips only charset), so a "multipart/related" entry would never match.
@@ -73,6 +82,7 @@ server {
         proxy_set_header Accept "*/*";
         proxy_set_header Host $host;
         proxy_set_header X-Original-URI $request_uri;
+        proxy_set_header X-Original-Method $request_method;
     }
 
     location / {

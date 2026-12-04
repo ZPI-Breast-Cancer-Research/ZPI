@@ -137,8 +137,79 @@ class TestOrthancAuthEndpoint:
         )
 
         self.client.force_authenticate(user=user)
-        response = self.client.get(self.url)
+        response = self.client.get(self.url, **READ_FRAME)
         if role.value in PERMISSIONS[self.permission]:
             assert response.status_code == status.HTTP_204_NO_CONTENT
         else:
             assert response.status_code == status.HTTP_403_FORBIDDEN
+
+
+# what nginx sends in /_auth/orthanc: the method and URI of the request it is about to pass on
+def _original(method, uri):
+    return {"HTTP_X_ORIGINAL_METHOD": method, "HTTP_X_ORIGINAL_URI": uri}
+
+
+READ_FRAME = _original("GET", "/dicom-web/studies/1.2.3/series/4.5/instances/6.7/frames/1")
+
+
+@pytest.mark.django_db
+class TestOrthancAuthReadOnly:
+    """Through the gateway Orthanc is only read: the viewer and OHIF, never a write or a send."""
+
+    url = "/api/auth/orthanc"
+
+    @pytest.fixture
+    def client(self):
+        client = APIClient()
+        doctor = User.objects.create_user(username="lekarz", role=Role.RADIOLOGIST)
+        client.force_authenticate(doctor)
+        return client
+
+    @pytest.mark.parametrize(
+        ("method", "uri"),
+        [
+            ("GET", "/dicom-web/studies?PatientID=1"),
+            ("GET", "/dicom-web/studies/1.2.3/series"),
+            ("GET", "/dicom-web/studies/1.2.3/series/4.5/metadata"),
+            ("HEAD", "/dicom-web/studies/1.2.3"),
+            ("GET", "/dicom-web/series?StudyInstanceUID=1.2.3"),
+            ("GET", "/ohif/viewer?StudyInstanceUIDs=1.2.3"),
+        ],
+        ids=["qido-studies", "series", "metadata", "head", "qido-series", "ohif"],
+    )
+    def test_reading_studies_passes(self, client, method, uri):
+        response = client.get(self.url, **_original(method, uri))
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+
+    @pytest.mark.parametrize(
+        ("method", "uri"),
+        [
+            ("POST", "/dicom-web/studies"),
+            ("DELETE", "/dicom-web/studies/1.2.3"),
+            ("PUT", "/ohif/viewer"),
+            ("GET", "/dicom-web/servers"),
+            ("POST", "/dicom-web/servers/pacs/stow"),
+            ("GET", "/dicom-web/studies/../servers"),
+            ("GET", "/dicom-web/%73ervers"),
+            ("GET", "/instances"),
+            ("GET", ""),
+            ("", "/dicom-web/studies"),
+        ],
+        ids=[
+            "stow",
+            "delete",
+            "ohif-put",
+            "servers",
+            "send-to-pacs",
+            "dot-dot",
+            "encoded",
+            "orthanc-rest",
+            "no-uri",
+            "no-method",
+        ],
+    )
+    def test_writing_sending_and_anything_else_is_refused(self, client, method, uri):
+        response = client.get(self.url, **_original(method, uri))
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
