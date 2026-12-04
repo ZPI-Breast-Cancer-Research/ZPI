@@ -13,7 +13,8 @@ NAME = "Kowalska Anna 44051401359.JPG"
 
 
 def _upload(client, url, name=NAME):
-    report = SimpleUploadedFile(name, b"\xff\xd8 scan", content_type="image/jpeg")
+    # a JPEG signature: the upload checks the content against the extension (common/uploads.py)
+    report = SimpleUploadedFile(name, b"\xff\xd8\xff\xe0 scan", content_type="image/jpeg")
     return client.post(url, {"report": report}, format="multipart")
 
 
