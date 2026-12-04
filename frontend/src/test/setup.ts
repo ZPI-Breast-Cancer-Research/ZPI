@@ -1,8 +1,11 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll } from "vitest";
 
 import { server } from "./server";
+
+// findBy*/waitFor wait 1 s by default; with coverage on, a screen with a few requests can take longer
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom has <dialog> without its methods
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
