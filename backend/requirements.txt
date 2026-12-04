@@ -11,3 +11,4 @@ pydicom
 numpy
 pytest
 pytest-django
+pytest-cov

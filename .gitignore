@@ -36,3 +36,5 @@ mlartifacts/
 .coverage
 .benchmarks
 htmlcov/
+coverage.xml
+frontend/coverage/
