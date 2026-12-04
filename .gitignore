@@ -40,3 +40,6 @@ mlartifacts/
 htmlcov/
 coverage.xml
 frontend/coverage/
+
+# the gateway's TLS certificate and key (production)
+infra/gateway/certs/

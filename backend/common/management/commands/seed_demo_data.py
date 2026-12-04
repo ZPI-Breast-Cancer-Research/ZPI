@@ -7,6 +7,7 @@ from copy import deepcopy
 from datetime import timedelta
 
 import requests
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
@@ -545,6 +546,9 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        # demo accounts with a known password must never reach a hospital's data
+        if settings.PRODUCTION:
+            raise CommandError("seed_demo_data does not run with DJANGO_PRODUCTION=1.")
         count = options["count"]
         password = options["password"]
 
