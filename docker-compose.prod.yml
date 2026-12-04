@@ -2,7 +2,8 @@
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 # HTTPS gateway with the built frontend, gunicorn instead of the Django dev server, no source code
 # mounted into the containers, and DJANGO_PRODUCTION=1, which refuses to start with development
-# secrets (backend/config/production.py). See "Production" in README.md.
+# secrets (backend/config/production.py). No way out to the internet except through the gateway:
+# every other service is only on internal networks. See "Production" in README.md.
 
 x-production: &production
   DJANGO_PRODUCTION: "1"
@@ -28,6 +29,8 @@ services:
       GATEWAY_HTTPS_PORT: ${GATEWAY_HTTPS_PORT:-443}
       GATEWAY_SERVER_NAME: ${GATEWAY_SERVER_NAME:-localhost}
     depends_on: !override [backend, orthanc]
+    # the only service with a way out: published ports need a network that is not internal
+    networks: [default, public]
     # the hospital's certificate as tls.crt + tls.key (git-ignored); without them a self-signed
     # one is made on start, for a test only
     volumes: !override [./infra/gateway/certs:/etc/nginx/certs]
@@ -43,10 +46,20 @@ services:
     environment: *production
     volumes: !override []
 
+  # OCR models from the image (fetch_models.py at build time); the LLM from the llm-server
+  # container (LLM_BASE_URL=http://llm-server:8080/v1), LM Studio on the host is out of reach
   worker-extraction:
     environment: *production
-    volumes: !override [paddlex-models:/models/paddlex]
+    volumes: !override []
+    extra_hosts: !reset []
 
   worker-training:
     environment: *production
     volumes: !override [./data:/data]
+
+networks:
+  # Internal: no route out of the docker network, so a service cannot send data anywhere
+  # (Q1), even if taken over. The llm network already is.
+  default:
+    internal: true
+  public: {}
