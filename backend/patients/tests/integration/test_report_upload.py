@@ -8,11 +8,18 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from extraction.models import ExtractionResult, StatusChoices
 
+# the start of each kind of file: the upload checks it against the extension
+CONTENT = {
+    ".jpg": b"\xff\xd8\xff\xe0 scan",
+    ".jpeg": b"\xff\xd8\xff\xe0 scan",
+    ".png": b"\x89PNG\r\n\x1a\n scan",
+}
 
-def report(name: str) -> SimpleUploadedFile:
-    return SimpleUploadedFile(
-        name, b"Opis badania: zmiana 5 mm", content_type="application/octet-stream"
-    )
+
+def report(name: str, content: bytes | None = None) -> SimpleUploadedFile:
+    suffix = "." + name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    data = content if content is not None else CONTENT.get(suffix, b"Opis badania: zmiana 5 mm")
+    return SimpleUploadedFile(name, data, content_type="application/octet-stream")
 
 
 @pytest.mark.django_db
@@ -125,3 +132,59 @@ def test_uploaded_report_knows_its_source(
     assert stored.source == source
     # nobody ordered the processing yet
     assert stored.requested_by is None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        ("skan.jpg", b"%PDF-1.7 not an image"),
+        ("skan.png", b"\xff\xd8\xff\xe0 a jpeg called png"),
+        ("opis.txt", b"MZ\x90\x00\x03 a program"),
+    ],
+    ids=["pdf-as-jpg", "jpeg-as-png", "binary-as-txt"],
+)
+@mock.patch("patients.views.put_bytes")
+def test_import_refuses_a_report_whose_content_is_not_its_type(
+    put_bytes, authenticated_client, name, content
+):
+    # Act
+    response = authenticated_client.post(
+        reverse("study-import"), {"report": report(name, content)}, format="multipart"
+    )
+
+    # Assert
+    assert response.status_code == 400
+    assert response.data["code"] == "report_content_mismatch"
+    put_bytes.assert_not_called()
+
+
+@pytest.mark.django_db
+@mock.patch("patients.views.REPORT_MAX_BYTES", 10)
+@mock.patch("patients.views.put_bytes")
+def test_import_refuses_a_report_over_the_limit(put_bytes, authenticated_client):
+    # Act
+    response = authenticated_client.post(
+        reverse("study-import"), {"report": report("opis.txt")}, format="multipart"
+    )
+
+    # Assert
+    assert response.status_code == 413
+    assert response.data["code"] == "too_large"
+    put_bytes.assert_not_called()
+
+
+@pytest.mark.django_db
+@mock.patch("patients.views.ARCHIVE_MAX_BYTES", 10)
+@mock.patch("patients.views.OrthancClient")
+def test_import_refuses_an_archive_over_the_limit(orthanc_client, authenticated_client):
+    # Act
+    response = authenticated_client.post(
+        reverse("study-import"),
+        {"archives": SimpleUploadedFile("study.zip", b"PK\x03\x04 a big study")},
+        format="multipart",
+    )
+
+    # Assert
+    assert response.status_code == 413
+    orthanc_client.return_value.upload_dicom_zip.assert_not_called()
