@@ -72,7 +72,7 @@ Jako administrator modeli chcę, żeby system dotrenowywał model na poprawkach 
 
 - **Inny kontener i długie zadania:** trening trwa godziny i działa w `worker-training`, osobno od przetwarzania badań.
 - **Współdzielenie zasobów:** przy jednym GPU trening i inferencja konkurują o kartę; potrzebne są priorytety, okno czasowe i limit współbieżności.
-- **Rejestr modeli i przełączanie wersji:** inferencja ładuje „aktualny model produkcyjny” z rejestru; promocja i rollback bez restartu i bez przerywania trwających zadań.
+- **Rejestr modeli i przełączanie wersji:** inferencja ładuje „aktualny model produkcyjny” z rejestru; promocja i rollback bez restartu i bez przerywania trwających zadań. Rozwiązanie: [ADR 0005](adr/0005-rejestr-wersji-modelu-segmentacji.md).
 - **Ewaluacja per badanie:** zapisywane są metryki i maski nowej wersji dla każdego badania testowego, nie tylko średnie; przeglądarka musi pokazać maskę z wersji nieprodukcyjnej.
 - **Podział danych:** przydział badania do puli treningowej albo do zbioru testowego zapada raz, przy zatwierdzeniu, i nigdy się nie zmienia; badanie może też być wyłączone z treningu.
 - **Dane tylko w szpitalu:** trening na poprawkach odbywa się na infrastrukturze szpitala.
