@@ -1,8 +1,9 @@
 import type { Types } from "@cornerstonejs/core";
 
-import { maskLesions } from "./maskTools";
+import type { Lesion } from "./maskTools";
 
-// The mask turned into the volume the 3D view draws: cut out around the lesions and softened.
+// The mask prepared for the 3D view: cut out around each lesion and softened (maskMesh.ts makes
+// the surface of it), and the outline of the body around it.
 
 // empty voxels around the mask, so its surface closes
 export const MARGIN = 4;
@@ -15,14 +16,20 @@ const PASSES = 2;
 // softens the steps between voxels: every value averaged with its neighbours, along each axis in turn.
 // The softening is the same in millimetres on every axis: MRI slices are often a few times thicker
 // than a pixel, and the same number of passes along them would smear a small lesion across slices.
-// A drawn voxel stays solid, so a single dot of the brush still shows.
-export function smooth(mask: Uint8Array, dims: Types.Point3, spacing: Types.Point3): Uint8Array {
+// A drawn voxel stays solid (`keepDrawn`), so a single dot of the brush still shows; without it,
+// strands one voxel thin fade below the surface, which takes the spikes off a large lesion.
+export function smooth(
+  mask: Uint8Array,
+  dims: Types.Point3,
+  spacing: Types.Point3,
+  { passes: finestPasses = PASSES, keepDrawn = true }: { passes?: number; keepDrawn?: boolean } = {},
+): Uint8Array {
   const finest = Math.min(...spacing);
   const strides = [1, dims[0], dims[0] * dims[1]];
   let data = Float32Array.from(mask);
   for (let axis = 0; axis < 3; axis++) {
     // each pass spreads the mask by (2/3)·spacing² (variance), so fewer passes along thicker axes
-    const passes = Math.round(PASSES * (finest / spacing[axis]) ** 2);
+    const passes = Math.round(finestPasses * (finest / spacing[axis]) ** 2);
     const stride = strides[axis];
     for (let pass = 0; pass < passes; pass++) {
       const before = data;
@@ -36,33 +43,36 @@ export function smooth(mask: Uint8Array, dims: Types.Point3, spacing: Types.Poin
       }
     }
   }
-  return Uint8Array.from(data, (value, n) => (mask[n] ? Math.max(value, SOLID) : value));
+  return keepDrawn ? Uint8Array.from(data, (value, n) => (mask[n] ? Math.max(value, SOLID) : value)) : Uint8Array.from(data);
 }
 
-// only the part of the labelmap that holds the mask, with a margin: a few thousand voxels instead
-// of the whole study; `from` may lie outside the study, those voxels stay empty
-export function cropMask(labelmap: Types.IImageVolume) {
-  const boxes = maskLesions(labelmap).map((lesion) => lesion.box);
-  if (!boxes.length) return null;
-  const from = [0, 1, 2].map((a) => Math.min(...boxes.map(([min]) => min[a])) - MARGIN) as Types.Point3;
-  const size = [0, 1, 2].map((a) => Math.max(...boxes.map(([, max]) => max[a])) + MARGIN + 1 - from[a]) as Types.Point3;
-  const data = labelmap.voxelManager!.getCompleteScalarDataArray!();
-  const [nx, ny, nz] = labelmap.dimensions;
+// passes of smooth() along the finest axis that soften by about `sigmaMm` (standard deviation):
+// each pass adds (2/3)·spacing² to the variance
+export function passesFor(sigmaMm: number, spacing: Types.Point3): number {
+  const finest = Math.min(...spacing);
+  return Math.max(1, Math.round(sigmaMm ** 2 / ((2 / 3) * finest ** 2)));
+}
+
+// one lesion (maskLesions) cut out with a margin, drawn voxels 255: the grid its surface is made on
+export function cropLesion(labelmap: Types.IImageVolume, lesion: Lesion) {
+  const [min, max] = lesion.box;
+  const from = min.map((v) => v - MARGIN) as Types.Point3;
+  const size = [0, 1, 2].map((a) => max[a] - min[a] + 2 * MARGIN + 1) as Types.Point3;
+  const [nx, ny] = labelmap.dimensions;
   const voxels = new Uint8Array(size[0] * size[1] * size[2]);
-  let count = 0;
-  for (let n = 0; n < voxels.length; n++) {
-    const x = from[0] + (n % size[0]);
-    const y = from[1] + (Math.floor(n / size[0]) % size[1]);
-    const z = from[2] + Math.floor(n / (size[0] * size[1]));
-    const inside = x >= 0 && y >= 0 && z >= 0 && x < nx && y < ny && z < nz;
-    if (inside && data[x + nx * (y + ny * z)]) {
-      voxels[n] = 255;
-      count++;
-    }
+  for (const index of lesion.voxels) {
+    const x = (index % nx) - from[0];
+    const y = (Math.floor(index / nx) % ny) - from[1];
+    const z = Math.floor(index / (nx * ny)) - from[2];
+    voxels[x + size[0] * (y + size[1] * z)] = 255;
   }
-  // what is drawn, in cm³ (= ml): the worker measures the same voxels
-  const volumeMl = (count * labelmap.spacing[0] * labelmap.spacing[1] * labelmap.spacing[2]) / 1000;
-  return { from, size, voxels, volumeMl };
+  return { from, size, voxels };
+}
+
+// `count` voxels of the labelmap in cm³ (= ml): the worker measures the same voxels
+export function voxelsMl(labelmap: Types.IImageVolume, count: number): number {
+  const [sx, sy, sz] = labelmap.spacing;
+  return (count * sx * sy * sz) / 1000;
 }
 
 // the body outline is drawn from a coarse copy of the series: enough to show where the lesion lies

@@ -308,6 +308,37 @@
   font-size: 13px;
 }
 
+/* the whole mask or the corrections; over the black of the solid, so a darker ground */
+.viewer__solid-views {
+  align-self: flex-start;
+  margin: 2px 0;
+  background: var(--color-island);
+}
+
+/* what the colours of the corrections mean */
+.viewer__solid-key {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-image-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.viewer__solid-key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.viewer__solid-key i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
 .viewer__solid-bar label {
   display: flex;
   align-items: center;

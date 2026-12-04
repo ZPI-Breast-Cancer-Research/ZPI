@@ -1,7 +1,8 @@
 import type { Types } from "@cornerstonejs/core";
 import { describe, expect, it } from "vitest";
 
-import { bodyOutline, cropMask, MARGIN, otsu, smooth, SOLID } from "./maskSolid";
+import { ISO } from "./maskMesh";
+import { bodyOutline, cropLesion, MARGIN, otsu, passesFor, smooth, SOLID, voxelsMl } from "./maskSolid";
 
 type Point = [number, number, number];
 
@@ -20,13 +21,17 @@ function labelmap(dims: Point, filled: Point[] = [], spacing: Point = [1, 1, 1])
 
 const at = (dims: Point, [i, j, k]: Point) => i + j * dims[0] + k * dims[0] * dims[1];
 
-describe("cropMask", () => {
-  it("has nothing to cut out of an empty mask", () => {
-    expect(cropMask(labelmap([10, 10, 10]))).toBeNull();
-  });
+describe("cropLesion", () => {
+  const lesion = (dims: Point, voxels: Point[]) => {
+    const indices = voxels.map((v) => at(dims, v));
+    const min = [0, 1, 2].map((a) => Math.min(...voxels.map((v) => v[a]))) as Point;
+    const max = [0, 1, 2].map((a) => Math.max(...voxels.map((v) => v[a]))) as Point;
+    return { box: [min, max] as [Point, Point], voxels: indices };
+  };
 
   it("cuts out the lesion with a margin of empty voxels", () => {
-    const crop = cropMask(labelmap([20, 20, 20], [[5, 6, 7]]))!;
+    const dims: Point = [20, 20, 20];
+    const crop = cropLesion(labelmap(dims), lesion(dims, [[5, 6, 7]]));
     const side = 2 * MARGIN + 1;
 
     expect(crop.from).toEqual([5 - MARGIN, 6 - MARGIN, 7 - MARGIN]);
@@ -36,7 +41,8 @@ describe("cropMask", () => {
   });
 
   it("keeps the margin empty where it reaches past the edge of the study", () => {
-    const crop = cropMask(labelmap([10, 10, 10], [[0, 0, 0], [1, 0, 0]]))!;
+    const dims: Point = [10, 10, 10];
+    const crop = cropLesion(labelmap(dims), lesion(dims, [[0, 0, 0], [1, 0, 0]]));
 
     expect(crop.from).toEqual([-MARGIN, -MARGIN, -MARGIN]);
     expect(crop.voxels[at(crop.size, [MARGIN, MARGIN, MARGIN])]).toBe(255);
@@ -44,17 +50,27 @@ describe("cropMask", () => {
     expect(crop.voxels.filter(Boolean)).toHaveLength(2);
   });
 
-  it("measures the volume it cuts out in cm³", () => {
-    // 4 voxels of 0.5 × 0.5 × 2 mm = 2 mm³
-    const crop = cropMask(labelmap([10, 10, 10], [[2, 2, 2], [3, 2, 2], [2, 3, 2], [3, 3, 2]], [0.5, 0.5, 2]))!;
-    expect(crop.volumeMl).toBeCloseTo(0.002);
-  });
+  it("takes only the voxels of that lesion, not others inside its box", () => {
+    const dims: Point = [10, 10, 10];
+    const crop = cropLesion(labelmap(dims, [[2, 2, 2], [4, 4, 4], [3, 3, 3]]), lesion(dims, [[2, 2, 2], [4, 4, 4]]));
 
-  it("takes in every lesion", () => {
-    const crop = cropMask(labelmap([40, 10, 10], [[2, 5, 5], [35, 5, 5]]))!;
-
-    expect(crop.size[0]).toBe(35 - 2 + 1 + 2 * MARGIN);
     expect(crop.voxels.filter(Boolean)).toHaveLength(2);
+    expect(crop.voxels[at(crop.size, [MARGIN + 1, MARGIN + 1, MARGIN + 1])]).toBe(0);
+  });
+});
+
+describe("voxelsMl", () => {
+  it("measures voxels in cm³", () => {
+    // 4 voxels of 0.5 × 0.5 × 2 mm = 2 mm³
+    expect(voxelsMl(labelmap([10, 10, 10], [], [0.5, 0.5, 2]), 4)).toBeCloseTo(0.002);
+  });
+});
+
+describe("passesFor", () => {
+  it("turns a softening in mm into passes along the finest axis", () => {
+    // 1.5 mm on 0.74 mm pixels: 1.5² / (2/3 · 0.74²) ≈ 6.2
+    expect(passesFor(1.5, [0.74, 0.74, 1])).toBe(6);
+    expect(passesFor(0.1, [1, 1, 1])).toBe(1);
   });
 });
 
@@ -97,6 +113,15 @@ describe("smooth", () => {
 
   it("keeps an empty mask empty", () => {
     expect(smooth(new Uint8Array(27), [3, 3, 3], [1, 1, 1]).some(Boolean)).toBe(false);
+  });
+
+  it("lets a strand one voxel thin fade when drawn voxels are not kept", () => {
+    const soft = smooth(dot(), dims, [1, 1, 1], { passes: 3, keepDrawn: false });
+    expect(soft[at(dims, centre)]).toBeLessThan(ISO);
+  });
+
+  it("still keeps a drawn voxel solid by default", () => {
+    expect(smooth(dot(), dims, [1, 1, 1], { passes: 3 })[at(dims, centre)]).toBeGreaterThanOrEqual(SOLID);
   });
 });
 
