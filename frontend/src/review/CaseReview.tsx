@@ -21,6 +21,7 @@ import type { BrushShape, Series, Tool } from "../viewer/types";
 import { SegExportError } from "../viewer/segExport";
 import { useMaskEditor } from "../viewer/useMaskEditor";
 import { approveCase, approveForm, approveMask, reopenCase, type FormPayload, type QueueEntry, type ReviewCase, unapproveForm, unapproveMask } from "./api";
+import { useAuth } from "../auth/AuthProvider";
 import { deleteDraft, loadDraft, saveDraft, type Draft } from "./draft";
 import ApproveButton from "./ApproveButton";
 import { fromExtraction } from "./report";
@@ -54,6 +55,8 @@ export default function CaseReview({ data, queue }: Props) {
   const location = useLocation();
   const queryClient = useQueryClient();
   const toast = useToast();
+  // drafts belong to the person signed in (draft.ts)
+  const owner = useAuth().user?.login ?? "";
   const mask = useMaskEditor();
   const undoMask = mask.undo;
   // looking comes first, so a case opens with the hand
@@ -269,14 +272,14 @@ export default function CaseReview({ data, queue }: Props) {
       saveRef.current(
         () => approveCase(data.studyId, payload),
         () => {
-          deleteDraft(data.studyId);
+          deleteDraft(owner, data.studyId);
           toast(t("review.verifiedToast", { n: data.studyNumber }), { label: t("review.openOverview"), to: `/badania/${data.studyId}` });
         },
       );
     } else {
       saveRef.current(() => reopenCase(data.studyId));
     }
-  }, [verified, data.studyId, data.studyNumber, maskApproved, mask.edits, toast]);
+  }, [verified, owner, data.studyId, data.studyNumber, maskApproved, mask.edits, toast]);
 
   const nextRef = useRef(() => {});
   nextRef.current = goOn;
@@ -343,7 +346,7 @@ export default function CaseReview({ data, queue }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    loadDraft(data.studyId).then((draft) => {
+    loadDraft(owner, data.studyId).then((draft) => {
       if (cancelled) return;
       draftLoaded.current = true;
       if (!draft || (!draft.answers && !draft.mask)) return;
@@ -355,7 +358,7 @@ export default function CaseReview({ data, queue }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [data.studyId]);
+  }, [owner, data.studyId]);
 
   // the mask part waits for the images and the model's mask to be on screen
   useEffect(() => {
@@ -373,18 +376,18 @@ export default function CaseReview({ data, queue }: Props) {
       const patch = locked ? null : (mask.viewer.current?.getPatch() ?? null);
       const formLeft = Object.keys(answers.edits).length || answers.confirmed.length || answers.added.length;
       if (!patch && !formLeft) {
-        await deleteDraft(data.studyId);
+        await deleteDraft(owner, data.studyId);
         setSavedAt(null);
       } else {
-        setSavedAt(await saveDraft(data.studyId, { answers, mask: patch }));
+        setSavedAt(await saveDraft(owner, data.studyId, { answers, mask: patch }));
       }
       setRestoredAt(null);
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [data.studyId, answers, maskInfo, mask.viewer, locked]);
+  }, [owner, data.studyId, answers, maskInfo, mask.viewer, locked]);
 
   function discardDraft() {
-    deleteDraft(data.studyId);
+    deleteDraft(owner, data.studyId);
     setAnswers(NO_ANSWERS);
     mask.restoreModel();
     touched.current = false;

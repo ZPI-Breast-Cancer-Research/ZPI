@@ -7,6 +7,7 @@ import Page from "../components/layout/Page";
 import { ForbiddenState } from "../components/State";
 import { t } from "../i18n";
 import { MOCK_API } from "../mock";
+import { clearDrafts } from "../review/draft";
 import { PERMISSIONS, signOut as apiSignOut, type Permission, type Role, type User } from "./api";
 
 interface AuthValue {
@@ -67,10 +68,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // the next sign-in replaces the server session anyway
     } finally {
       sessionStorage.removeItem(STORAGE_KEY);
+      // unsaved review work stays on this computer only until its author signs out; a session
+      // that ran out keeps it, so the doctor signs in again without losing it
+      if (user) await clearDrafts(user.login);
       setUser(null);
       queryClient.clear();
     }
-  }, [queryClient]);
+  }, [queryClient, user]);
 
   return <AuthContext.Provider value={{ user, expired, signIn, signOut }}>{children}</AuthContext.Provider>;
 }
