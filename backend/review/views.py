@@ -22,6 +22,8 @@ from segmentation.errors import SegRequired
 from segmentation.models import SegmentationResult
 from users.permissions import require_permission
 
+from .summary import correction_saving, largest_mm
+
 logger = logging.getLogger(__name__)
 
 VERIFIED = (StatusChoices.APPROVED, StatusChoices.CORRECTED)
@@ -162,18 +164,9 @@ def _main_lesion(report: dict):
     return max(lesions, key=rank)
 
 
-def _correction_saving(segmentation) -> bool:
-    """A corrected mask the worker has not converted yet (ADR 0004).
-
-    Until then ``measurements`` still hold the numbers of the model's mask; the worker replaces
-    them with the corrected mask's when it sets ``accepted_path``.
-    """
-    return segmentation.status == StatusChoices.CORRECTED and not segmentation.accepted_path
-
-
 def _mask_measurements(segmentation) -> dict | None:
     """Measurements of the mask on screen; none while a correction is still being saved."""
-    if segmentation is None or _correction_saving(segmentation):
+    if segmentation is None or correction_saving(segmentation):
         return None
     return segmentation.measurements
 
@@ -185,21 +178,16 @@ def _overview_measurements(segmentation) -> dict | None:
     correction is being saved the model's numbers stand in and say so.
     """
     measured = (segmentation.measurements if segmentation else None) or {}
-    size = _largest_mm(measured)
+    size = largest_mm(measured)
     if size is None or measured.get("volume_ml") is None:
         return None
     total = measured["volume_ml"]
     return {
-        "source": "model" if _correction_saving(segmentation) else "approved",
+        "source": "model" if correction_saving(segmentation) else "approved",
         # measurements stored before the largest part was measured have the one volume only
         "largest": {"sizeMm": size, "volumeMl": measured.get("largest_volume_ml", total)},
         "totalMl": total,
     }
-
-
-def _largest_mm(measured: dict | None) -> float | None:
-    dimensions = (measured or {}).get("dimensions_mm")
-    return max(dimensions) if dimensions else None
 
 
 def _report_size_mm(report) -> float | None:
@@ -562,7 +550,7 @@ def review_case_detail(request, study_id):
         "proposals": proposals,
         "measurements": {
             "volume": (measured or {}).get("volume_ml"),
-            "size": _largest_mm(measured),
+            "size": largest_mm(measured),
             "sizeInReport": _report_size_mm(
                 extraction.accepted_report
                 if extraction and extraction.source == SourceChoices.MANUAL
@@ -777,7 +765,7 @@ def review_overview(request, study_id):
         o_data = {}
 
     corrected = segmentation.status == StatusChoices.CORRECTED
-    saving = _correction_saving(segmentation)
+    saving = correction_saving(segmentation)
 
     measured = _mask_measurements(segmentation)
     by_field = {row["field"]: row["value"] for row in _report_rows(extraction) or []}
@@ -811,7 +799,7 @@ def review_overview(request, study_id):
             "comparison": [
                 {
                     "feature": "largestSize",
-                    "fromMask": _largest_mm(measured),
+                    "fromMask": largest_mm(measured),
                     "fromReport": by_field.get("size"),
                     "match": None,
                 },
