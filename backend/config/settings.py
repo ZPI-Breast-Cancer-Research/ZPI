@@ -157,6 +157,21 @@ MLFLOW_TRACKING_URI = env("MLFLOW_TRACKING_URI").rstrip("/")
 # The LLM server of the extraction worker (OpenAI-compatible); the models screen lists its models.
 LLM_BASE_URL = env("LLM_BASE_URL").rstrip("/")
 
+# One console handler with the PESEL filter (common/log_redaction.py). The "django" logger is
+# set here too: its default handler would print without the filter.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {"redact_pesel": {"()": "common.log_redaction.RedactPesel"}},
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "filters": ["redact_pesel"]},
+    },
+    "root": {"handlers": ["console"], "level": "INFO"},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": "INFO", "propagate": False},
+    },
+}
+
 CELERY_BROKER_URL = env("CELERY_BROKER_URL")
 CELERY_TASK_ROUTES = {
     "segmentation.correction_from_dicom_seg": {"queue": "segmentation-convert"},

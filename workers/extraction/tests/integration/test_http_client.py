@@ -126,3 +126,16 @@ def test_extractor_from_settings_extracts_over_http(llm_server):
     assert result.data == extraction()
     assert result.provenance.llm_provider == "local_http"
     assert result.provenance.llm_model == "stub-model"
+
+
+def test_an_http_error_does_not_carry_the_answer_body(llm_server):
+    # Arrange: a server that echoes the prompt, i.e. the report, in its error
+    llm_server.reply_raw(400, "context too long: Pacjentka Anna Testowa, PESEL 44051401359")
+
+    # Act
+    with pytest.raises(LLMError) as raised:
+        client(llm_server).complete(MESSAGES)
+
+    # Assert: the message goes to the logs and the report's screen
+    assert "HTTP 400" in str(raised.value)
+    assert "Testowa" not in str(raised.value) and "44051401359" not in str(raised.value)
