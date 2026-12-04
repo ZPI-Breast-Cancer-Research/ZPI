@@ -342,8 +342,8 @@ Duke has no subtraction series and no report, so those parts can't be tried on i
 
 ### Tests and checks
 
-Every pull request runs CI (`.github/workflows/ci.yml`): ruff, backend and extraction worker tests
-against Postgres, and the frontend lint and build. A PR can be merged only when the `ci-ok` check passes.
+Every pull request runs CI (`.github/workflows/ci.yml`): ruff, backend and worker tests (extraction,
+segmentation, training) against Postgres, and the frontend lint and build. A PR can be merged only when the `ci-ok` check passes.
 To run the same checks locally before opening a PR:
 
 ```bash
@@ -354,7 +354,8 @@ uv run pytest workers/extraction -p no:django         # extraction worker (CI al
 cd frontend && npm run lint && npm run build           # frontend
 ```
 
-Segmentation and training worker tests need torch/nnU-Net and are not run in CI.
+Segmentation and training worker tests need their worker requirements (`pip install -r workers/training/requirements.txt`;
+CI installs torch for CPU first): `pytest workers/segmentation workers/training`.
 
 Where tests live and how they are split into unit and integration: [`docs/testing.md`](docs/testing.md).
 

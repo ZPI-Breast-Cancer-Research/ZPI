@@ -125,7 +125,8 @@ export default function StudyHistory({ current }: { current: Overview }) {
       <SizeChart
         points={rows.flatMap(({ studyDate, overview }) => {
           const size = sizeOf(overview);
-          return studyDate && size !== null ? [{ date: studyDate, size }] : [];
+          const volume = overview?.status === "verified" ? (overview.measurements?.totalMl ?? null) : null;
+          return studyDate && (size !== null || volume !== null) ? [{ date: studyDate, sizeMm: size, volumeMl: volume }] : [];
         })}
       />
     </div>
