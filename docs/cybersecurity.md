@@ -48,6 +48,31 @@ trafia tam jako „Zablokowanie konta”. W dzienniku jest adres klienta z `X-Fo
 ustawianego przez bramkę, nie adres samej bramki. Ile serwerów pośredniczących dopisuje ten
 nagłówek, mówi `TRUSTED_PROXIES`.
 
+## Dane pacjentek w logach
+
+Logi usług i MLflow nie zawierają danych pacjentek (Q1): PESEL-u, nazwisk, treści opisów ani
+nazw plików.
+
+- **Kod tych danych nie loguje.** Worker ekstrakcji zapisuje tekst i wynik tylko w bazie. Task
+  `extraction.run` zwraca samo podsumowanie (status, liczba prób, czasy), bo Celery wypisuje
+  wartość zwracaną do logu. Logi mówią o opisie po jego numerze.
+- **Błędy LLM bez treści odpowiedzi.** Serwer LLM może zacytować w błędzie prompt, czyli opis, a
+  komunikat błędu trafia do logu i na ekran opisu. Zostaje sam kod HTTP.
+- **Nazwa pliku tylko w bazie.** Nazwa pliku ze szpitala często zawiera nazwisko. Klucz w
+  magazynie plików to `reports/<uuid>/report.<rozszerzenie>`, a nazwa nadana przy wgraniu jest w
+  kolumnie `file_name` i widać ją tylko w aplikacji. Wpis w audycie jej nie zawiera. Opisy wgrane
+  wcześniej mają jeszcze nazwę w kluczu.
+- **Filtr PESEL-u.** Wszystkie logi backendu i workerów przechodzą przez filtr
+  (`common/log_redaction.py`), który zamienia numer z poprawną sumą kontrolną na `[PESEL]`, także
+  w tracebackach. To siatka bezpieczeństwa: nazwiska filtr nie rozpozna, więc zasadą zostaje
+  nielogowanie danych.
+- **MLflow** służy aplikacji tylko jako rejestr modeli (wersje i aliasy); nic z opisów tam nie
+  trafia.
+
+Test: `workers/extraction/tests/integration/test_no_patient_data_in_logs.py` przepuszcza przez
+task opis z nazwiskiem i PESEL-em (sukces, błąd LLM, nieoczekiwany wyjątek) i sprawdza, że nie ma
+ich w logach ani w wartości zwracanej.
+
 ## Ustawienia przy wdrożeniu
 
 | Zmienna | Co | Wartość |
