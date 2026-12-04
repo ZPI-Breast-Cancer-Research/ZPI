@@ -15,8 +15,9 @@ import DropZone from "../studies/DropZone";
 import { ImportTable, UnpairedReports } from "../studies/ImportReview";
 import ProcessingSteps from "../studies/ProcessingSteps";
 import UnassignedReports from "../studies/UnassignedReports";
+import UploadPanel from "../studies/UploadPanel";
 import StudiesTable, { matches, parseFilter, parsePart } from "../studies/StudiesTable";
-import { deleteStudy, listStudies, listUnassignedReports, sendStudy, type StudyRow } from "../studies/api";
+import { deleteStudy, listStudies, listUnassignedReports, sendStudy, type StudyRow, type UploadProgress } from "../studies/api";
 import { groupFiles, type GroupedFiles } from "../studies/files";
 import "../studies/studies.css";
 import JSZip from "jszip";
@@ -37,6 +38,7 @@ export default function StudiesPage() {
   const [params, setParams] = useSearchParams();
   const [imported, setImported] = useState<GroupedFiles | null>(null);
   const [attachFor, setAttachFor] = useState<StudyRow | null>(null);
+  const [upload, setUpload] = useState<UploadProgress | null>(null);
   const notice = (useLocation().state as { notice?: MessageKey } | null)?.notice;
 
   // e.g. the review queue ran out on the way here
@@ -114,7 +116,7 @@ const send = useMutation({
 
     const reportFile: File | undefined = studyItem?.report || imported.unpairedReports[0];
 
-    return await sendStudy(archiveFile, reportFile);
+    return await sendStudy(archiveFile, reportFile, setUpload);
   },
   onSuccess: () => {
     toast(t("studies.import.sent"));
@@ -125,6 +127,7 @@ const send = useMutation({
   onError: (error: Error) => {
     toast(error.message || t("api.sendFailed"));
   },
+  onSettled: () => setUpload(null),
 });
 
   const assign = (report: File, folder: string) =>
@@ -168,6 +171,7 @@ const send = useMutation({
         <div className="studies">
           <ImportTable studies={imported.studies} />
           <div className="studies__side">
+            {send.isPending && <UploadPanel progress={upload} />}
             {imported.unpairedReports.length > 0 && (
               <UnpairedReports reports={imported.unpairedReports} studies={imported.studies} onAssign={assign} />
             )}

@@ -225,13 +225,32 @@ export async function getProcessingSteps(study: StudyRow): Promise<ProcessingSte
   ]);
 }
 
-export async function sendStudy(archiveFile?: File, reportFile?: File): Promise<unknown> {
+export interface UploadProgress {
+  loaded: number; // bytes sent so far
+  total: number; // bytes of the whole request
+}
+
+export async function sendStudy(
+  archiveFile?: File,
+  reportFile?: File,
+  onProgress?: (progress: UploadProgress) => void,
+): Promise<unknown> {
   if (MOCK_API) return mockDelay(null, 400);
   const formData = new FormData();
   if (archiveFile) formData.append("archives", archiveFile);
   if (reportFile) formData.append("report", reportFile);
 
-  const { data } = await request(api.post("/api/studies/import/", formData));
+  // no client timeout: sending a whole study (hundreds of MB) and pushing it to Orthanc takes
+  // longer than the default 15 s, and an aborted request would be shown as "no connection"
+  const { data } = await request(
+    api.post("/api/studies/import/", formData, {
+      timeout: 0,
+      onUploadProgress: (event) => {
+        const total = event.total ?? (archiveFile?.size ?? 0) + (reportFile?.size ?? 0);
+        onProgress?.({ loaded: event.loaded, total: Math.max(total, event.loaded) });
+      },
+    }),
+  );
   return data;
 }
 

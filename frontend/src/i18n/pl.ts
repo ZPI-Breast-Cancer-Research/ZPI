@@ -201,6 +201,10 @@ export const pl = {
   "studies.import.unpairedNote": "Nieprzypisany opis trafi do listy „Opisy bez badania”.",
   "studies.import.nothing": "Nie znaleziono plików DICOM ani opisów.",
   "studies.import.sent": "Badania wysłane do analizy",
+  "studies.upload.title": "Wysyłanie badania",
+  "studies.upload.preparing": "Przygotowywanie plików…",
+  "studies.upload.sent": "{loaded} z {total} MB",
+  "studies.upload.server": "Przesłano. Serwer zapisuje badanie w PACS…",
 
   "studies.attach.title": "Dołącz opis",
   "studies.attach.titleFor": "Dołącz opis do #{n} · {patient}",
