@@ -41,6 +41,36 @@ Trzy warstwy, każda działa bez pozostałych:
 - Liczniki są w cache Django, w Redisie (`CACHE_URL`), wspólnym dla wszystkich procesów
   backendu. Bez `CACHE_URL` każdy proces liczy osobno; tak jest tylko w testach.
 
+## Obrazy (PACS)
+
+Przeglądarka czyta obrazy z Orthanca przez bramkę (`/dicom-web/`, `/ohif/`), która loguje się do
+Orthanca sama, więc przeglądarka nigdy nie dostaje jego hasła. Każde takie żądanie bramka
+najpierw sprawdza w backendzie (`/api/auth/orthanc`): potrzebna jest rola z uprawnieniem do
+weryfikacji (radiolog, administrator).
+
+Przez bramkę Orthanc jest **tylko do odczytu**:
+
+- tylko metody GET i HEAD, więc nie da się przez nią zapisać ani usunąć badania (STOW, DELETE);
+- w `/dicom-web/` tylko badania, serie i instancje (`studies`, `series`, `instances`). Nie ma
+  `/dicom-web/servers`, przez które Orthanc wysyła badania do innego PACS-u.
+
+Sprawdzają to obie warstwy, niezależnie od siebie: bramka (`infra/gateway/default.conf.template`,
+na znormalizowanej ścieżce, więc `..` i kodowanie `%` nic nie dają) i backend
+(`config/views.py`, metoda i adres z nagłówków `X-Original-Method` / `X-Original-URI`).
+
+**Dane w przeglądarce:**
+
+- **Szkice weryfikacji** (niezatwierdzone zmiany formularza i maski) są w IndexedDB przeglądarki,
+  przypisane do loginu. Inna osoba zalogowana na tym samym komputerze ich nie widzi, a
+  wylogowanie je usuwa. Wygaśnięcie sesji ich nie usuwa: lekarz loguje się ponownie i nie traci
+  pracy.
+- **Cache zapytań** aplikacji jest czyszczony przy wylogowaniu.
+- **Ramki obrazów** zostają w cache dysku przeglądarki do 24 godzin (`Cache-Control: private`),
+  żeby ponowne otwarcie badania nie pobierało go od nowa. Wylogowanie ich nie usuwa i aplikacja
+  nie może ich usunąć. Dlatego każdy użytkownik powinien mieć na stanowisku własne konto
+  systemowe. Na komputerach współdzielonych przez wiele osób z jednego konta warto skrócić ten
+  czas w `$dicom_cache_control` w konfiguracji bramki.
+
 ## Audyt
 
 Każda nieudana próba logowania trafia do dziennika audytu („Nieudane logowanie”). Blokada loginu

@@ -1,13 +1,16 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { t } from "../i18n";
 import { admin, radiologist, renderScreen, researcher } from "../test/render";
 import { http, HttpResponse, server } from "../test/server";
 import type { User } from "./api";
+import { clearDrafts } from "../review/draft";
 import { RequireAuth, RequireRole, useAuth } from "./AuthProvider";
+
+vi.mock("../review/draft", () => ({ clearDrafts: vi.fn(async () => undefined) }));
 
 function SignOut() {
   const { user, signOut } = useAuth();
@@ -62,5 +65,13 @@ describe("signOut", () => {
     await userEvent.click(screen.getByRole("button", { name: radiologist.login }));
     expect(await screen.findByRole("heading", { name: "logowanie" })).toBeInTheDocument();
     expect(sessionStorage.getItem("maria.user")).toBeNull();
+  });
+
+  it("removes the review drafts of the person signing out", async () => {
+    server.use(http.post("/api/auth/signout/", () => new HttpResponse(null, { status: 204 })));
+    renderRoutes(radiologist, "/konto");
+    await userEvent.click(screen.getByRole("button", { name: radiologist.login }));
+    expect(await screen.findByRole("heading", { name: "logowanie" })).toBeInTheDocument();
+    expect(clearDrafts).toHaveBeenCalledWith(radiologist.login);
   });
 });
