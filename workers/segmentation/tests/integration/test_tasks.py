@@ -45,11 +45,11 @@ class FakeOrthanc:
 class FakeModel:
     """Writes a mask over the pre phase grid: one voxel, or nothing when ``empty``."""
 
-    def __init__(self, empty=False):
+    def __init__(self, empty=False, version="7"):
         from workers.segmentation.models.base import ModelInfo
 
         self.empty = empty
-        self.info = ModelInfo("nnunet", "dce3-test", "7", ("pre", "post1", "post2"), {})
+        self.info = ModelInfo("nnunet", "dce3-test", version, ("pre", "post1", "post2"), {})
 
     def predict(self, channels, out_dir, case_id):
         import nibabel as nib
@@ -71,8 +71,43 @@ class FakeModel:
         return Prediction(label_path, probabilities_path, self.info.name, self.info.version, 1.0)
 
 
+class FakeLoader:
+    """get_segmentation_model and fetch_version of the tasks module: a model per folder, its version
+    the folder name (as in the weights cache), and a record of what was loaded."""
+
+    def __init__(self):
+        self.loaded = []
+        self.versions = {}  # folder name -> model.json version, when it should differ
+        self.empty = False
+        self.fail_fetch = None
+
+    def get_segmentation_model(self, folder):
+        self.loaded.append(folder.name)
+        return FakeModel(self.empty, self.versions.get(folder.name, folder.name))
+
+    def fetch_version(self, uri, root):
+        if self.fail_fetch:
+            raise self.fail_fetch
+        return root / uri.rstrip("/").rsplit("/", 1)[1]
+
+
 @pytest.fixture
-def pipeline(monkeypatch, tmp_path):
+def loader(monkeypatch, tmp_path):
+    """No version published: the model comes from SEGMENTATION_MODEL_DIR, whose version is "7"."""
+    from workers.segmentation import tasks
+
+    fake = FakeLoader()
+    monkeypatch.setattr(tasks, "get_segmentation_model", fake.get_segmentation_model)
+    monkeypatch.setattr(tasks, "fetch_version", fake.fetch_version)
+    monkeypatch.setattr(tasks, "_loaded", None)
+    monkeypatch.setenv(tasks.MODEL_DIR_ENV, str(tmp_path / "model-dir" / "7"))
+    monkeypatch.setenv("SEGMENTATION_MODEL_CACHE", str(tmp_path / "cache"))
+    monkeypatch.delenv(tasks.PRELOAD_ENV, raising=False)
+    return fake
+
+
+@pytest.fixture
+def pipeline(monkeypatch, tmp_path, loader):
     """segmentation tasks with a fake Orthanc, model and masks bucket."""
     from workers.segmentation import tasks
 
@@ -84,7 +119,6 @@ def pipeline(monkeypatch, tmp_path):
         tasks, "upload_file", lambda path, bucket, key: stored.update({key: path.read_bytes()})
     )
     monkeypatch.setattr(tasks, "delete_object", lambda bucket, key: stored.pop(key, None))
-    monkeypatch.setattr(tasks, "_model", lambda: FakeModel())
     return tasks, orthanc, stored
 
 
@@ -127,10 +161,10 @@ def test_run_stores_the_model_mask_as_dicom_seg(pipeline, study):
     assert len(result.measurements["dimensions_mm"]) == 3
 
 
-def test_run_with_an_empty_mask_stores_no_seg(pipeline, study, monkeypatch):
+def test_run_with_an_empty_mask_stores_no_seg(pipeline, study, loader):
     # Arrange
     tasks, orthanc, stored = pipeline
-    monkeypatch.setattr(tasks, "_model", lambda: FakeModel(empty=True))
+    loader.empty = True
 
     # Act
     tasks.run(str(study.id))
@@ -337,3 +371,177 @@ def test_a_mask_without_a_corrected_seg_is_not_converted(pipeline, study):
     # Assert
     assert _result(study).accepted_path is None
     assert stored == files
+
+
+# --- the version in use, from the registry (ADR 0005) ---
+
+URI_A = "s3://models/seg/502-v1/"
+URI_B = "s3://models/seg/502-v2/"
+
+
+def _version(version, status, uri):
+    from mlops.models import ModelVersion
+
+    return ModelVersion.objects.create(
+        module="seg", name="Dataset502_DCE3", version=version, status=status, weights_uri=uri
+    )
+
+
+def _new_study(number):
+    from patients.models import Study
+
+    return Study.objects.create(orthanc_path=f"orthanc-study-{number}")
+
+
+def test_the_production_version_segments_and_is_recorded(pipeline, study, loader):
+    # Arrange
+    tasks, orthanc, _ = pipeline
+    production = _version("502-v1", "production", URI_A)
+
+    # Act
+    tasks.run(str(study.id))
+
+    # Assert
+    result = _result(study)
+    assert result.status == "COMPLETED"
+    assert result.model == production
+    assert loader.loaded == ["502-v1"]
+    segment = orthanc.uploaded[0].SegmentSequence[0]
+    assert segment.SegmentationAlgorithmIdentificationSequence[0].AlgorithmVersion == "502-v1"
+
+
+def test_without_a_published_version_the_model_dir_is_used(pipeline, study, loader, caplog):
+    # Arrange: a version in production that was registered by hand, without weights
+    tasks, _, _ = pipeline
+    _version("1.0.0", "production", "")
+
+    # Act
+    tasks.run(str(study.id))
+
+    # Assert
+    assert loader.loaded == ["7"]
+    assert _result(study).status == "COMPLETED"
+    assert "No published segmentation version in production" in caplog.text
+
+
+def test_the_loaded_model_is_reused_while_the_version_stays(pipeline, study, loader):
+    # Arrange
+    tasks, _, _ = pipeline
+    _version("502-v1", "production", URI_A)
+
+    # Act
+    tasks.run(str(study.id))
+    tasks.run(str(_new_study(2).id))
+
+    # Assert
+    assert loader.loaded == ["502-v1"]
+
+
+@pytest.mark.django_db
+def test_after_a_rollback_the_next_study_uses_the_restored_version(pipeline, loader):
+    # Arrange
+    tasks, _, _ = pipeline
+    a = _version("502-v1", "production", URI_A)
+    b = _version("502-v2", "candidate", URI_B)
+    first, second, third = _new_study(1), _new_study(2), _new_study(3)
+
+    # Act
+    tasks.run(str(first.id))
+    b.put_in_use(user=None)  # promotion
+    tasks.run(str(second.id))
+    a.put_in_use(user=None, reason="worse on the hospital cases")  # rollback
+    tasks.run(str(third.id))
+
+    # Assert
+    assert [_result(s).model.version for s in (first, second, third)] == [
+        "502-v1",
+        "502-v2",
+        "502-v1",
+    ]
+    assert loader.loaded == ["502-v1", "502-v2", "502-v1"]
+    assert tasks._loaded[0] == "502-v1"  # only the version in use is kept
+
+
+def test_a_model_json_of_another_version_fails_the_study(pipeline, study, loader):
+    # Arrange
+    from workers.segmentation.models.base import SegmentationError
+
+    tasks, _, _ = pipeline
+    _version("502-v1", "production", URI_A)
+    loader.versions["502-v1"] = "502-v2"
+
+    # Act
+    with pytest.raises(SegmentationError):
+        tasks.run(str(study.id))
+
+    # Assert
+    result = _result(study)
+    assert result.status == "FAILED"
+    assert "'502-v2'" in result.error and "'502-v1'" in result.error
+    assert tasks._loaded is None
+
+
+def test_weights_that_fail_their_check_fail_the_study_with_the_reason(pipeline, study, loader):
+    # Arrange
+    from workers.segmentation.models.base import SegmentationError
+
+    tasks, _, _ = pipeline
+    _version("502-v1", "production", URI_A)
+    loader.fail_fetch = SegmentationError("fold_0/checkpoint_final.safetensors: SHA-256 differs")
+
+    # Act
+    with pytest.raises(SegmentationError):
+        tasks.run(str(study.id))
+
+    # Assert
+    result = _result(study)
+    assert result.status == "FAILED"
+    assert "SHA-256" in result.error
+
+
+@pytest.mark.django_db
+def test_preload_loads_the_version_in_use_on_worker_segmentation(loader, monkeypatch):
+    # Arrange
+    from workers.segmentation import tasks
+
+    _version("502-v1", "production", URI_A)
+    monkeypatch.setenv(tasks.PRELOAD_ENV, "1")
+
+    # Act
+    tasks._preload()
+
+    # Assert
+    assert loader.loaded == ["502-v1"]
+
+
+@pytest.mark.django_db
+def test_preload_is_off_on_other_workers(loader):
+    # Arrange: the conversion worker imports the tasks too, without SEGMENTATION_PRELOAD
+    from workers.segmentation import tasks
+
+    _version("502-v1", "production", URI_A)
+
+    # Act
+    tasks._preload()
+
+    # Assert
+    assert loader.loaded == []
+
+
+@pytest.mark.django_db
+def test_preload_failure_does_not_stop_the_worker(loader, monkeypatch, caplog):
+    # Arrange
+    from common.errors import StorageError
+
+    from workers.segmentation import tasks
+
+    _version("502-v1", "production", URI_A)
+    monkeypatch.setenv(tasks.PRELOAD_ENV, "1")
+    loader.fail_fetch = StorageError("connection refused")
+
+    # Act
+    tasks._preload()
+
+    # Assert
+    assert "not loaded at start" in caplog.text
+    assert tasks._loaded is None

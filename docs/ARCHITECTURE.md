@@ -100,13 +100,13 @@ flowchart TB
 
         redis[("<b>Broker</b><br/>[Redis]<br/>Kolejki zadań")]
         llm["<b>Serwer LLM</b><br/>[llama.cpp / Ollama]<br/>Lokalny model językowy"]
-        mlflow["<b>Rejestr modeli</b><br/>[MLflow]<br/>Przebiegi treningu, metryki,<br/>wersje i aliasy modeli"]
+        mlflow["<b>Śledzenie eksperymentów</b><br/>[MLflow]<br/>Przebiegi treningu i metryki;<br/>zostaje czy nie: ADR 0005"]
 
         subgraph dane["Dane"]
             direction LR
             orthanc[("<b>Archiwum obrazów</b><br/>[Orthanc, DICOMweb]<br/>Kopia robocza badań,<br/>DICOM SEG")]
-            pg[("<b>Baza danych</b><br/>[PostgreSQL]<br/>Badania, statusy etapów, wyniki,<br/>audyt, metadane MLflow")]
-            s3[("<b>Magazyn plików</b><br/>[MinIO / wolumen]<br/>NIfTI, maski, próbki treningowe,<br/>wagi modeli")]
+            pg[("<b>Baza danych</b><br/>[PostgreSQL]<br/>Badania, statusy etapów, wyniki,<br/>audyt, rejestr wersji modeli")]
+            s3[("<b>Magazyn plików</b><br/>[MinIO / wolumen]<br/>NIfTI, maski, próbki treningowe,<br/>wagi opublikowanych wersji")]
         end
     end
 
@@ -123,20 +123,19 @@ flowchart TB
     api -- "Zleca zadania" --> redis
     api -- "Skany opisów [S3]" --> s3
     api -- "Upload DICOM i poprawionej maski (SEG),<br/>sprawdza serie [REST, QIDO-RS]" --> orthanc
-    api -- "Promuje wersję, czyta metryki [REST]" --> mlflow
+    api -. "Stan usługi na stronie statusu [REST]" .-> mlflow
     orthanc -. "Powiadamia o nowym badaniu [HTTP]" .-> api
 
     tlo -- "Pobierają zadania" --> redis
     tlo -- "Statusy, wyniki, heartbeat [SQL]" --> pg
     wseg -- "Pobiera serie i SEG poprawki,<br/>zapisuje SEG modelu [DICOMweb]" --> orthanc
-    wseg -- "Pliki i maski [S3]" --> s3
-    wseg -- "Pobiera model @production [REST]" --> mlflow
+    wseg -- "Pliki, maski; wagi wersji w użyciu,<br/>raz na wersję, do cache [S3]" --> s3
     wext -- "Ekstrakcja [HTTP, API OpenAI]" --> llm
     wext -- "Pobiera skan opisu [S3]" --> s3
-    wtrain -- "Próbki treningowe, zbiory testowe [S3]" --> s3
+    wtrain -- "Próbki treningowe, zbiory testowe;<br/>publikuje wersję: wagi + manifest [S3]" --> s3
     wtrain -- "Maski kandydata do porównania [STOW-RS]" --> orthanc
     beat -- "Zleca zadania okresowe" --> redis
-    wtrain -- "Pobiera model @production,<br/>rejestruje nową wersję [REST]" --> mlflow
+    wtrain -. "Metryki przebiegu [REST]" .-> mlflow
 
     mlflow -- "Metadane [SQL]" --> pg
     mlflow -- "Artefakty [S3]" --> s3
@@ -169,12 +168,11 @@ flowchart LR
         orthanc[("Orthanc")]
         s3[("MinIO")]
         pg[("PostgreSQL")]
-        mlflow[("MLflow")]
     end
 
     subgraph worker["Worker segmentacji"]
         conversion["Konwersja<br/>DICOM → NIfTI"]
-        model["Model<br/>(wagi ładowane raz)"]
+        model["Model<br/>(ładowany raz na wersję)"]
         seg["Konwersja<br/>maska → DICOM SEG"]
         back["Konwersja poprawki<br/>DICOM SEG → NIfTI<br/>(kolejka CPU)"]
     end
@@ -189,8 +187,8 @@ flowchart LR
     conversion -- "manifest serii, status" --> pg
     conversion -. "status inny niż ok:<br/>powód, bez NIfTI" .-> pg
 
-    mlflow -- "wersja modelu @champion" --> model
-    s3 -- "wagi, plans.json,<br/>dataset.json, model.json" --> model
+    pg -- "wersja PRODUCTION, weights_uri<br/>(przy każdym zadaniu)" --> model
+    s3 -- "models/seg/&lt;wersja&gt;/: wagi, plans.json,<br/>dataset.json, model.json, manifest<br/>(raz na wersję, sprawdzone sumy)" --> model
 
     model -- "maska, prawdopodobieństwa" --> s3
     model -- "wynik, wersja modelu" --> pg
@@ -218,7 +216,7 @@ flowchart TB
 
     subgraph szpital["Szpital: dotrenowanie (P2)"]
         pool[("MinIO: NIfTI i zatwierdzone maski")]
-        champion["Wagi @champion"]
+        champion["Wagi wersji PRODUCTION"]
         hospital_test[("Szpitalny zbiór testowy")]
     end
 
@@ -231,9 +229,9 @@ flowchart TB
         evaluate["evaluate.py<br/>Dice, HD95"]
     end
 
-    subgraph rejestr["Rejestr modeli"]
-        mlflow[("MLflow<br/>parametry, metryki, wersje")]
-        artifacts[("MinIO: s3://mlflow<br/>wagi, plans.json, dataset.json, model.json")]
+    subgraph rejestr["Rejestr modeli (ADR 0005)"]
+        versions[("PostgreSQL: module_version<br/>status, metryki, weights_uri")]
+        artifacts[("MinIO: models/seg/&lt;wersja&gt;/<br/>wagi, plans.json, dataset.json,<br/>model.json, weights_manifest.json")]
     end
 
     gate{"Bramka jakości"}
@@ -251,20 +249,24 @@ flowchart TB
     train -- "checkpoint, plans.json" --> evaluate
     raw -- "imagesTs, labelsTs:<br/>zamrożony test" --> evaluate
     hospital_test -. "przypadki testowe" .-> evaluate
-    train -- "parametry, wersja danych,<br/>wagi" --> mlflow
-    mlflow -- "artefakty" --> artifacts
-    evaluate -- "metryki" --> mlflow
+    train -- "publikacja: wagi,<br/>manifest na końcu" --> artifacts
+    train -- "nowa wersja, weights_uri" --> versions
+    evaluate -- "metryki" --> versions
 
     evaluate -. "metryki kandydata" .-> gate
-    gate -. "alias @challenger" .-> mlflow
-    admin -. "zatwierdza: alias @champion" .-> mlflow
-    mlflow -- "wersja @champion" --> inference
+    gate -. "status: kandydat albo odrzucona" .-> versions
+    admin -. "zatwierdza: status PRODUCTION" .-> versions
+    versions -- "wersja PRODUCTION" --> inference
     artifacts -- "wagi" --> inference
 ```
 
-Rysunki łączy rejestr modeli: trening zapisuje do niego wersje, a inferencja czyta wersję oznaczoną
-aliasem `@champion`. Model bazowy trafia do rejestru szpitala jako dostarczona wersja (wagi i
-manifest), więc dane pacjentek nie opuszczają szpitala.
+Rysunki łączy rejestr modeli ([ADR 0005](adr/0005-rejestr-wersji-modelu-segmentacji.md)): wersja
+to wiersz `module_version` z `weights_uri`, a jej wagi leżą w MinIO pod `models/seg/<wersja>/`, z
+`weights_manifest.json` wgrywanym na końcu. Inferencja przy każdym zadaniu czyta z bazy wersję
+`PRODUCTION`, a wagi pobiera raz na wersję do lokalnego cache i sprawdza ich sumy; promocja i
+rollback działają więc od następnego badania, bez restartu. Model bazowy trafia do rejestru szpitala
+jako dostarczona wersja (`python -m workers.training.publishing`), więc dane pacjentek nie
+opuszczają szpitala. Przepływ dotrenowania (bramka, kandydat) doprecyzuje osobny ADR.
 
 ## Sequences
 
@@ -383,7 +385,8 @@ participant WS as Worker segmentacji
     end
 
     WT->>PG: Przebieg treningu „w toku”
-    WT->>ML: Pobiera model @production, otwiera przebieg
+    WT->>PG: Wersja PRODUCTION i jej weights_uri
+    WT->>S3: Pobiera jej wagi (models/seg/<wersja>/)
     WT->>S3: Pobiera próbki z puli treningowej + domieszkę MAMA-MIA
 
     loop Epoki
@@ -395,8 +398,7 @@ participant WS as Worker segmentacji
     WT->>S3: Pobiera szpitalny zbiór testowy + test MAMA-MIA
     Note over WT: Ewaluacja per badanie (Dice, HD95),<br/>bramka jakości
     WT->>OR: Zapisuje maski kandydata dla badań testowych [STOW-RS]
-    WT->>ML: Rejestruje wersję N+1, alias @candidate, metryki, wagi
-    ML->>S3: Zapisuje artefakty (wagi)
+    WT->>S3: Publikuje wersję N+1: wagi, manifest na końcu
     alt Bramka przeszła
         WT->>PG: Wersja N+1 „do decyzji”, wynik bramki
     else Bramka nie przeszła (3a)
@@ -412,8 +414,7 @@ participant WS as Worker segmentacji
     alt Promocja
         A->>UI: Promuje N+1
         UI->>API: POST /models/{id}/promote
-        API->>PG: Sprawdza bramkę, audyt: kto, kiedy
-        API->>ML: Alias @production → N+1
+        API->>PG: Sprawdza bramkę; N+1 PRODUCTION, N do archiwum; audyt: kto, kiedy
         API-->>UI: 200
     else Odrzucenie (5a)
         A->>UI: Odrzuca z powodem
@@ -421,13 +422,15 @@ participant WS as Worker segmentacji
         API->>PG: Wersja „odrzucona”, powód, audyt
     end
 
-    WS->>ML: Przy następnym zadaniu sprawdza alias @production
+    WS->>PG: Przy następnym zadaniu czyta wersję PRODUCTION
+    opt Wersji nie ma w cache
+        WS->>S3: Pobiera wagi i manifest, sprawdza sumy
+    end
     Note over WS: Nowa wersja → przeładowanie wag.<br/>Etapy rozpoczęte na N kończą się na N.
 
     opt Rollback (6a)
         A->>UI: Przywraca wersję N
         UI->>API: POST /models/{id}/rollback
-        API->>ML: Alias @production → N
-        API->>PG: Audyt: kto, kiedy, powód
+        API->>PG: N znów PRODUCTION, N+1 do archiwum; audyt: kto, kiedy, powód
     end
 ```
