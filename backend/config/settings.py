@@ -19,6 +19,9 @@ env = environ.Env(
     CELERY_BROKER_URL=(str, "redis://localhost:6379/0"),
     MLFLOW_TRACKING_URI=(str, "http://mlflow:5000"),
     LLM_BASE_URL=(str, ""),
+    RETRAIN_THRESHOLD=(int, 50),
+    RETRAIN_HOUR=(int, 2),
+    RETRAIN_STALE_MINUTES=(int, 60),
 )
 
 # Local runs outside docker: pick up the repo-level .env if present.
@@ -134,6 +137,13 @@ MLFLOW_TRACKING_URI = env("MLFLOW_TRACKING_URI").rstrip("/")
 LLM_BASE_URL = env("LLM_BASE_URL").rstrip("/")
 
 CELERY_BROKER_URL = env("CELERY_BROKER_URL")
+
+# Retraining on corrections (ADR 0006, backend/mlops/training_runs.py): new corrections needed to
+# start, the hour of the nightly window, and how long a running training may go without a
+# heartbeat before it is marked failed
+RETRAIN_THRESHOLD = env("RETRAIN_THRESHOLD")
+RETRAIN_HOUR = env("RETRAIN_HOUR")
+RETRAIN_STALE_MINUTES = env("RETRAIN_STALE_MINUTES")
 CELERY_TASK_ROUTES = {
     "segmentation.correction_from_dicom_seg": {"queue": "segmentation-convert"},
     "segmentation.*": {"queue": "segmentation"},

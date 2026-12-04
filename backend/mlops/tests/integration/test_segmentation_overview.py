@@ -150,28 +150,6 @@ def test_segmentation_overview_calculates_agreement(
 
 
 @pytest.mark.django_db
-def test_segmentation_overview_returns_training_model(
-    authenticated_client,
-):
-    training_model = ModelVersion.objects.create(
-        module=ModelVersion.ModuleChoices.SEG,
-        name="segmentation",
-        version="training-1",
-        status=ModelVersion.StatusChoices.TRAINING,
-    )
-
-    response = authenticated_client.get(reverse("segmentation-overview"))
-
-    data = response.json()
-
-    assert data["training"]["run"]["version"] == training_model.version
-    assert data["training"]["run"]["canStop"] is False
-    assert data["training"]["run"]["epoch"] is None
-    assert data["training"]["run"]["epochs"] is None
-    assert data["training"]["run"]["etaHours"] is None
-
-
-@pytest.mark.django_db
 def test_segmentation_overview_returns_rejected_model(
     authenticated_client,
 ):

@@ -11,10 +11,13 @@ erDiagram
     module_version |o--o{ reports : "ocr version"
     module_version |o--o{ reports : "ext version"
     module_version ||--o{ module_usage_period : "was in use"
+    module_version |o--o{ training_run : "base version"
+    module_version |o--o| training_run : "result version"
     users_user |o--o{ segmentation_results : "accepted by"
     users_user |o--o{ reports : "accepted by, requested by"
     users_user |o--o{ module_version : "proposed by, decided by"
     users_user |o--o{ module_usage_period : "decided by"
+    users_user |o--o{ training_run : "requested by"
     users_user |o--o{ audit_auditlog : "did"
 
     studies {
@@ -52,6 +55,14 @@ erDiagram
         int module_version_id FK
         datetime started_at
         datetime ended_at
+    }
+    training_run {
+        int id PK
+        string module
+        string status
+        string version
+        int base_version_id FK
+        int result_version_id FK, UK
     }
     users_user {
         int id PK
@@ -193,6 +204,30 @@ module is open at a time; it changes in one transaction with `module_version.sta
 | `started_at` | datetime | |
 | `ended_at` | datetime, nullable | Empty while the version is in use. |
 | `decided_by_id` | integer (FK → `users_user`) | |
+
+### `training_run`
+
+One fine-tuning, from the start button to its end ([ADR 0006](adr/0006-przebieg-dotrenowania.md)).
+The version it trains gets a `module_version` row only once its weights are published (ADR 0005).
+At most one run per module is `queued` or `running` (partial unique index
+`one_active_training_run`). Written through `backend/mlops/training_runs.py`, by the API and by
+the training worker.
+
+| Column | Type | Description |
+| :--- | :--- | :--- |
+| `id` | integer (PK) | |
+| `module` | varchar | `seg` for now. |
+| `status` | varchar | `queued` → `running` → `succeeded`, `failed` or `cancelled`. |
+| `version` | varchar | Name of the version the run publishes: `<base version>-r<id>`. |
+| `base_version_id` | integer (FK → `module_version`), nullable | The version in use when the run started. |
+| `result_version_id` | integer (FK → `module_version`), unique, nullable | The version the run published. |
+| `trigger` | varchar | `manual` or `scheduled`. |
+| `requested_by_id` | integer (FK → `users_user`), nullable | |
+| `celery_task_id` | varchar | The `training.run` task; stopping the run revokes it. |
+| `created_at`, `started_at`, `finished_at` | datetime | |
+| `heartbeat_at` | datetime, nullable | Last sign of life from the worker; a running run without one for `RETRAIN_STALE_MINUTES` is marked `failed`. |
+| `epoch`, `epochs` | integer, nullable | Progress; the models screen computes the ETA from them. |
+| `error` | text | Why the run failed. |
 
 ### `users_user`
 

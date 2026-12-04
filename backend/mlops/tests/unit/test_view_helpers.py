@@ -67,7 +67,7 @@ def test_next_retraining_returns_correct_data(settings):
     now = timezone.make_aware(datetime(2025, 5, 10, 1, 0))
 
     with mock.patch.object(views.timezone, "localtime", return_value=now):
-        result = views._next_retraining(ModelVersion.objects.none())
+        result = views._next_retraining()
 
     assert result["threshold"] == 50
     assert result["window"] == "2025-05-10T02:00"
@@ -81,7 +81,7 @@ def test_next_retraining_moves_window_to_next_day(settings):
     now = timezone.make_aware(datetime(2025, 5, 10, 3, 0))
 
     with mock.patch.object(views.timezone, "localtime", return_value=now):
-        result = views._next_retraining(ModelVersion.objects.none())
+        result = views._next_retraining()
 
     assert result["window"] == "2025-05-11T02:00"
 
