@@ -99,7 +99,9 @@ class LocalHttpChatClient(LLMClient):
             ) from exc
 
         if response.status_code >= 400:
-            raise LLMError(f"{method} {url} -> HTTP {response.status_code}: {response.text[:300]}")
+            # not the body: an LLM server may echo the prompt, i.e. the report, in its error,
+            # and this message ends up in the logs and on the report's screen
+            raise LLMError(f"{method} {url} -> HTTP {response.status_code}")
         try:
             return response.json()
         except ValueError as exc:
