@@ -31,6 +31,7 @@ from rest_framework.decorators import api_view, parser_classes, permission_class
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from review.summary import verified_birads, verified_measurements
 from segmentation.models import SegmentationResult
 from segmentation.models import StatusChoices as SegmentationStatus
 from users.permissions import require_permission
@@ -282,6 +283,7 @@ def study_list(request):
             continue
         extraction = extractions.get(db_study.id) if db_study else None
         segmentation = segmentations.get(db_study.id) if db_study else None
+        size_mm, volume_ml = verified_measurements(segmentation)
 
         response_data.append(
             {
@@ -303,6 +305,10 @@ def study_list(request):
                     and segmentation.status in VERIFIED
                     and extraction.status in VERIFIED
                 ),
+                # patient history (#154): verified numbers only, else null
+                "birads": verified_birads(extraction),
+                "size_mm": size_mm,
+                "volume_ml": volume_ml,
             }
         )
     return Response(response_data)
