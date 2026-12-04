@@ -54,11 +54,24 @@ nagłówek, mówi `TRUSTED_PROXIES`.
 |---|---|---|
 | `DJANGO_SECRET_KEY` | klucz podpisu sesji | długi, losowy, inny na każdym wdrożeniu |
 | `DJANGO_DEBUG` | tryb deweloperski | `0` |
-| `CACHE_URL` | cache backendu | `redis://redis:6379/1` (w `docker-compose.yml` domyślnie) |
+| `REDIS_PASSWORD` | hasło Redisa (kolejka zadań i cache) | długie, losowe; to samo w `CELERY_BROKER_URL` i `CACHE_URL` |
+| `CELERY_BROKER_URL` | kolejka zadań | `redis://:<hasło>@redis:6379/0` |
+| `CACHE_URL` | cache backendu | `redis://:<hasło>@redis:6379/1` |
+| `ORTHANC_USER`, `ORTHANC_PASSWORD` | jedyne konto Orthanca | własny login i długie hasło |
+| `ORTHANC_GATEWAY_AUTH` | to samo konto dla bramki | base64 z `login:hasło` |
+| `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD` | baza i magazyn plików | długie, losowe |
 | `TRUSTED_PROXIES` | serwery pośredniczące przed backendem | `1` (sama bramka); więcej, jeśli przed bramką stoi np. szpitalny load balancer |
 
-Dostęp z zewnątrz tylko przez bramkę: inne porty z `docker-compose.yml` służą do pracy lokalnej
-i nie powinny być osiągalne z sieci szpitala.
+## Sieć
+
+Na zewnątrz jest wystawiona tylko bramka (`GATEWAY_HOST_PORT`). Baza, Redis, magazyn plików,
+Orthanc (także port DICOM 4242), MLflow, backend i serwer frontendu są dostępne wyłącznie w
+wewnętrznej sieci Dockera, więc nie da się ominąć logowania aplikacji, łącząc się z nimi
+bezpośrednio. Do pracy lokalnej `docker-compose.dev-ports.yml` wystawia je tylko na `127.0.0.1`;
+na serwerze ten plik nie jest używany.
+
+Docker compose nie uruchomi się bez `REDIS_PASSWORD`, `ORTHANC_USER`, `ORTHANC_PASSWORD` i
+`CACHE_URL`. Wartości z `.env.example` są przykładowe i każde wdrożenie ustawia własne.
 
 ## Sprawdzenie
 
@@ -69,12 +82,14 @@ cd backend && pytest users        # m.in. tests/integration/test_brute_force.py,
 Na działającej aplikacji kilka złych haseł pod rząd na jeden login daje 401, potem 429. W
 dzienniku audytu widać próby i blokadę.
 
+`docker compose ps` pokazuje opublikowany tylko port bramki, a `redis-cli ping` w kontenerze
+Redisa bez hasła kończy się `NOAUTH`.
+
 ## Dalsze prace
 
 Kolejne kroki, w tej kolejności:
 
-1. Usługi pomocnicze (baza, kolejka, magazyn plików, PACS, rejestr modeli) dostępne tylko w
-   wewnętrznej sieci Dockera, z własnymi hasłami; kontenery bez roota.
+1. Osobne konto magazynu plików dla usług zamiast konta administratora; kontenery bez roota.
 2. Brak danych pacjentek (PESEL, nazwiska, treść opisów, nazwy plików) w logach usług i w MLflow,
    z testem, którego wymaga Q1.
 3. Dane pacjentek i opisy widoczne tylko dla ról, które ich potrzebują; DICOMweb przez bramkę
