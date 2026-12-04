@@ -155,3 +155,83 @@ class ModuleUsagePeriod(models.Model):
             if self.ended_at
             else f"{self.module_version} since {self.started_at:%Y-%m-%d}"
         )
+
+
+class TrainingRun(models.Model):
+    """One fine-tuning of a module, from the start button to its end (ADR 0006).
+
+    The version it trains exists in the registry only once its weights are published
+    (ADR 0005): until then the run holds the planned name in ``version``.
+    """
+
+    class StatusChoices(models.TextChoices):
+        QUEUED = "queued", "Queued"
+        RUNNING = "running", "Running"
+        SUCCEEDED = "succeeded", "Succeeded"
+        FAILED = "failed", "Failed"
+        CANCELLED = "cancelled", "Cancelled"
+
+    class TriggerChoices(models.TextChoices):
+        MANUAL = "manual", "Manual"
+        SCHEDULED = "scheduled", "Scheduled"
+
+    ACTIVE = (StatusChoices.QUEUED, StatusChoices.RUNNING)
+
+    module = models.CharField(
+        max_length=10,
+        choices=ModelVersion.ModuleChoices.choices,
+        default=ModelVersion.ModuleChoices.SEG,
+    )
+    status = models.CharField(
+        max_length=20, choices=StatusChoices.choices, default=StatusChoices.QUEUED
+    )
+    version = models.CharField(max_length=50, help_text="Name of the version the run publishes")
+    base_version = models.ForeignKey(
+        ModelVersion,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="training_runs",
+        help_text="The version in use when the run started",
+    )
+    result_version = models.OneToOneField(
+        ModelVersion,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="trained_by",
+        help_text="The version the run published",
+    )
+    trigger = models.CharField(
+        max_length=20, choices=TriggerChoices.choices, default=TriggerChoices.MANUAL
+    )
+    requested_by = models.ForeignKey(
+        "users.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="training_runs"
+    )
+    celery_task_id = models.CharField(max_length=64, blank=True, default="")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    heartbeat_at = models.DateTimeField(null=True, blank=True)
+    epoch = models.PositiveIntegerField(null=True, blank=True)
+    epochs = models.PositiveIntegerField(null=True, blank=True)
+    error = models.TextField(blank=True, default="", help_text="Why the run failed")
+
+    class Meta:
+        db_table = "training_run"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["module"],
+                condition=models.Q(status__in=["queued", "running"]),
+                name="one_active_training_run",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.module} run {self.pk} ({self.status}) -> {self.version}"
+
+    @property
+    def active(self) -> bool:
+        return self.status in self.ACTIVE
