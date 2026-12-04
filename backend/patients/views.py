@@ -3,6 +3,7 @@ import logging
 import zipfile
 import zlib
 from datetime import timedelta
+from pathlib import Path
 from uuid import uuid4
 
 import pydicom
@@ -223,12 +224,13 @@ def _store_report(report_file, study, user) -> ExtractionResult:
     A report that comes with its study is processed right away; one without a study waits until
     it is assigned or someone orders the processing.
     """
-    # uuid folder: two reports with the same file name must not overwrite each other
-    key = f"reports/{uuid4().hex}/{report_file.name}"
+    # A uuid and the extension only: the uploaded name stays in the database (see the model).
+    key = f"reports/{uuid4().hex}/report{Path(report_file.name).suffix.lower()}"
     put_bytes(report_file.read(), "reports", key, report_file.content_type)
     extraction = ExtractionResult.objects.create(
         study=study,
         report_path=key,
+        file_name=report_file.name[:255],
         source=SourceChoices.of_file(report_file.name),
         assigned_at=timezone.now() if study else None,
     )
@@ -421,7 +423,7 @@ def attach_report_to_study(request, orthanc_id):
         request,
         kind="attach_report",
         object=str(orthanc_id),
-        detail=f"Dołączono nowy plik raportu: {report_file.name}",
+        detail="Dołączono nowy plik raportu",
     )
     return Response(
         {"detail": "Report successfully attached to the study."}, status=status.HTTP_200_OK
@@ -475,8 +477,8 @@ def attach_existing_report(request, orthanc_id):
 def unassigned_reports_list(request):
     response_data = []
     for item in ExtractionResult.objects.filter(study__isnull=True).order_by("-id"):
-        file_name = item.report_path.split("/")[-1] if item.report_path else "unknown"
-        ext = file_name.rsplit(".", 1)[-1].lower()
+        file_name = item.display_name or "unknown"
+        ext = (item.report_path or file_name).rsplit(".", 1)[-1].lower()
         kind = "scan" if ext in ("jpg", "jpeg", "png") else "text"
         created_at = item.created_at
 

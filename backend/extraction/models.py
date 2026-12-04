@@ -81,7 +81,11 @@ class ExtractionResult(models.Model):
     )
     uncertainty = models.FloatField(blank=True, null=True)
 
+    # The storage key holds no name from the uploader: a hospital file name often has the
+    # patient's name in it, and keys show up in storage logs and the worker's task arguments.
     report_path = models.CharField(max_length=500, blank=True, null=True)
+    # the name the file was uploaded under, shown to users only
+    file_name = models.CharField(max_length=255, blank=True, default="")
     # Set by the backend when the row is created, never sent by the client.
     source = models.CharField(
         max_length=10,
@@ -157,3 +161,8 @@ class ExtractionResult(models.Model):
 
     def __str__(self):
         return f"Extraction #{self.id} (Study: {self.study_id}) [Status: {self.status}]"
+
+    @property
+    def display_name(self) -> str:
+        """The uploaded file name; reports stored before file_name have it at the end of the key."""
+        return self.file_name or (self.report_path or "").rsplit("/", 1)[-1]

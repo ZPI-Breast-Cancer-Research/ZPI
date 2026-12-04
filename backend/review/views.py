@@ -295,7 +295,7 @@ def _worker_result(extraction) -> dict:
         outcome="error" if failed else "ok",
         data=None if failed else extraction.generated_report,
         error=extraction.error,
-        source=(extraction.report_path or "").rsplit("/", 1)[-1],
+        source=extraction.display_name,
     )
 
 
@@ -437,7 +437,7 @@ def report_scan(request, study_id):
         data = get_bytes(BUCKET_REPORTS, extraction.report_path)
     except ObjectNotFound:
         # the row points at a file that is gone; an unreachable storage is reported as such
-        logger.error("Report scan of study %s is missing: %s", study.id, extraction.report_path)
+        logger.error("Report scan of study %s is missing (report %s)", study.id, extraction.id)
         return Response({"detail": "Brak skanu."}, status=status.HTTP_404_NOT_FOUND)
     content_type = mimetypes.guess_type(extraction.report_path)[0] or "application/octet-stream"
     return HttpResponse(data, content_type=content_type)
