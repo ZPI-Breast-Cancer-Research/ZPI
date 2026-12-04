@@ -71,6 +71,14 @@ class ModelVersion(models.Model):
     trained_at = models.DateTimeField(null=True, blank=True)
     training_cases = models.PositiveIntegerField(null=True, blank=True)
     celery_task_id = models.CharField(max_length=64, blank=True, default="")
+    weights_uri = models.CharField(
+        max_length=300,
+        blank=True,
+        default="",
+        help_text=(
+            "s3://models/seg/<version>/ with weights_manifest.json; empty: SEGMENTATION_MODEL_DIR"
+        ),
+    )
 
     dataset = models.CharField(
         max_length=100,

@@ -166,6 +166,7 @@ other kinds stay empty. A version can be edited only in status `new`; once propo
 | `trained_at` | datetime | `seg` | |
 | `training_cases` | integer | `seg` | |
 | `celery_task_id` | varchar | `seg` | Lets a running training be stopped. |
+| `weights_uri` | varchar | `seg` | `s3://models/seg/<version>/` holding the published weights and `weights_manifest.json` ([ADR 0005](adr/0005-rejestr-wersji-modelu-segmentacji.md)); empty: the worker uses `SEGMENTATION_MODEL_DIR`. |
 | `dataset` | varchar | all | Name of the set the version was trained on and its metrics were computed on; written by the worker. |
 | `metrics` | json | all | See below. |
 | `metrics_cases` | integer | all | Number of cases the metrics were computed on. |
@@ -247,6 +248,7 @@ The Django user (`username`, `password`, `first_name`, `last_name`, `email`, `is
 | :--- | :--- | :--- |
 | `masks` | `segmentation_results.generated_path`, `segmentation_results.accepted_path` | Masks of the model and masks approved or corrected by the radiologist. |
 | `reports` | `reports.report_path` | Uploaded report files (scans and text). |
+| `models` | `module_version.weights_uri` | Published segmentation versions under `seg/<version>/`: the files inference needs and `weights_manifest.json`, uploaded last; a prefix never changes once published. Also the GGUF file of the LLM server (`LLM_MODEL_FILE`). |
 | `mlflow` | `module_version.mlflow_run_id` | Model weights and artifacts, managed by MLflow. |
 
 ## 4. Differences from the current code

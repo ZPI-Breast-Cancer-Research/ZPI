@@ -14,6 +14,7 @@ class AuditKind(models.TextChoices):
     MODEL_PROMOTED = "model_promoted", "Promocja modelu"
     MODEL_REJECTED = "model_rejected", "Odrzucenie modelu"
     MODEL_ROLLED_BACK = "model_rolled_back", "Cofnięcie wersji modelu"
+    MODEL_PUBLISHED = "model_published", "Publikacja wersji modelu"
     TRAINING_STARTED = "training_started", "Uruchomienie treningu"
     TRAINING_STOPPED = "training_stopped", "Zatrzymanie treningu"
     ACCOUNT_CREATED = "account_created", "Utworzenie konta"

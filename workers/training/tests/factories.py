@@ -1,7 +1,9 @@
 """MAMA-MIA-like case folders and manifests for the training worker tests."""
 
+import json
 from pathlib import Path
 
+from workers.training.segmentation.build_nnunet_dataset import LABELS
 from workers.training.segmentation.dataset import build_manifest, write_manifest
 
 ALL_PHASES = ("0000", "0001", "0002")
@@ -30,3 +32,21 @@ def make_manifest(root: Path, splits: dict[str, str]) -> Path:
     manifest = root / "manifest.csv"
     write_manifest(records, manifest)
     return manifest
+
+
+def make_trainer_dir(root: Path, folds=(0,), channels=None, labels=None, checkpoint=None) -> Path:
+    """A trainer folder as nnU-Net leaves it, with empty checkpoints."""
+    from workers.segmentation.channels import channel_names
+
+    results = root / "Dataset502_DCE3" / "nnUNetTrainer__nnUNetPlans__3d_fullres"
+    results.mkdir(parents=True)
+    (results / "plans.json").write_text("{}", encoding="utf-8")
+    dataset = {
+        "channel_names": channel_names() if channels is None else channels,
+        "labels": LABELS if labels is None else labels,
+    }
+    (results / "dataset.json").write_text(json.dumps(dataset), encoding="utf-8")
+    for fold in folds:
+        (results / f"fold_{fold}").mkdir()
+        (results / f"fold_{fold}" / (checkpoint or "checkpoint_final.safetensors")).touch()
+    return results
