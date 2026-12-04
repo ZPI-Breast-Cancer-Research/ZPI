@@ -7,10 +7,12 @@ from django.core.exceptions import ValidationError
 from django.utils import translation
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import SimpleRateThrottle
 
+from . import lockout
 from .models import User
 from .permissions import require_permission
 
@@ -40,8 +42,43 @@ def refused_password(problems):
     return Response({"detail": " ".join(problems)}, status=status.HTTP_400_BAD_REQUEST)
 
 
+def locked_out():
+    return Response({"detail": lockout.LOCKED}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
+
+def failed_attempt(request, login_str, detail):
+    """Audit a wrong password; one more failure on the login, and a note when it locks it."""
+    record_audit(
+        request,
+        kind="login_failed",
+        object=login_str,
+        detail=detail,
+        fallback_login=login_str,
+        fallback_name="—",
+    )
+    if lockout.record_failure(login_str):
+        record_audit(
+            request,
+            kind="account_blocked",
+            object=login_str,
+            detail=f"na {lockout.LOCK_MINUTES} min po {lockout.FAILURES_ALLOWED} złych hasłach",
+            fallback_login=login_str,
+            fallback_name="—",
+        )
+
+
+class PasswordThrottle(SimpleRateThrottle):
+    """Attempts with a password from one address, whatever the login (THROTTLE_RATES "password")."""
+
+    scope = "password"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+
+
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([PasswordThrottle])
 @ensure_csrf_cookie
 def log_in(request):
     login_str = request.data.get("login")
@@ -49,19 +86,17 @@ def log_in(request):
 
     if not login_str or not password:
         return Response({"detail": "Brak loginu lub hasła."}, status=status.HTTP_400_BAD_REQUEST)
+    # refused even with the right password, or guessing would go on with the lock just slowing it
+    if lockout.is_locked(login_str):
+        return locked_out()
 
     user = authenticate(request, username=login_str, password=password)
 
     if user is None:
-        record_audit(
-            request,
-            kind="login_failed",
-            object=login_str or "unknow",
-            detail="loging in - incorrect data",
-            fallback_login=login_str,
-            fallback_name="—",
-        )
+        failed_attempt(request, login_str, "logowanie - niepoprawne dane")
         return Response({"detail": "bad credentials"}, status=status.HTTP_401_UNAUTHORIZED)
+
+    lockout.clear(login_str)
 
     if getattr(user, "is_first_login", False):
         return Response({"kind": "first-login", "login": user.username})
@@ -82,6 +117,7 @@ def log_in(request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([PasswordThrottle])
 def set_first_password(request):
     """The first password of an account the administrator created or reset.
 
@@ -97,19 +133,14 @@ def set_first_password(request):
             {"detail": "Wymagany login, hasło tymczasowe i nowe hasło."},
             status=status.HTTP_400_BAD_REQUEST,
         )
+    if lockout.is_locked(login_str):
+        return locked_out()
 
     # authenticate() also refuses a blocked account, and takes as long for a login that does
     # not exist
     user = authenticate(request, username=login_str, password=temporary)
     if user is None or not getattr(user, "is_first_login", False):
-        record_audit(
-            request,
-            kind="login_failed",
-            object=login_str,
-            detail="pierwsze logowanie - niepoprawne dane",
-            fallback_login=login_str,
-            fallback_name="—",
-        )
+        failed_attempt(request, login_str, "pierwsze logowanie - niepoprawne dane")
         return Response({"detail": FIRST_LOGIN_REFUSED}, status=status.HTTP_401_UNAUTHORIZED)
 
     if new_password == temporary:
@@ -121,6 +152,7 @@ def set_first_password(request):
     user.set_password(new_password)
     user.is_first_login = False
     user.save()
+    lockout.clear(login_str)
     login(request, user)
 
     record_audit(
@@ -290,6 +322,8 @@ def reset_password(request, user_id):
     user.is_first_login = True
     user.is_active = True
     user.save()
+    # the person was probably locked out by their own attempts: the new password works at once
+    lockout.clear(user.username)
 
     record_audit(
         request,
@@ -303,6 +337,7 @@ def reset_password(request, user_id):
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
+@throttle_classes([PasswordThrottle])
 def change_password(request):
     user = request.user
     current_password = request.data.get("current")

@@ -5,7 +5,8 @@ from django.utils import timezone
 from mlops.mlflow_client import MlflowClient
 from patients.orthanc_client import OrthancClient
 from rest_framework import status
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from users.permissions import require_permission
 
@@ -28,6 +29,7 @@ def _component(key, state, detail=None) -> dict:
 
 
 @api_view(["GET"])
+@permission_classes([AllowAny])
 def health(request):
     """200 while the API and DB are up (the rest is reported only); 503 if the DB is down.
 

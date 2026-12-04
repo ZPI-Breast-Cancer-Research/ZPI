@@ -7,8 +7,17 @@ map $uri $dicom_cache_control {
     default    "";
 }
 
+# Password guessing, per client address: the backend also throttles and locks logins, this stops a
+# flood before it reaches Django. Connections are capped so one address cannot hold them all; a
+# study in the viewer opens about a dozen at once.
+limit_req_zone $binary_remote_addr zone=password:10m rate=10r/m;
+limit_conn_zone $binary_remote_addr zone=per_address:10m;
+limit_req_status 429;
+limit_conn_status 429;
+
 server {
     listen 80;
+    limit_conn per_address 50;
     client_max_body_size 2g;
 
     # Lossless compression for whatever the browser accepts gzip for, which matters on a slow uplink.
@@ -25,6 +34,15 @@ server {
         proxy_pass http://backend:8000;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    # the requests that carry a password (not /api/auth/orthanc, asked for every DICOM frame)
+    location ~ ^/api/auth/(signin|set-password|change-password)/$ {
+        limit_req zone=password burst=5 nodelay;
+        proxy_pass http://backend:8000;
+        proxy_set_header Host $host;
+        # the client's own address only: one sent by the client could dodge the backend's throttle
+        proxy_set_header X-Forwarded-For $remote_addr;
     }
 
     location /ohif/ {
