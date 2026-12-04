@@ -1,7 +1,10 @@
-import random
+import secrets
 
 from audit.utils import record_audit
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.utils import translation
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -11,10 +14,30 @@ from rest_framework.response import Response
 from .models import User
 from .permissions import require_permission
 
+# one answer for a wrong login, a wrong temporary password and an account past its first login,
+# so the form does not tell which logins exist
+FIRST_LOGIN_REFUSED = "Niepoprawny login lub hasło tymczasowe."
+
 
 def generate_temporary_password(length=14):
     alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    return "".join(random.choices(alphabet, k=length))
+    return "".join(secrets.choice(alphabet) for _ in range(length))
+
+
+def password_problems(password, user=None):
+    """What AUTH_PASSWORD_VALIDATORS find wrong with a new password, in Polish; empty when none."""
+    if not password:
+        return ["Hasło nie może być puste."]
+    with translation.override("pl"):
+        try:
+            validate_password(password, user)
+        except ValidationError as error:
+            return [str(message) for message in error.messages]
+    return []
+
+
+def refused_password(problems):
+    return Response({"detail": " ".join(problems)}, status=status.HTTP_400_BAD_REQUEST)
 
 
 @api_view(["POST"])
@@ -60,38 +83,58 @@ def log_in(request):
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def set_first_password(request):
+    """The first password of an account the administrator created or reset.
+
+    Only with the temporary password the administrator handed over, and only while the account
+    still waits for its first login; then the person is signed in.
+    """
     login_str = request.data.get("login")
-    _temporary = request.data.get("temporary")
+    temporary = request.data.get("temporary")
     new_password = request.data.get("password")
 
-    if not login_str or not new_password:
+    if not login_str or not temporary or not new_password:
         return Response(
-            {"detail": "Wymagany login i nowe hasło."}, status=status.HTTP_400_BAD_REQUEST
+            {"detail": "Wymagany login, hasło tymczasowe i nowe hasło."},
+            status=status.HTTP_400_BAD_REQUEST,
         )
 
-    try:
-        user = User.objects.get(username=login_str)
-        user.set_password(new_password)
-        if hasattr(user, "is_first_login"):
-            user.is_first_login = False
-
-        user.save()
-
+    # authenticate() also refuses a blocked account, and takes as long for a login that does
+    # not exist
+    user = authenticate(request, username=login_str, password=temporary)
+    if user is None or not getattr(user, "is_first_login", False):
         record_audit(
-            request, kind="password_reset", object=user.username, detail="ustawiono pierwsze hasło"
+            request,
+            kind="login_failed",
+            object=login_str,
+            detail="pierwsze logowanie - niepoprawne dane",
+            fallback_login=login_str,
+            fallback_name="—",
         )
+        return Response({"detail": FIRST_LOGIN_REFUSED}, status=status.HTTP_401_UNAUTHORIZED)
 
-        return Response(
-            {
-                "login": user.username,
-                "name": f"{user.first_name} {user.last_name}".strip() or user.username,
-                "role": getattr(user, "role", "radiologist"),
-            },
-            status=status.HTTP_200_OK,
-        )
+    if new_password == temporary:
+        return refused_password(["Nowe hasło musi być inne niż hasło tymczasowe."])
+    problems = password_problems(new_password, user)
+    if problems:
+        return refused_password(problems)
 
-    except User.DoesNotExist:
-        return Response({"detail": "Użytkownik nie istnieje."}, status=status.HTTP_404_NOT_FOUND)
+    user.set_password(new_password)
+    user.is_first_login = False
+    user.save()
+    login(request, user)
+
+    record_audit(
+        request, kind="password_reset", object=user.username, detail="ustawiono pierwsze hasło"
+    )
+
+    return Response(
+        {
+            "login": user.username,
+            "name": f"{user.first_name} {user.last_name}".strip() or user.username,
+            "role": getattr(user, "role", "radiologist"),
+        },
+        status=status.HTTP_200_OK,
+    )
 
 
 @api_view(["POST"])
@@ -269,10 +312,15 @@ def change_password(request):
         return Response(
             {"detail": "Stare hasło jest niepoprawne."}, status=status.HTTP_400_BAD_REQUEST
         )
+    problems = password_problems(new_password, user)
+    if problems:
+        return refused_password(problems)
 
     user.set_password(new_password)
     user.is_first_login = False
     user.save()
+    # the session would otherwise end with the old password's hash
+    update_session_auth_hash(request, user)
 
     record_audit(request, kind="password_reset", object=user.username, detail="zmiana hasła")
 
