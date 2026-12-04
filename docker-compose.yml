@@ -50,6 +50,9 @@ services:
   backend:
     build: ./backend
     env_file: .env
+    environment:
+      # login locks and throttle counts, shared by every backend process
+      CACHE_URL: ${CACHE_URL:-redis://redis:6379/1}
     # Dev: auto-reload on code changes (the image default runs gunicorn).
     command: sh -c "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"
     # Orthanc is an external service reached via ORTHANC_URL – no depends_on on purpose.
