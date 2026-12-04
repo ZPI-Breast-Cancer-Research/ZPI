@@ -11,6 +11,15 @@ from audit.utils import record_audit
 from celery import current_app
 from common.errors import StorageError
 from common.storage import BUCKET_MASKS, BUCKET_REPORTS, delete_object, delete_prefix, put_bytes
+from common.uploads import (
+    ARCHIVE_MAX_BYTES,
+    ARCHIVE_MAX_MEMBERS,
+    ARCHIVE_MAX_UNPACKED_BYTES,
+    MB,
+    REPORT_MAX_BYTES,
+    report_content_ok,
+    too_large,
+)
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Count, Q
@@ -106,15 +115,44 @@ def _pick_uncertainty(segmentation, extraction):
     return None
 
 
-def _check_archive(archive_bytes: bytes) -> Response | None:
-    """Returns an error response, or None when the archive holds exactly one DICOM study."""
-    if not zipfile.is_zipfile(io.BytesIO(archive_bytes)):
+def _check_archive(archive) -> Response | None:
+    """Returns an error response, or None when the archive holds exactly one DICOM study.
+
+    ``archive`` is the uploaded file (read in parts, rewound afterwards) or bytes.
+    """
+    if isinstance(archive, bytes):
+        archive = io.BytesIO(archive)
+    try:
+        return _check_zip(archive)
+    finally:
+        archive.seek(0)
+
+
+def _check_zip(archive) -> Response | None:
+    if not zipfile.is_zipfile(archive):
         return Response(
             {"detail": "Not correct ZIP file archive."}, status=status.HTTP_400_BAD_REQUEST
         )
 
     try:
-        with zipfile.ZipFile(io.BytesIO(archive_bytes)) as zf:
+        with zipfile.ZipFile(archive) as zf:
+            members = zf.infolist()
+            # the sizes in the ZIP's directory bound what can be read (zipfile stops there)
+            if (
+                len(members) > ARCHIVE_MAX_MEMBERS
+                or sum(m.file_size for m in members) > ARCHIVE_MAX_UNPACKED_BYTES
+            ):
+                return Response(
+                    {
+                        "code": "archive_too_large",
+                        "detail": (
+                            f"Archiwum po rozpakowaniu jest za duże (najwyżej "
+                            f"{ARCHIVE_MAX_MEMBERS} plików i "
+                            f"{ARCHIVE_MAX_UNPACKED_BYTES // MB // 1024} GB)."
+                        ),
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             names = [
                 n
                 for n in zf.namelist()
@@ -207,15 +245,28 @@ def _orthanc_study_id(orthanc_response) -> str | None:
 
 def _check_report_file(report_file) -> Response | None:
     """An error response for a report file the extractor cannot read, otherwise None."""
-    if report_file.name.lower().endswith(REPORT_SUFFIXES):
-        return None
-    return Response(
-        {
-            "code": "unsupported_report_type",
-            "detail": f"Nieobsługiwany typ pliku opisu; dozwolone: {', '.join(REPORT_SUFFIXES)}.",
-        },
-        status=status.HTTP_400_BAD_REQUEST,
-    )
+    suffix = Path(report_file.name).suffix.lower()
+    if suffix not in REPORT_SUFFIXES:
+        return Response(
+            {
+                "code": "unsupported_report_type",
+                "detail": (
+                    f"Nieobsługiwany typ pliku opisu; dozwolone: {', '.join(REPORT_SUFFIXES)}."
+                ),
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if report_file.size > REPORT_MAX_BYTES:
+        return too_large("Plik opisu", REPORT_MAX_BYTES)
+    if not report_content_ok(report_file, suffix):
+        return Response(
+            {
+                "code": "report_content_mismatch",
+                "detail": "Zawartość pliku opisu nie pasuje do jego rozszerzenia.",
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    return None
 
 
 def _store_report(report_file, study, user) -> ExtractionResult:
@@ -332,18 +383,19 @@ def study_import(request):
     if report_file and (error := _check_report_file(report_file)):
         return error
 
-    archive_bytes = None
     orthanc_study_id = None
 
     # 1. Validate and push the DICOM archive to Orthanc (outside the DB transaction: it is slow I/O)
     if archive_file:
-        archive_bytes = archive_file.read()
-        error = _check_archive(archive_bytes)
+        if archive_file.size > ARCHIVE_MAX_BYTES:
+            return too_large("Archiwum badania", ARCHIVE_MAX_BYTES)
+        error = _check_archive(archive_file)
         if error:
             return error
 
         try:
-            orthanc_study_id = _orthanc_study_id(OrthancClient().upload_dicom_zip(archive_bytes))
+            # the file object, not its bytes: requests streams it to Orthanc
+            orthanc_study_id = _orthanc_study_id(OrthancClient().upload_dicom_zip(archive_file))
         except OrthancUnavailable as exc:
             return _orthanc_error_response(exc)
 

@@ -20,6 +20,28 @@ zrobienia. Wymaganie, z którego to wynika: Q1 w [architecture-drivers.md](archi
   co najmniej 12 znaków, nie popularne, nie same cyfry, niepodobne do loginu. Nowe hasło musi
   różnić się od tymczasowego.
 
+## Przesyłane pliki
+
+Jeden przesłany plik nie może zapchać pamięci ani dysku serwera. Limity są w dwóch miejscach:
+w bramce (`client_max_body_size` osobno dla każdej ścieżki) i w backendzie
+(`common/uploads.py`), który działa też bez bramki.
+
+| Co | Gdzie | Limit |
+|---|---|---|
+| Badanie (ZIP) | `/api/studies/import/` | 2 GB; po rozpakowaniu najwyżej 20 000 plików i 8 GB |
+| Plik opisu | import i `/attach-report/` | 20 MB |
+| Poprawiona maska (DICOM SEG) | `/approve-mask/` | 200 MB |
+| Reszta API | wszędzie indziej | 2 MB |
+
+- Ponad limit odpowiedzią jest 413 z komunikatem po polsku (`code: too_large`).
+- Limit po rozpakowaniu chroni przed „bombą ZIP” (mały plik, który rozpakowany ma gigabajty).
+  Liczy się go z rozmiarów zapisanych w katalogu archiwum, bez rozpakowywania; Orthanc
+  dostaje tylko archiwum, które go spełnia.
+- Archiwum nie jest wczytywane w całości do pamięci: Django trzyma duży plik na dysku, a
+  backend czyta go po kawałku i przesyła do Orthanca strumieniowo.
+- Plik opisu musi zaczynać się tak, jak jego typ (JPEG, PNG); plik `.txt` nie może zawierać
+  bajtów zerowych. Samo rozszerzenie nie wystarcza.
+
 ## Zgadywanie haseł
 
 Trzy warstwy, każda działa bez pozostałych:

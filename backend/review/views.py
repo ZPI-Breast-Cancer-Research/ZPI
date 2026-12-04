@@ -4,6 +4,7 @@ import mimetypes
 from audit.utils import record_audit
 from common.errors import ObjectNotFound
 from common.storage import BUCKET_REPORTS, get_bytes
+from common.uploads import SEG_MAX_BYTES, too_large
 from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -622,6 +623,9 @@ def approve_mask(request, study_id):
     if mask_choice == "corrected" and not seg_file:
         # without the SEG the correction would be lost while the case reads "saved"
         raise SegRequired("corrected without a SEG")
+
+    if seg_file and seg_file.size > SEG_MAX_BYTES:
+        return too_large("Poprawiona maska", SEG_MAX_BYTES)
 
     with transaction.atomic():
         if seg_file:

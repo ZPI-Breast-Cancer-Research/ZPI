@@ -181,6 +181,54 @@ def test_check_archive_rejects_multiple_studies():
     assert response.data["code"] == "multiple_studies_error"
 
 
+def test_check_archive_refuses_too_many_files(monkeypatch):
+    # Arrange: the limits are made small; the real ones are in common/uploads.py
+    monkeypatch.setattr("patients.views.ARCHIVE_MAX_MEMBERS", 2)
+    dicom = create_dicom_bytes("1.2.3.4.5")
+    archive = create_zip({f"image{i}.dcm": dicom for i in range(3)})
+
+    # Act
+    response = _check_archive(archive)
+
+    # Assert
+    assert response.status_code == 400
+    assert response.data["code"] == "archive_too_large"
+
+
+def test_check_archive_refuses_a_zip_bomb(monkeypatch):
+    # Arrange: 300 MB of zeros packs into well under a megabyte; the limit is checked from the
+    # sizes in the ZIP's directory, nothing is unpacked
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for i in range(30):
+            with archive.open(f"zero{i}.dcm", "w", force_zip64=True) as member:
+                for _ in range(10):
+                    member.write(bytes(1024 * 1024))
+    data = buffer.getvalue()
+
+    monkeypatch.setattr("patients.views.ARCHIVE_MAX_UNPACKED_BYTES", 100 * 1024 * 1024)
+
+    # Act
+    response = _check_archive(data)
+
+    # Assert
+    assert len(data) < 2 * 1024 * 1024
+    assert response.status_code == 400
+    assert response.data["code"] == "archive_too_large"
+
+
+def test_check_archive_reads_a_file_object_and_rewinds_it():
+    # Arrange: the upload is checked, then streamed to Orthanc from its start
+    upload = io.BytesIO(create_zip({"image1.dcm": create_dicom_bytes("1.2.3.4.5")}))
+
+    # Act
+    response = _check_archive(upload)
+
+    # Assert
+    assert response is None
+    assert upload.tell() == 0
+
+
 # -------------------------------------------------
 # _load_state
 # -------------------------------------------------
