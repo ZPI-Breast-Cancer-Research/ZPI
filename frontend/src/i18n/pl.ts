@@ -628,6 +628,8 @@ export const pl = {
   "study.waiting": "czeka {n}",
   "study.confirm": "Potwierdź ogólne",
   "study.unconfirmTitle": "Pola ogólne znowu czekają na potwierdzenie; poprawki zostają",
+  "conclusion.confirm": "Potwierdź wniosek",
+  "conclusion.unconfirmTitle": "Pola wniosku znowu czekają na potwierdzenie; poprawki zostają",
   "rows.checkedOf": "sprawdzone {n} z {total}",
   "rows.other": "inne pole",
   "rows.model": "model: {v}",

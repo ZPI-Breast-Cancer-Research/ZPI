@@ -72,6 +72,7 @@ const paths = (sent: { path: string }[]) => sent.map((s) => s.path.replace(`${ba
 const confirmEverything = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await button(t("study.confirm")));
   await user.click(await button(t("review.confirmLesion", { n: 1 })));
+  await user.click(await button(t("conclusion.confirm")));
 };
 
 beforeEach(() => {
@@ -284,7 +285,7 @@ describe("drafts", () => {
     await waitFor(() => expect(saveDraft).toHaveBeenCalled(), { timeout: 2000 });
     const [id, draft] = vi.mocked(saveDraft).mock.lastCall!;
     expect(id).toBe(studyId);
-    expect(draft.answers?.confirmed).toContain("wniosek.birads");
+    expect(draft.answers?.confirmed).toContain("piersi.lewa.budowa");
   });
 });
 

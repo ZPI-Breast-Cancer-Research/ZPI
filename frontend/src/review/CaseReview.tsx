@@ -30,7 +30,7 @@ import MaskStrip from "./MaskStrip";
 import ReportOriginal, { scanOf } from "./ReportOriginal";
 import ReportPreview from "./ReportPreview";
 import ReportRows, { rowId } from "./ReportRows";
-import { applyAnswers, caseGroups, fieldChecks, getAt, lesionGroup, lesionSummary, NO_ANSWERS, observationGroups, pathKey, waiting, type Answers, type Group, type Path, type Row } from "./rows";
+import { applyAnswers, caseGroups, conclusionGroup, fieldChecks, getAt, lesionGroup, lesionSummary, NO_ANSWERS, observationGroups, pathKey, waiting, type Answers, type Group, type Path, type Row } from "./rows";
 
 const FULL_VIEW_KEY = "maria.review.fullView";
 const UPCOMING = 4;
@@ -86,10 +86,12 @@ export default function CaseReview({ data, queue }: Props) {
   const lesions = useMemo(() => model?.lesions ?? [], [model]);
   // each lesion: its own fields, then one group for each observation
   const groups = useMemo<Group[][]>(() => (extraction ? extraction.zmiany.map((_, i) => [lesionGroup(i), ...observationGroups(extraction, i)]) : []), [extraction]);
-  // breasts, lymph nodes and the conclusion
+  // breasts and lymph nodes
   const studyGroups = useMemo<Group[]>(() => (extraction ? caseGroups(extraction) : []), [extraction]);
+  const conclusionGroups = useMemo<Group[]>(() => (extraction ? [conclusionGroup()] : []), [extraction]);
   // folded by hand, or open while something there waits
   const [studyOpen, setStudyOpen] = useState<boolean | null>(null);
+  const [conclusionOpen, setConclusionOpen] = useState<boolean | null>(null);
   // sections of the form folded by hand, by group key
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const fold = (key: string, shut: boolean) =>
@@ -158,11 +160,17 @@ export default function CaseReview({ data, queue }: Props) {
   const waitingIn = (list: Group[]) => (extraction && currentReport ? list.flatMap((g) => waiting(g, extraction, currentReport, answers)) : []);
   const waitingOf = (i: number) => waitingIn(groups[i]);
   const studyWaiting = waitingIn(studyGroups);
-  // the whole study first, as on screen
-  const openFields = [...studyWaiting.map((row) => ({ id: null, row })), ...lesions.flatMap((l, i) => waitingOf(i).map((row) => ({ id: l.id, row })))];
+  const conclusionWaiting = waitingIn(conclusionGroups);
+  // in the order on screen: the study, the lesions, the conclusion
+  const openFields = [
+    ...studyWaiting.map((row) => ({ id: null, row })),
+    ...lesions.flatMap((l, i) => waitingOf(i).map((row) => ({ id: l.id, row }))),
+    ...conclusionWaiting.map((row) => ({ id: null, row })),
+  ];
   const currentOpen = index < 0 ? [] : waitingOf(index);
   const complete = lesions.filter((_, i) => !waitingOf(i).length).map((l) => l.id);
   const showStudy = studyOpen ?? studyWaiting.length > 0;
+  const showConclusion = conclusionOpen ?? conclusionWaiting.length > 0;
   const confirmRows = (rows: Row[]) => {
     touch();
     const keys = rows.flatMap((row) => row.paths.map(pathKey));
@@ -175,7 +183,7 @@ export default function CaseReview({ data, queue }: Props) {
   const formPayload = useRef<() => FormPayload | undefined>(() => undefined);
   formPayload.current = () => {
     if (!extraction || !currentReport) return undefined;
-    return { report: currentReport, fields: fieldChecks([...studyGroups, ...groups.flat()], extraction, currentReport, answers) };
+    return { report: currentReport, fields: fieldChecks([...studyGroups, ...groups.flat(), ...conclusionGroups], extraction, currentReport, answers) };
   };
   // edits that all ended up undone or restored leave the model's mask as it was
   const corrected = mask.state === "corrected" && (maskInfo?.edited ?? 1) > 0;
@@ -299,9 +307,10 @@ export default function CaseReview({ data, queue }: Props) {
   const showOpenField = () => {
     const first = openFields[0];
     setFullView(false);
-    if (first?.id === null) setStudyOpen(true);
-    else if (first) showLesion(first.id);
-    const group = first && [...studyGroups, ...groups.flat()].find((g) => g.rows.some((r) => r.key === first.row.key));
+    const group = first && [...studyGroups, ...groups.flat(), ...conclusionGroups].find((g) => g.rows.some((r) => r.key === first.row.key));
+    if (first && first.id !== null) showLesion(first.id);
+    else if (group && conclusionGroups.includes(group)) setConclusionOpen(true);
+    else if (first) setStudyOpen(true);
     if (group) fold(group.set?.key ?? group.key, false);
     // the form comes back on the next render
     requestAnimationFrame(() => {
@@ -685,6 +694,38 @@ export default function CaseReview({ data, queue }: Props) {
                       />
                     </FormPart>
                   )
+                )}
+                {extraction && currentReport && (
+                  <FormPart
+                    title={t("row.section.conclusion")}
+                    state={conclusionWaiting.length ? t("study.waiting", { n: conclusionWaiting.length }) : t("rows.checked")}
+                    open={showConclusion}
+                    onToggle={() => setConclusionOpen(!showConclusion)}
+                  >
+                    <ReportRows
+                      sections={conclusionGroups.map((group) => ({ group, band: false }))}
+                      original={extraction}
+                      current={currentReport}
+                      answers={answers}
+                      side={null}
+                      onAnswer={answer}
+                      onRestore={restore}
+                      onAdd={add}
+                      folded={folded}
+                      onFold={fold}
+                    />
+                    <div className="part__foot">
+                      {conclusionWaiting.length ? (
+                        <button type="button" className="btn btn--confirm" onClick={() => confirmRows(conclusionWaiting)}>
+                          {t("conclusion.confirm")}
+                        </button>
+                      ) : (
+                        <button type="button" className="btn" title={t("conclusion.unconfirmTitle")} onClick={() => unconfirm(conclusionGroups)}>
+                          {t("review.unconfirmLesion")}
+                        </button>
+                      )}
+                    </div>
+                  </FormPart>
                 )}
               </Panel>
             </div>

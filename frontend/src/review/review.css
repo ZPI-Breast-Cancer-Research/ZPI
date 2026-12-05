@@ -928,7 +928,7 @@
   font-size: 13px;
 }
 
-/* the parts of the form: the study and a lesion, each under a strip that folds it */
+/* the parts of the form: the study, a lesion and the conclusion, each under a strip that folds it */
 .part__head {
   display: flex;
   align-items: center;

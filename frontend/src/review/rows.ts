@@ -151,7 +151,7 @@ export function observationGroups(data: Extraction, i: number): Group[] {
   });
 }
 
-// breasts, lymph nodes and the conclusion: what the report says beyond its lesions
+// breasts and lymph nodes: what the report says beside its lesions
 export function caseGroups(data: Extraction): Group[] {
   const breast = (key: string, field: Path, kind: Kind, expected: Row["expected"]): Row => ({
     key: pathKey(["piersi", ...field]),
@@ -200,7 +200,12 @@ export function caseGroups(data: Extraction): Group[] {
       ],
     };
   });
-  const conclusion: Group = {
+  return [breasts, ...nodes];
+}
+
+// the conclusion of the whole report, after its lesions
+export function conclusionGroup(): Group {
+  return {
     key: "conclusion",
     title: t("row.section.conclusion"),
     rows: [
@@ -216,7 +221,6 @@ export function caseGroups(data: Extraction): Group[] {
       { key: "wniosek.tekst", label: label("text"), kind: { type: "text" }, paths: [["wniosek", "tekst"]], expected: always },
     ],
   };
-  return [breasts, ...nodes, conclusion];
 }
 
 // --- what is on screen and in which state ---
