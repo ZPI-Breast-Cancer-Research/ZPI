@@ -238,8 +238,8 @@ describe("drafts", () => {
     renderReview();
     await user.click(await button(t("study.confirm")));
     await waitFor(() => expect(saveDraft).toHaveBeenCalled(), { timeout: 2000 });
-    const [id, draft] = vi.mocked(saveDraft).mock.lastCall!;
-    expect(id).toBe(studyId);
+    const [owner, id, draft] = vi.mocked(saveDraft).mock.lastCall!;
+    expect([owner, id]).toEqual([radiologist.login, studyId]);
     expect(draft.answers?.confirmed).toContain("wniosek.birads");
   });
 });
@@ -297,7 +297,7 @@ describe("a save the backend didn't take", () => {
     await user.click(screen.getByRole("button", { name: t("review.saveRetry") }));
     expect(await screen.findByText(t("review.verified"))).toBeInTheDocument();
     expect(paths(sent)).toEqual(["approve-form", "approve-mask", "approve"]);
-    expect(deleteDraft).toHaveBeenCalledWith(studyId);
+    expect(deleteDraft).toHaveBeenCalledWith(radiologist.login, studyId);
   });
 
   it("leaves the mask waiting and retries it from the message", async () => {

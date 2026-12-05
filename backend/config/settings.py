@@ -19,6 +19,8 @@ env = environ.Env(
     CELERY_BROKER_URL=(str, "redis://localhost:6379/0"),
     MLFLOW_TRACKING_URI=(str, "http://mlflow:5000"),
     LLM_BASE_URL=(str, ""),
+    CACHE_URL=(str, ""),
+    TRUSTED_PROXIES=(int, 1),
     RETRAIN_THRESHOLD=(int, 50),
     RETRAIN_HOUR=(int, 2),
     RETRAIN_STALE_MINUTES=(int, 60),
@@ -97,7 +99,11 @@ AUTH_USER_MODEL = "users.User"
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    # 12, as the sign-in and account forms ask
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 12},
+    },
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
@@ -113,12 +119,30 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
-    # Authentication/roles are out of scope for the skeleton.
-    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
+    # the session cookie only: no Basic auth, which would take guessed passwords without CSRF
+    "DEFAULT_AUTHENTICATION_CLASSES": ["common.authentication.SessionAuthentication401"],
+    # a view open to anyone says so itself (sign-in, health)
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    # attempts with a password from one address (users.views.PasswordThrottle); a login that keeps
+    # failing is locked on top of that (users.lockout)
+    "DEFAULT_THROTTLE_RATES": {"password": "10/min"},
+    # proxies in front of the backend (the gateway): the client's address is the one they add to
+    # X-Forwarded-For, for the throttle and the audit log
+    "NUM_PROXIES": env("TRUSTED_PROXIES"),
     # every error leaves the API as {"code", "detail"} (common/errors.py)
     "EXCEPTION_HANDLER": "common.exception_handler.api_exception_handler",
 }
 CORS_ALLOW_CREDENTIALS = True
+
+# Throttle counts and login locks. Shared between processes only in Redis; the in-process cache is
+# for tests and a single runserver.
+CACHES = {
+    "default": (
+        {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": env("CACHE_URL")}
+        if env("CACHE_URL")
+        else {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
+    )
+}
 
 CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
 
@@ -135,6 +159,21 @@ MLFLOW_TRACKING_URI = env("MLFLOW_TRACKING_URI").rstrip("/")
 
 # The LLM server of the extraction worker (OpenAI-compatible); the models screen lists its models.
 LLM_BASE_URL = env("LLM_BASE_URL").rstrip("/")
+
+# One console handler with the PESEL filter (common/log_redaction.py). The "django" logger is
+# set here too: its default handler would print without the filter.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {"redact_pesel": {"()": "common.log_redaction.RedactPesel"}},
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "filters": ["redact_pesel"]},
+    },
+    "root": {"handlers": ["console"], "level": "INFO"},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": "INFO", "propagate": False},
+    },
+}
 
 CELERY_BROKER_URL = env("CELERY_BROKER_URL")
 

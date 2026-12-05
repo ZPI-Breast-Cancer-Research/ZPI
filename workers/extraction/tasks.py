@@ -99,8 +99,9 @@ def _cached_extractor(engine: str, settings_json: str, ext_json: str = "") -> Ex
 def run(keys: list[str], extraction_id: int | None = None, source: str | None = None) -> dict:
     """Extract the report stored under ``keys`` (one key per page) and save the result.
 
-    ``extraction_id`` is the backend row created at upload. Without it (e.g. a manual call) the
-    result is only returned. The return value is informational: there is no result backend.
+    ``extraction_id`` is the backend row created at upload; without it nothing is saved. The
+    return value is only a summary: there is no result backend and the worker logs it, so it
+    never holds the report text, the result or the file name.
     """
     ocr = _production_version(ModelVersion.ModuleChoices.OCR)
     ext = _production_version(ModelVersion.ModuleChoices.EXT)
@@ -115,12 +116,23 @@ def run(keys: list[str], extraction_id: int | None = None, source: str | None = 
         reason = f"{type(exc).__name__}: {exc}"
         if extraction_id is not None:
             _save_failure(extraction_id, reason)
-        return {"status": "error", "error": reason, "extraction_id": extraction_id}
+        return {"status": "error", "error": type(exc).__name__, "extraction_id": extraction_id}
 
-    dumped = result.model_dump(mode="json")
     if extraction_id is not None:
         _save(extraction_id, result)
-    return dumped
+    return _summary(extraction_id, result)
+
+
+def _summary(extraction_id: int | None, result: ExtractionResult) -> dict:
+    """What the task returns: how the run went, nothing of the report itself."""
+    return {
+        "status": result.status,
+        "extraction_id": extraction_id,
+        "attempts": result.attempts,
+        "warnings": len(result.warnings),
+        "ocr_seconds": result.ocr_seconds,
+        "llm_seconds": result.llm_seconds,
+    }
 
 
 def _extract(

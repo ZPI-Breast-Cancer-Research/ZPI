@@ -298,13 +298,28 @@ Open the app through the gateway – it serves the UI, the API and the images (D
 | **App** | **http://localhost:8080** |
 | Backend API – health | http://localhost:8080/api/health |
 | Backend API – studies | http://localhost:8080/api/studies |
+
+The gateway is the only service published on the host. If port `8080` is taken, change `GATEWAY_HOST_PORT` in `.env` (and keep `ORTHANC_PUBLIC_URL` in sync with it).
+
+The UI calls `/api` on its own origin (`VITE_API_URL` empty). Requests to `/dicom-web` are allowed by Django (`/api/auth/orthanc`, nginx `auth_request`) and the gateway logs in to Orthanc itself (`ORTHANC_GATEWAY_AUTH`), so the browser never gets the Orthanc credentials.
+
+Postgres, Redis, MinIO, Orthanc, MLflow, the backend and the Vite server are reachable only inside the docker network. To reach them directly while developing, publish them on this machine only (`127.0.0.1`):
+
+```bash
+cp docker-compose.dev-ports.yml docker-compose.override.yml   # git-ignored, read by docker compose on its own
+docker compose up -d
+```
+
+| Service (with the dev ports) | URL |
+|---|---|
 | Django admin | http://localhost:8000/admin/ |
 | MLflow UI | http://localhost:5000 |
 | Minio console | http://localhost:9001 |
+| Orthanc UI | http://localhost:8042/ui/app/ |
 
-If ports `5432`, `8000` or `8080` are already taken on your machine, change `POSTGRES_HOST_PORT` / `BACKEND_HOST_PORT` / `GATEWAY_HOST_PORT` in `.env` (and keep `ORTHANC_PUBLIC_URL` in sync with the gateway port).
+Change `POSTGRES_HOST_PORT` / `BACKEND_HOST_PORT` in `.env` if `5432` or `8000` is taken. Never use the dev ports on a server: they bypass the gateway and its login.
 
-The UI calls `/api` on its own origin (`VITE_API_URL` empty). Requests to `/dicom-web` are allowed by Django (`/api/auth/orthanc`, nginx `auth_request`) and the gateway logs in to Orthanc itself (`ORTHANC_GATEWAY_AUTH`), so the browser never gets the Orthanc credentials. The direct ports (`5173`, `8000`, `8042`) are for development only.
+Redis requires a password (`REDIS_PASSWORD`, repeated in `CELERY_BROKER_URL` and `CACHE_URL`) and Orthanc has one account (`ORTHANC_USER` / `ORTHANC_PASSWORD`, also as base64 in `ORTHANC_GATEWAY_AUTH`). Set your own values in `.env`; docker compose refuses to start without them.
 
 ### Orthanc
 
@@ -317,10 +332,10 @@ docker compose up -d orthanc
 
 | Service | URL |
 |---|---|
-| Orthanc UI (direct – dev only) | http://localhost:8042/ui/app/ |
+| Orthanc UI (dev ports only, see above) | http://localhost:8042/ui/app/ |
 | DICOMweb (through the gateway) | http://localhost:8080/dicom-web/studies |
 
-Local credentials: `orthanc` / `orthanc` (development only). DICOM C-STORE is available on port `4242` (AET `ORTHANC`).
+The login is `ORTHANC_USER` / `ORTHANC_PASSWORD` from `.env`, passed to Orthanc by `docker-compose.yml`. DICOM C-STORE listens on port `4242` (AET `ORTHANC`), published only with the dev ports.
 
 The backend treats Orthanc as an external service reached via `ORTHANC_URL` (from inside the Docker network) and builds viewer links with `ORTHANC_PUBLIC_URL` (as seen from the browser). If both `ORTHANC_USER` and `ORTHANC_PASSWORD` are set, the backend sends them as HTTP basic auth.
 
@@ -328,7 +343,7 @@ The backend treats Orthanc as an external service reached via `ORTHANC_URL` (fro
 
 ### Sample data (development)
 
-Orthanc starts empty. `infra/orthanc/load-test-study.sh` downloads one breast MRI from the public Duke Breast Cancer MRI collection (NCI Imaging Data Commons, CC BY-NC 4.0) into `data/duke` and uploads it to the local Orthanc only. It needs `uv` and the stack running:
+Orthanc starts empty. `infra/orthanc/load-test-study.sh` downloads one breast MRI from the public Duke Breast Cancer MRI collection (NCI Imaging Data Commons, CC BY-NC 4.0) into `data/duke` and uploads it to the local Orthanc only. It needs `uv`, the stack running and the dev ports (Orthanc on `localhost:8042`):
 
 ```bash
 infra/orthanc/load-test-study.sh                  # Breast_MRI_001
@@ -339,8 +354,8 @@ Duke has no subtraction series and no report, so those parts can't be tried on i
 
 ### Tests and checks
 
-Every pull request runs CI (`.github/workflows/ci.yml`): ruff, backend and extraction worker tests
-against Postgres, and the frontend lint and build. A PR can be merged only when the `ci-ok` check passes.
+Every pull request runs CI (`.github/workflows/ci.yml`): ruff, backend and worker tests (extraction,
+segmentation, training) against Postgres, and the frontend lint and build. A PR can be merged only when the `ci-ok` check passes.
 To run the same checks locally before opening a PR:
 
 ```bash
@@ -351,7 +366,8 @@ uv run pytest workers/extraction -p no:django         # extraction worker (CI al
 cd frontend && npm run lint && npm run build           # frontend
 ```
 
-Segmentation and training worker tests need torch/nnU-Net and are not run in CI.
+Segmentation and training worker tests need their worker requirements (`pip install -r workers/training/requirements.txt`;
+CI installs torch for CPU first): `pytest workers/segmentation workers/training`.
 
 Where tests live and how they are split into unit and integration: [`docs/testing.md`](docs/testing.md).
 

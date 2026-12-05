@@ -28,6 +28,15 @@ export default defineConfig({
     environment: "jsdom",
     // Node 25 has its own localStorage, which hides the browser one from jsdom
     poolOptions: { forks: { execArgv: ["--no-experimental-webstorage"] } },
+    // npm run test:coverage; reports in coverage/ (html) and in the terminal
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/main.tsx", "src/vite-env.d.ts", "src/mock.ts"],
+      reporter: ["text-summary", "text", "html", "json-summary"],
+      // the CI summary step reads json-summary even when a test failed
+      reportOnFailure: true,
+    },
     projects: [
       // logic on its own, next to the code it checks
       { extends: true, test: { name: "unit", include: ["src/**/*.test.{ts,tsx}"], exclude: ["src/**/*.integration.test.{ts,tsx}"] } },

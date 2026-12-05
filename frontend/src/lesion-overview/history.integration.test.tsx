@@ -24,7 +24,7 @@ const study = (orthanc_id: string, study_date: string, changes = {}) => ({
   ...changes,
 });
 
-const measured = (sizeMm: number) => ({ source: "approved", largest: { sizeMm, volumeMl: 1 }, totalMl: 1 });
+const measured = (sizeMm: number, totalMl = 1) => ({ source: "approved", largest: { sizeMm, volumeMl: totalMl }, totalMl });
 
 function report(birads: "3" | "4a") {
   const source = caseReport();
@@ -34,8 +34,8 @@ function report(birads: "3" | "4a") {
 }
 
 const overviews: Record<string, Record<string, JsonBodyType>> = {
-  now: { studyDate: "2026-10-20", studyNumber: "0007", measurements: measured(18), report: report("4a") },
-  before: { studyDate: "2025-09-18", studyNumber: "0004", measurements: measured(14), report: report("3") },
+  now: { studyDate: "2026-10-20", studyNumber: "0007", measurements: measured(18, 3), report: report("4a") },
+  before: { studyDate: "2025-09-18", studyNumber: "0004", measurements: measured(14, 1.5), report: report("3") },
 };
 
 function renderHistory(list: JsonBodyType[], user: User = radiologist) {
@@ -68,6 +68,17 @@ describe("StudyHistory", () => {
     expect(rows.map((row) => row.getAttribute("href"))).toEqual(["/badania/now", "/badania/before"]);
     expect(rows[0]).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("img", { name: "18.09.2025: 14 mm, 20.10.2026: 18 mm" })).toBeInTheDocument();
+  });
+
+  it("follows the volume as well as the size, with the change since the first study", async () => {
+    renderHistory([NOW, BEFORE]);
+    expect(await screen.findByRole("img", { name: "18.09.2025: 14 mm, 20.10.2026: 18 mm" })).toBeInTheDocument();
+    expect(screen.getByText(t("history.change", { change: "+29%", unit: "mm" }))).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "cm³" }));
+    expect(screen.getByRole("img", { name: "18.09.2025: 1,50 cm³, 20.10.2026: 3,00 cm³" })).toBeInTheDocument();
+    expect(screen.getByText(t("history.change", { change: "+100%", unit: "cm³" }))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "cm³" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("opens another study in its place", async () => {

@@ -171,3 +171,20 @@ def test_approving_without_a_file_works_as_before(
     assert completed.status == StatusChoices.APPROVED
     orthanc.upload_dicom_bytes.assert_not_called()
     send_task.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_a_seg_over_the_limit_is_refused_before_it_is_read(
+    authenticated_client, study, completed, orthanc, send_task
+):
+    # Arrange: the limit made small; the real one is in common/uploads.py
+    with mock.patch("review.views.SEG_MAX_BYTES", 10):
+        # Act
+        response = _post(authenticated_client, study, _seg_bytes()[0])
+
+    # Assert
+    assert response.status_code == status.HTTP_413_REQUEST_ENTITY_TOO_LARGE
+    assert response.json()["code"] == "too_large"
+    orthanc.upload_dicom_bytes.assert_not_called()
+    completed.refresh_from_db()
+    assert completed.status == StatusChoices.COMPLETED

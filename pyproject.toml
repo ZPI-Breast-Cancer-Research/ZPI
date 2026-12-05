@@ -62,6 +62,7 @@ monai = ["monai>=1.3"]
 dev = [
     "pytest>=8.3",
     "pytest-django>=4.9",
+    "pytest-cov>=6.0",
     "ruff>=0.6",
     "mypy>=1.11",
     "django-stubs>=5.0",
@@ -101,3 +102,31 @@ plugins = ["mypy_django_plugin.main"]
 
 [tool.django-stubs]
 django_settings_module = "config.settings"
+
+# Coverage of backend/ and workers/. Tests run from backend/ (backend/pytest.ini) and from the
+# root, so CI passes this file with --cov-config and writes one data file (COVERAGE_FILE).
+[tool.coverage.run]
+branch = true
+omit = [
+    "*/migrations/*",
+    "*/tests/*",
+    "*/tests.py",
+    "*/test_*.py",
+    "*/conftest.py",
+    "*/manage.py",
+    "*/asgi.py",
+    "*/wsgi.py",
+    # demo data for local runs, not part of the application
+    "*/management/commands/seed_demo_data.py",
+    "*/management/commands/_demo_dicom.py",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+sort = "cover"
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+]

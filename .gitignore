@@ -9,6 +9,8 @@ __pycache__/
 
 # Env
 .env
+# personal compose overrides, e.g. a copy of docker-compose.dev-ports.yml
+docker-compose.override.yml
 
 # Node
 node_modules/
@@ -36,3 +38,5 @@ mlartifacts/
 .coverage
 .benchmarks
 htmlcov/
+coverage.xml
+frontend/coverage/
