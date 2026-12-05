@@ -269,8 +269,10 @@ jako dostarczona wersja (`python -m workers.training.publishing`), więc dane pa
 opuszczają szpitala. Dotrenowanie ([ADR 0006](adr/0006-przebieg-dotrenowania.md),
 [0007](adr/0007-dane-dotrenowania.md), [0008](adr/0008-fine-tuning.md)) startuje z wag wersji
 `PRODUCTION`: `worker-training` pobiera badania zamrożonego zbioru z Orthanc i ich maski z MinIO,
-trenuje na GPU w osobnym procesie nnU-Net i publikuje wynik jak każdą wersję, ze statusem `NEW`;
-bramkę jakości i przejście do kandydata opisze osobny ADR.
+trenuje na GPU w osobnym procesie nnU-Net, ocenia wersję bazową i dotrenowaną na tych samych
+odłożonych przypadkach ([ADR 0009](adr/0009-bramka-jakosci.md): zbiór MAMA-MIA z dysku danych i
+testowe badania szpitalne przebiegu) i publikuje wynik jak każdą wersję: `NEW` z wynikiem bramki
+albo `REJECTED`, gdy bramka nie przeszła.
 
 ## Sequences
 
@@ -404,14 +406,13 @@ participant WS as Worker segmentacji
         Note over WT,WS: Inferencja ma pierwszeństwo do GPU (2b)
     end
 
-    WT->>S3: Pobiera szpitalny zbiór testowy + test MAMA-MIA
-    Note over WT: Ewaluacja per badanie (Dice, HD95),<br/>bramka jakości
-    WT->>OR: Zapisuje maski kandydata dla badań testowych [STOW-RS]
+    Note over WT: Bramka (ADR 0009): wersja N i N+1 w osobnym procesie<br/>na zbiorze MAMA-MIA z dysku danych i testowych<br/>badaniach szpitalnych z eksportu; Dice, HD95 per przypadek
+    WT->>PG: Heartbeat w czasie oceny
     WT->>S3: Publikuje wersję N+1: wagi, manifest na końcu
     alt Bramka przeszła
-        WT->>PG: Wersja N+1 „do decyzji”, wynik bramki
+        WT->>PG: Wersja N+1 NEW (do decyzji), metryki i wynik bramki
     else Bramka nie przeszła (3a)
-        WT->>PG: Wersja N+1 „odrzucona”, niespełnione warunki
+        WT->>PG: Wersja N+1 REJECTED, niespełnione warunki w powodzie
     end
 
     A->>UI: Otwiera ekran modeli

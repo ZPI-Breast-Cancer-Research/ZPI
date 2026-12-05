@@ -91,7 +91,7 @@ def run(training_run_id: int) -> None:
     from mlops import training_runs
 
     from workers.training.segmentation.export import ExportError
-    from workers.training.segmentation.finetune import FineTuneError
+    from workers.training.segmentation.finetune import FineTuneError, GateError
 
     try:
         training_runs.begin(training_run_id)
@@ -108,6 +108,9 @@ def run(training_run_id: int) -> None:
     except ExportError as error:
         logger.error("Training run %s: export failed: %s", training_run_id, error)
         training_runs.fail(training_run_id, f"Eksport danych: {error}")
+    except GateError as error:
+        logger.error("Training run %s: quality gate failed: %s", training_run_id, error)
+        training_runs.fail(training_run_id, f"Ocena: {error}")
     except FineTuneError as error:
         logger.error("Training run %s: fine-tuning failed: %s", training_run_id, error)
         training_runs.fail(training_run_id, f"Dotrenowanie: {error}")

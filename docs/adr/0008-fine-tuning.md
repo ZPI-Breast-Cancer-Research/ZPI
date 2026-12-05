@@ -55,7 +55,7 @@ Wybieramy **A** i **D**.
    - `RunEnded` (stop z ekranu) → `terminate`, po 30 s `kill`; przebieg zostaje `cancelled`;
    - kod wyjścia ≠ 0 → `failed` z końcówką wyjścia procesu.
 5. **Wynik**: katalog trenera z `nnUNet_results` → `model.json` (`model_spec`, `version` = `TrainingRun.version`, fold 0, opcje inferencji takie jak w wersji bazowej, w `source` wersja bazowa i id przebiegu) → publikacja jak w ADR 0005 (`publishing.publish`, autor: login zlecającego albo `system`) → wersja `NEW` → `finish(run_id, wersja)` (`succeeded`). Po zakończeniu przebiegu pliki znikają z dysku (ADR 0007 pkt 5), także `nnUNet_results/Dataset6xx_AL`; wagi zostają w MinIO.
-6. **Nowa wersja nie zastępuje modelu w użyciu.** Ma status `NEW`; przejście do `CANDIDATE` po ocenie na zbiorach testowych opisze następny ADR (bramka jakości). Do tego czasu wersję proponuje człowiek z ekranu Modele, jak każdą opublikowaną.
+6. **Nowa wersja nie zastępuje modelu w użyciu.** Ma status `NEW`; ocenę na zbiorach testowych i odrzucenie wersji gorszej od bazy opisuje ADR 0009 (bramka jakości). Do tego czasu wersję proponuje człowiek z ekranu Modele, jak każdą opublikowaną.
 
 Poza tą decyzją: bramka jakości (ocena kandydata i bazy na szpitalnym zbiorze testowym i 130 przypadkach testowych MAMA-MIA, reguła „nie gorszy”), nocne okno, współdzielenie GPU z workerem segmentacji inaczej niż przez odmowę.
 

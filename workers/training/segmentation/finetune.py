@@ -45,6 +45,10 @@ class FineTuneError(Exception):
     """A step of the fine-tuning failed; the message is the run's reason."""
 
 
+class GateError(FineTuneError):
+    """The evaluation of the quality gate failed (ADR 0009); nothing is published."""
+
+
 def transfer_plans(base_plans: Path, raw_dataset_dir: Path, preprocessed_dir: Path) -> Path:
     """The base version's plans as the plans of the run's dataset: same network, same
     normalization. Only the dataset name changes (what nnUNetv2_move_plans_between_datasets
@@ -201,6 +205,38 @@ def train(
         poll_seconds=poll_seconds,
     )
     on_progress(*read_progress(progress))
+
+
+def gate_command(model_dir: Path, cases_dir: Path, out: Path, limit: int) -> list[str]:
+    """The gate's predict command (segmentation/gate.py) with the worker's Python."""
+    return [
+        sys.executable, "-m", "workers.training.segmentation.gate", "predict",
+        "--model", str(model_dir),
+        "--cases", str(cases_dir),
+        "--out", str(out),
+        "--limit", str(limit),
+    ]  # fmt: skip
+
+
+def score_version(
+    model_dir: Path,
+    cases_dir: Path,
+    out: Path,
+    work_dir: Path,
+    heartbeat: Callable[[], None],
+    limit: int = 0,
+    poll_seconds: float = POLL_SECONDS,
+) -> Path:
+    """Masks of one version for the test cases of cases_dir, scored into out (ADR 0009)."""
+    supervise(
+        gate_command(model_dir, cases_dir, out, limit),
+        work_dir / "train.log",
+        heartbeat,
+        f"ocena {model_dir.name} na {cases_dir.name}",
+        error=GateError,
+        poll_seconds=poll_seconds,
+    )
+    return out
 
 
 def check_gpu(min_mb: int) -> None:

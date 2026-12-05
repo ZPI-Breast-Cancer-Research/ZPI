@@ -125,6 +125,20 @@ def test_a_failed_fine_tuning_fails_the_run_with_the_reason(worker):
     assert run.result_version is None
 
 
+def test_a_failed_evaluation_fails_the_run_as_an_evaluation_error(worker):
+    from workers.training.segmentation.finetune import GateError
+
+    tasks, fake, _ = worker
+    fake.tune_error = GateError("ocena candidate na Dataset599_GATE failed (1): no cases")
+    run = _run()
+
+    tasks.run(run.pk)
+
+    run.refresh_from_db()
+    assert run.status == "failed"
+    assert run.error.startswith("Ocena: ocena candidate na Dataset599_GATE failed")
+
+
 @pytest.mark.parametrize("error", [None, "export", "fine-tuning"])
 def test_the_run_files_are_removed_whatever_the_outcome(worker, error):
     from workers.training.segmentation.export import ExportError

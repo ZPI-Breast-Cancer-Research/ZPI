@@ -49,7 +49,7 @@ def env(monkeypatch, tmp_path):
     from workers.training import finetuning
 
     calls = {"commands": [], "train": [], "published": []}
-    state = {"base_dir": None, "fail_training": None}
+    state = {"base_dir": None, "fail_training": None, "gate": None}
 
     def train(dataset_id, init, work_dir, on_progress):
         """What nnU-Net leaves in nnUNet_results after fold 0."""
@@ -78,6 +78,14 @@ def env(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(finetuning, "train", train)
     monkeypatch.setattr(finetuning, "_publish", publish)
+
+    def evaluate_run(run, base_dir, results, dataset, work_dir, heartbeat):
+        heartbeat()
+        if isinstance(state["gate"], Exception):
+            raise state["gate"]
+        return state["gate"]
+
+    monkeypatch.setattr(finetuning.gating, "evaluate_run", evaluate_run)
     return finetuning, calls, state
 
 
@@ -208,3 +216,64 @@ def test_a_run_stopped_during_training_publishes_nothing(env, tmp_path):
     with pytest.raises(RunEnded):
         _fine_tune(finetuning, run, tmp_path)
     assert calls["published"] == []
+
+
+def _gate_result(passed):
+    from workers.training.gating import GateResult, Scores
+    from workers.training.segmentation import gate
+
+    check = gate.dice_not_lower("dice_not_lower", 0.76 if passed else 0.60, 0.76, 0.01)
+    return GateResult(
+        checks=[check],
+        passed=passed,
+        dataset="Dataset599_GATE (130)",
+        candidate=Scores(check.value, 9.0, 130),
+        base=Scores(0.76, 8.0, 130),
+        base_computed=True,
+        hospital=None,
+        hospital_base=None,
+    )
+
+
+def test_a_failed_gate_publishes_the_version_rejected_with_its_scores(env, tmp_path):
+    finetuning, calls, state = env
+    base, state["base_dir"] = _base_version(tmp_path)
+    state["gate"] = _gate_result(passed=False)
+    run = _run(base)
+
+    version = _fine_tune(finetuning, run, tmp_path)
+
+    version.refresh_from_db()
+    run.refresh_from_db()
+    assert version.status == "rejected"
+    assert version.metrics["dice"] == 0.6 and version.dataset == "Dataset599_GATE (130)"
+    assert "Bramka jakości niespełniona" in version.reason
+    assert run.status == "succeeded"  # training and evaluation worked; the version did not pass
+
+
+def test_a_passed_gate_leaves_the_version_new_and_scores_the_base(env, tmp_path):
+    finetuning, calls, state = env
+    base, state["base_dir"] = _base_version(tmp_path)
+    state["gate"] = _gate_result(passed=True)
+
+    version = _fine_tune(finetuning, _run(base), tmp_path)
+
+    version.refresh_from_db()
+    base.refresh_from_db()
+    assert version.status == "new" and version.gate[0]["passed"] is True
+    assert base.metrics["dice"] == 0.76 and base.dataset == "Dataset599_GATE (130)"
+
+
+def test_a_failed_evaluation_publishes_nothing(env, tmp_path):
+    from mlops.models import ModelVersion
+
+    from workers.training.segmentation.finetune import GateError
+
+    finetuning, calls, state = env
+    base, state["base_dir"] = _base_version(tmp_path)
+    state["gate"] = GateError("ocena candidate failed (1): CUDA out of memory")
+
+    with pytest.raises(GateError):
+        _fine_tune(finetuning, _run(base), tmp_path)
+    assert calls["published"] == []
+    assert not ModelVersion.objects.filter(version="502-v1-r7").exists()

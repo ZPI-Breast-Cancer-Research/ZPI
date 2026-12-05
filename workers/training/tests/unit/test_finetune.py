@@ -187,3 +187,17 @@ def test_progress_bars_are_left_out_of_the_reason(tmp_path):
 
     assert "FileNotFoundError: dataset.json" in str(error.value)
     assert "it/s]" not in str(error.value)
+
+
+def test_a_failed_scoring_is_a_gate_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        finetune,
+        "gate_command",
+        lambda *a: [sys.executable, "-c", "import sys; print('no cases'); sys.exit(1)"],
+    )
+
+    with pytest.raises(finetune.GateError, match="ocena .* failed \\(1\\).*no cases"):
+        finetune.score_version(
+            tmp_path / "502-v1", tmp_path / "Dataset599_GATE", tmp_path / "out", tmp_path,
+            lambda: None, poll_seconds=0.05,
+        )  # fmt: skip
