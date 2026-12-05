@@ -19,6 +19,7 @@ import ViewerToolRail from "../viewer/ViewerToolRail";
 import ViewTabs from "../viewer/ViewTabs";
 import type { BrushShape, Series, Tool } from "../viewer/types";
 import { SegExportError } from "../viewer/segExport";
+import { afterQuiet } from "../viewer/quiet";
 import { useMaskEditor } from "../viewer/useMaskEditor";
 import { approveCase, approveForm, approveMask, reopenCase, type FormPayload, type QueueEntry, type ReviewCase, unapproveForm, unapproveMask } from "./api";
 import { deleteDraft, loadDraft, saveDraft, type Draft } from "./draft";
@@ -365,10 +366,10 @@ export default function CaseReview({ data, queue }: Props) {
     if (mask.viewer.current?.applyPatch(patch)) mask.addEdit();
   }, [maskInfo, mask]);
 
-  // saved a moment after every change; nothing left to keep removes the draft
+  // saved in a quiet moment after every change; nothing left to keep removes the draft
   useEffect(() => {
     if (!draftLoaded.current || !touched.current) return;
-    const timer = window.setTimeout(async () => {
+    return afterQuiet(async () => {
       // an approved mask is saved for real, so the draft keeps only the form
       const patch = locked ? null : (mask.viewer.current?.getPatch() ?? null);
       const formLeft = Object.keys(answers.edits).length || answers.confirmed.length || answers.added.length;
@@ -380,7 +381,6 @@ export default function CaseReview({ data, queue }: Props) {
       }
       setRestoredAt(null);
     }, 800);
-    return () => window.clearTimeout(timer);
   }, [data.studyId, answers, maskInfo, mask.viewer, locked]);
 
   function discardDraft() {

@@ -34,6 +34,7 @@ import type { Layout } from "./layout";
 import MaskView3D from "./MaskView3D";
 import { applyPatch, axisAlong, interpolateMask, labelmapLayers, maskExtent, maskLesions, maskPatch, restoreSlice, type Box, type Extent, type Lesion, type MaskPatch } from "./maskTools";
 import { layerEdges, layerLoops, type VoxelAt } from "./outline";
+import { afterQuiet } from "./quiet";
 import { exportSeg, naturalizedHeader, SegExportError } from "./segExport";
 import SliceStrip from "./SliceStrip";
 import type { BrushShape, MaskState, Plane, Series, SegRef, Tool } from "./types";
@@ -669,10 +670,10 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
     toolUtils.segmentation.setBrushSizeForToolGroup(ids.tools, brushRadius);
   }, [ids, brushShape, brushRadius]);
 
-  // where the mask is in every plane and which slices were changed, recounted after every change to it
+  // where the mask is in every plane and which slices were changed, recounted in a quiet moment after every change
   useEffect(() => {
     if (!shown) return;
-    let timer = 0;
+    let cancel = () => {};
     const update = () => {
       const labelmap = cache.getVolume(ids.mask);
       if (!labelmap) return;
@@ -689,13 +690,13 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
     };
     const onModified = (event: Event) => {
       if ((event as CustomEvent<{ segmentationId: string }>).detail.segmentationId !== ids.mask) return;
-      window.clearTimeout(timer);
-      timer = window.setTimeout(update, 200);
+      cancel();
+      cancel = afterQuiet(update, 200);
     };
     update();
     eventTarget.addEventListener(ToolEnums.Events.SEGMENTATION_DATA_MODIFIED, onModified);
     return () => {
-      window.clearTimeout(timer);
+      cancel();
       eventTarget.removeEventListener(ToolEnums.Events.SEGMENTATION_DATA_MODIFIED, onModified);
     };
   }, [ids, main, shown]);
