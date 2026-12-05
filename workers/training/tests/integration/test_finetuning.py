@@ -47,6 +47,11 @@ def env(monkeypatch, tmp_path):
 
     from workers.segmentation.models.base import read_model_info
     from workers.training import finetuning
+    from workers.training.segmentation import model_spec
+
+    # where nnU-Net finds nnUNetTrainer_FineTune (nnUNet_extTrainer) is model_spec's check, with
+    # its own tests; here it would depend on nnU-Net being installed and the variable being set
+    monkeypatch.setattr(model_spec, "_find_trainer", lambda name: True)
 
     calls = {"commands": [], "train": [], "published": []}
     state = {"base_dir": None, "fail_training": None}
