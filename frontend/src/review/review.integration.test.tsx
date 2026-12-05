@@ -219,6 +219,38 @@ describe("verifying a case", () => {
   });
 });
 
+describe("folding the form", () => {
+  const band = (title: string) => screen.findByRole("button", { name: new RegExp(`^${title}`) });
+
+  it("folds a section and opens it again", async () => {
+    backend();
+    const user = userEvent.setup();
+    renderReview();
+    const conclusion = await band(t("row.section.conclusion"));
+    expect(screen.getByLabelText(t("row.recommendation"))).toBeInTheDocument();
+
+    await user.click(conclusion);
+    expect(conclusion).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByLabelText(t("row.recommendation"))).not.toBeInTheDocument();
+
+    await user.click(conclusion);
+    expect(screen.getByLabelText(t("row.recommendation"))).toBeInTheDocument();
+  });
+
+  it("opens a folded section when the waiting fields are shown", async () => {
+    backend();
+    const user = userEvent.setup();
+    renderReview();
+    const breasts = await band(t("row.section.breasts"));
+    await user.click(breasts);
+    expect(breasts).toHaveAttribute("aria-expanded", "false");
+
+    const many = new RegExp(t("review.missing.manyFields", { n: 999 }).replace("999", "\\d+"));
+    await user.click(screen.getByRole("button", { name: many }));
+    await waitFor(() => expect(breasts).toHaveAttribute("aria-expanded", "true"));
+  });
+});
+
 describe("drafts", () => {
   it("puts back the answers left last time and says when", async () => {
     vi.mocked(loadDraft).mockResolvedValue({ savedAt: "2026-11-13T18:05", answers: { edits: { "wniosek.zalecenie": "USG za 3 miesiące" }, confirmed: [], added: [] }, mask: null });

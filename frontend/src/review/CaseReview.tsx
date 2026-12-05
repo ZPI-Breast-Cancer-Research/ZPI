@@ -90,6 +90,15 @@ export default function CaseReview({ data, queue }: Props) {
   const studyGroups = useMemo<Group[]>(() => (extraction ? caseGroups(extraction) : []), [extraction]);
   // folded by hand, or open while something there waits
   const [studyOpen, setStudyOpen] = useState<boolean | null>(null);
+  // sections of the form folded by hand, by group key
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const fold = (key: string, shut: boolean) =>
+    setFolded((old) => {
+      const next = new Set(old);
+      if (shut) next.add(key);
+      else next.delete(key);
+      return next;
+    });
   // every lesion in the report is confirmed before the case is verified
   const [current, setCurrent] = useState<number | null>(lesions[0]?.id ?? null);
   // every answer in the form
@@ -287,6 +296,8 @@ export default function CaseReview({ data, queue }: Props) {
     setFullView(false);
     if (first?.id === null) setStudyOpen(true);
     else if (first) setCurrent(first.id);
+    const group = first && [...studyGroups, ...groups.flat()].find((g) => g.rows.some((r) => r.key === first.row.key));
+    if (group) fold(group.key, false);
     // the form comes back on the next render
     requestAnimationFrame(() => {
       const row = first && document.getElementById(rowId(first.row));
@@ -608,6 +619,8 @@ export default function CaseReview({ data, queue }: Props) {
                           onAnswer={answer}
                           onRestore={restore}
                           onAdd={add}
+                          folded={folded}
+                          onFold={fold}
                         />
                         <div className="study__foot">
                           {studyWaiting.length ? (
@@ -650,6 +663,8 @@ export default function CaseReview({ data, queue }: Props) {
                         onAnswer={answer}
                         onRestore={restore}
                         onAdd={add}
+                        folded={folded}
+                        onFold={fold}
                       />
                     )
                   )}

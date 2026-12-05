@@ -42,6 +42,9 @@ interface Props {
   onAnswer: (row: Row, values: unknown[] | null, confirm: boolean) => void;
   onRestore: (row: Row) => void;
   onAdd: (row: Row) => void;
+  // sections the doctor folded, by group key
+  folded: ReadonlySet<string>;
+  onFold: (key: string, shut: boolean) => void;
 }
 
 const CATEGORIES: LesionType[] = ["mass", "distortion", "calcifications", "cyst", "other"];
@@ -58,7 +61,7 @@ function focusNext(after: string) {
   });
 }
 
-export default function ReportRows({ sections, original, current, answers, side, onAnswer, onRestore, onAdd }: Props) {
+export default function ReportRows({ sections, original, current, answers, side, onAnswer, onRestore, onAdd, folded, onFold }: Props) {
   // a checked row opened again to change it
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
@@ -69,15 +72,21 @@ export default function ReportRows({ sections, original, current, answers, side,
         const shown = visibleRows(group, original, current, answers.added);
         const hidden = hiddenRows(group, original, current, answers.added);
         const done = shown.filter((r) => rowState(r, original, current, answers.confirmed) !== "todo").length;
+        const shut = band && folded.has(group.key);
         return (
           <section key={group.key} className="rows__group">
             {band && (
-              <h3 className="rows__band">
-                {group.title}
-                <span>{done === shown.length ? t("rows.checked") : t("rows.checkedOf", { n: done, total: shown.length })}</span>
+              <h3 className="rows__head">
+                <button type="button" className="rows__band" aria-expanded={!shut} onClick={() => onFold(group.key, !shut)}>
+                  {group.title}
+                  <span className="rows__band-state">
+                    {done === shown.length ? t("rows.checked") : t("rows.checkedOf", { n: done, total: shown.length })}
+                    <span className={shut ? "study__chevron" : "study__chevron study__chevron--open"} aria-hidden="true" />
+                  </span>
+                </button>
               </h3>
             )}
-            {shown.map((row) => (
+            {!shut && shown.map((row) => (
               <RowView
                 key={row.key}
                 row={row}
@@ -91,7 +100,7 @@ export default function ReportRows({ sections, original, current, answers, side,
                 onRestore={() => onRestore(row)}
               />
             ))}
-            {hidden.length > 0 && (
+            {!shut && hidden.length > 0 && (
               <div className="rows__add">
                 {adding === group.key ? (
                   hidden.map((row) => (

@@ -668,19 +668,36 @@
   margin-top: 14px;
 }
 
-.rows__band {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+.rows__head {
   margin: 0 -14px 2px;
-  padding: 8px 14px;
-  background: var(--color-hover);
   font-size: 14px;
   font-weight: 600;
 }
 
-.rows__band span {
+/* a band folds its section */
+.rows__band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 14px;
+  background: var(--color-hover);
+  border: 0;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rows__band:hover {
+  background: var(--color-selected);
+}
+
+.rows__band-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   color: var(--color-ink-faint);
   font-size: 12.5px;
   font-weight: 400;
