@@ -116,6 +116,8 @@ services:
     build: {context: ., dockerfile: workers/segmentation/Dockerfile}
     profiles: ["ml"]
     env_file: .env
+    # load the model in use when the worker starts; not on the conversion worker (no GPU)
+    environment: {SEGMENTATION_PRELOAD: "1"}
     depends_on: [redis, postgres, minio, orthanc, mlflow]
     volumes: [./backend:/app/backend, ./workers:/app/workers, ./data:/data]
     deploy:

@@ -18,6 +18,7 @@ from .views import (
     rollback_model,
     segmentation_overview,
     start_training,
+    stop_training,
 )
 
 urlpatterns = [
@@ -54,6 +55,7 @@ urlpatterns = [
     ),
     path("extraction/few-shot/<str:version>/", few_shot, name="extraction-few-shot"),
     path("training/start/", start_training, name="start-training"),
+    path("training/stop/", stop_training, name="stop-training"),
     path("<str:version>/promote/", promote_model, name="promote-model"),
     path("<str:version>/reject/", reject_model, name="reject-model"),
     path("<str:version>/rollback/", rollback_model, name="rollback-model"),

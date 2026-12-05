@@ -6,6 +6,7 @@ from pathlib import Path
 import nibabel as nib
 import numpy as np
 import pydicom
+from celery.signals import worker_process_init
 from common.errors import StorageError
 from common.storage import BUCKET_MASKS, delete_object, upload_file
 from config.celery import app
@@ -28,6 +29,7 @@ from workers.segmentation.conversion import (
 from workers.segmentation.measurements import measure_file
 from workers.segmentation.models.base import SegmentationError, SegmentationModel
 from workers.segmentation.models.registry import get_segmentation_model
+from workers.segmentation.weights import cache_root, fetch_version
 
 logger = logging.getLogger(__name__)
 
@@ -41,18 +43,100 @@ class StudyGone(Exception):
     """The study was deleted while it was being segmented."""
 
 
-# One model per worker process: loading nnU-Net weights takes longer than a prediction.
-_models: dict[Path, SegmentationModel] = {}
+# Set only on worker-segmentation (docker-compose.yml): the conversion worker imports this module
+# too, and has no GPU and no model to keep.
+PRELOAD_ENV = "SEGMENTATION_PRELOAD"
+
+# The one model this process keeps: (key, model, version). key is the version name, or the
+# SEGMENTATION_MODEL_DIR path on the fallback; another key replaces it, so promotions do not pile
+# models up on the GPU. Loading nnU-Net weights takes longer than a prediction.
+_loaded: tuple[str, SegmentationModel, ModelVersion | None] | None = None
 
 
-def _model() -> SegmentationModel:
+def _production_version() -> ModelVersion | None:
+    """The seg version in PRODUCTION if it has weights_uri; None means: nothing published yet."""
+    return (
+        ModelVersion.objects.filter(
+            module=ModelVersion.ModuleChoices.SEG,
+            status=ModelVersion.StatusChoices.PRODUCTION,
+        )
+        .exclude(weights_uri="")
+        .first()
+    )
+
+
+def _release_gpu() -> None:
+    """Give the memory of a replaced model back, for the next model and for other processes."""
+    try:
+        import torch
+    except ImportError:
+        return
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
+def _keep(key: str, load) -> tuple[SegmentationModel, ModelVersion | None]:
+    """The loaded model if it has this key, else load() and keep only that one."""
+    global _loaded
+    if _loaded is not None and _loaded[0] == key:
+        return _loaded[1], _loaded[2]
+    _loaded = None
+    _release_gpu()
+    model, version = load()
+    _loaded = (key, model, version)
+    return model, version
+
+
+def _from_registry(version: ModelVersion) -> tuple[SegmentationModel, ModelVersion]:
+    folder = fetch_version(version.weights_uri, cache_root())
+    model = get_segmentation_model(folder)
+    if model.info.version != version.version:
+        raise SegmentationError(
+            f"{version.weights_uri} holds model.json of version {model.info.version!r}, "
+            f"the registry has {version.version!r}"
+        )
+    return model, version
+
+
+def _from_env() -> tuple[SegmentationModel, ModelVersion | None]:
     model_dir = os.getenv(MODEL_DIR_ENV)
     if not model_dir:
-        raise SegmentationError(f"Environment variable {MODEL_DIR_ENV} is not set")
-    path = Path(model_dir)
-    if path not in _models:
-        _models[path] = get_segmentation_model(path)
-    return _models[path]
+        raise SegmentationError(
+            f"No published segmentation version in production and {MODEL_DIR_ENV} is not set"
+        )
+    model = get_segmentation_model(Path(model_dir))
+    return model, _model_version(model)
+
+
+def _current_model() -> tuple[SegmentationModel, ModelVersion | None]:
+    """The model to segment one study with, and its version; called once at the start of a task,
+    so a study started on version N ends on N (Q4).
+
+    The production version with weights_uri is loaded from its cached folder (downloaded and
+    checked once, weights.py); while it stays in production the loaded model is reused, so a
+    task costs one query. Without a published version: SEGMENTATION_MODEL_DIR, as before ADR 0005.
+    """
+    version = _production_version()
+    if version is not None:
+        return _keep(version.version, lambda: _from_registry(version))
+    model_dir = os.getenv(MODEL_DIR_ENV, "")
+    logger.warning(
+        "No published segmentation version in production; using %s=%s", MODEL_DIR_ENV, model_dir
+    )
+    return _keep(f"dir:{model_dir}", _from_env)
+
+
+@worker_process_init.connect
+def _preload(**_kwargs) -> None:
+    """Load the version in use when a worker-segmentation process starts, so the first study
+    does not wait; a failure is only logged and the first task tries again."""
+    if os.getenv(PRELOAD_ENV) != "1":
+        return
+    try:
+        model, version = _current_model()
+        logger.info("Segmentation model %s loaded at start", version or model.info.version)
+    except Exception:
+        logger.exception("Segmentation model not loaded at start; the first study will load it")
 
 
 def _model_version(model: SegmentationModel) -> ModelVersion | None:
@@ -185,7 +269,7 @@ def run(self, study_id: str) -> None:
                 reason = converted.manifest.get("geometry_error") or str(converted.status)
                 raise SegmentationError(f"DICOM conversion status {converted.status}: {reason}")
 
-            model = _model()
+            model, version = _current_model()
             prediction = model.predict(
                 [converted.nifti[role] for role in CHANNELS],
                 root / "prediction",
@@ -216,7 +300,7 @@ def run(self, study_id: str) -> None:
             result.generated_path = label_key
             result.measurements = measure_file(prediction.label_path)
             result.uncertainty = _calculate_uncertainty(prediction.probabilities_path)
-            result.model = _model_version(model)
+            result.model = version
             result.status = StatusChoices.COMPLETED
             result.save(
                 update_fields=[

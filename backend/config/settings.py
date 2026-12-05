@@ -24,6 +24,9 @@ env = environ.Env(
     DJANGO_PRODUCTION=(bool, False),
     SESSION_IDLE_MINUTES=(int, 60),
     SESSION_MAX_HOURS=(int, 12),
+    RETRAIN_THRESHOLD=(int, 50),
+    RETRAIN_HOUR=(int, 2),
+    RETRAIN_STALE_MINUTES=(int, 60),
 )
 
 # Local runs outside docker: pick up the repo-level .env if present.
@@ -200,6 +203,13 @@ LOGGING = {
 }
 
 CELERY_BROKER_URL = env("CELERY_BROKER_URL")
+
+# Retraining on corrections (ADR 0006, backend/mlops/training_runs.py): new corrections needed to
+# start, the hour of the nightly window, and how long a running training may go without a
+# heartbeat before it is marked failed
+RETRAIN_THRESHOLD = env("RETRAIN_THRESHOLD")
+RETRAIN_HOUR = env("RETRAIN_HOUR")
+RETRAIN_STALE_MINUTES = env("RETRAIN_STALE_MINUTES")
 CELERY_TASK_ROUTES = {
     "segmentation.correction_from_dicom_seg": {"queue": "segmentation-convert"},
     "segmentation.*": {"queue": "segmentation"},
