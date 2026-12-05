@@ -151,9 +151,15 @@ services:
     build: {context: ., dockerfile: workers/training/Dockerfile}
     profiles: ["ml"]
     env_file: .env
-    depends_on: [redis, postgres, minio, mlflow]
+    # Orthanc: the export converts the studies again (ADR 0007); GPU: fine-tuning (ADR 0008).
+    # On one card the training needs the memory the segmentation worker holds (RETRAIN_MIN_GPU_MB)
+    depends_on: [redis, postgres, minio, mlflow, orthanc]
     volumes: [./backend:/app/backend, ./workers:/app/workers, ./data:/data]
-    # TODO: GPU reservation
+    shm_size: 8gb  # nnU-Net's augmentation processes pass batches through shared memory
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]
 
   llm-model:
     image: amazon/aws-cli:latest

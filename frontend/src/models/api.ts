@@ -249,7 +249,8 @@ function mockVersions(): ModelVersion[] {
 }
 
 const GATE: GateCheck[] = [
-  { rule: "dice_not_lower", threshold: null, value: 0.829, baseline: 0.812, studyNumber: null, passed: true },
+  { rule: "dice_not_lower", threshold: 0.01, value: 0.829, baseline: 0.812, studyNumber: null, passed: true },
+  { rule: "hospital_dice_not_lower", threshold: 0.01, value: 0.78, baseline: 0.74, studyNumber: null, passed: true },
   { rule: "no_large_drop", threshold: 0.1, value: 0.08, baseline: null, studyNumber: "0019", passed: true },
 ];
 

@@ -20,6 +20,7 @@ from .views import (
     segmentation_overview,
     start_training,
     stop_training,
+    version_gate,
 )
 
 urlpatterns = [
@@ -62,6 +63,7 @@ urlpatterns = [
         exclude_study,
         name="training-exclude-study",
     ),
+    path("<str:version>/gate/", version_gate, name="version-gate"),
     path("<str:version>/promote/", promote_model, name="promote-model"),
     path("<str:version>/reject/", reject_model, name="reject-model"),
     path("<str:version>/rollback/", rollback_model, name="rollback-model"),

@@ -191,6 +191,7 @@ other kinds stay empty. A version can be edited only in status `new`; once propo
 | `dataset` | varchar | all | Name of the set the version was trained on and its metrics were computed on; written by the worker. |
 | `metrics` | json | all | See below. |
 | `metrics_cases` | integer | all | Number of cases the metrics were computed on. |
+| `gate` | json | seg | Quality gate of a fine-tuned version (ADR 0009): `[{rule, threshold, value, baseline, studyNumber, passed}]`, the frontend's `GateCheck`; null when not computed. |
 | `mlflow_run_id` | varchar | all | |
 | `created_at` | datetime | all | |
 
@@ -198,7 +199,7 @@ Keys of `metrics`:
 
 | Module | Keys |
 | :--- | :--- |
-| `seg` | `dice`, `iou`, `dice_small`, `volume_error_pct` |
+| `seg` | `dice`, `hd95` (mm), `iou`, `dice_small`, `volume_error_pct`; from the gate (ADR 0009) also `hospital`: `{dice, hd95, cases, base_dice}` on the run's hospital test studies |
 | `ocr` | `cer`, `word_error`, `worst_cer`, `mean_confidence`, `seconds_per_page` |
 | `ext` | `field_accuracy` (per field), `f1`, `precision`, `recall` |
 
