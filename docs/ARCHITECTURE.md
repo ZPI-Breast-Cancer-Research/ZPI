@@ -266,7 +266,11 @@ to wiersz `module_version` z `weights_uri`, a jej wagi leżą w MinIO pod `model
 `PRODUCTION`, a wagi pobiera raz na wersję do lokalnego cache i sprawdza ich sumy; promocja i
 rollback działają więc od następnego badania, bez restartu. Model bazowy trafia do rejestru szpitala
 jako dostarczona wersja (`python -m workers.training.publishing`), więc dane pacjentek nie
-opuszczają szpitala. Przepływ dotrenowania (bramka, kandydat) doprecyzuje osobny ADR.
+opuszczają szpitala. Dotrenowanie ([ADR 0006](adr/0006-przebieg-dotrenowania.md),
+[0007](adr/0007-dane-dotrenowania.md), [0008](adr/0008-fine-tuning.md)) startuje z wag wersji
+`PRODUCTION`: `worker-training` pobiera badania zamrożonego zbioru z Orthanc i ich maski z MinIO,
+trenuje na GPU w osobnym procesie nnU-Net i publikuje wynik jak każdą wersję, ze statusem `NEW`;
+bramkę jakości i przejście do kandydata opisze osobny ADR.
 
 ## Sequences
 
@@ -387,7 +391,12 @@ participant WS as Worker segmentacji
     WT->>PG: Przebieg treningu „w toku”
     WT->>PG: Wersja PRODUCTION i jej weights_uri
     WT->>S3: Pobiera jej wagi (models/seg/<wersja>/)
-    WT->>S3: Pobiera próbki z puli treningowej + domieszkę MAMA-MIA
+    loop Przypadki zamrożonego zbioru przebiegu (ADR 0007)
+        WT->>OR: Pobiera DICOM badania, konwersja jak w inferencji
+        WT->>S3: Pobiera zatwierdzoną maskę (masks)
+        WT->>PG: Sumy SHA-256 albo powód wykluczenia, heartbeat
+    end
+    Note over WT: Domieszka MAMA-MIA i walidacja z dysku danych<br/>(zbiór modelu bazowego), plany wersji bazowej
 
     loop Epoki
         WT->>PG: Postęp, ETA, heartbeat
