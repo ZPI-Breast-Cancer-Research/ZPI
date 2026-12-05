@@ -91,7 +91,7 @@ export default function ReportRows({ sections, original, current, answers, side,
                   {title}
                   <span className="rows__band-state">
                     {done === all.length ? t("rows.checked") : t("rows.checkedOf", { n: done, total: all.length })}
-                    <span className={shut ? "study__chevron" : "study__chevron study__chevron--open"} aria-hidden="true" />
+                    <span className={shut ? "chevron" : "chevron chevron--open"} aria-hidden="true" />
                   </span>
                 </button>
               </h3>

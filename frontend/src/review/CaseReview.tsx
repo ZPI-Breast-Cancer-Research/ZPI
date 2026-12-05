@@ -25,7 +25,7 @@ import { approveCase, approveForm, approveMask, reopenCase, type FormPayload, ty
 import { deleteDraft, loadDraft, saveDraft, type Draft } from "./draft";
 import ApproveButton from "./ApproveButton";
 import { fromExtraction } from "./report";
-import LesionSwitcher from "./LesionSwitcher";
+import FormPart from "./FormPart";
 import MaskStrip from "./MaskStrip";
 import ReportOriginal, { scanOf } from "./ReportOriginal";
 import ReportPreview from "./ReportPreview";
@@ -101,6 +101,11 @@ export default function CaseReview({ data, queue }: Props) {
     });
   // every lesion in the report is confirmed before the case is verified
   const [current, setCurrent] = useState<number | null>(lesions[0]?.id ?? null);
+  const [lesionOpen, setLesionOpen] = useState(true);
+  const showLesion = (id: number) => {
+    setCurrent(id);
+    setLesionOpen(true);
+  };
   // every answer in the form
   const [answers, setAnswers] = useState<Answers>(NO_ANSWERS);
   const [showOriginal, setShowOriginal] = useState(false);
@@ -295,7 +300,7 @@ export default function CaseReview({ data, queue }: Props) {
     const first = openFields[0];
     setFullView(false);
     if (first?.id === null) setStudyOpen(true);
-    else if (first) setCurrent(first.id);
+    else if (first) showLesion(first.id);
     const group = first && [...studyGroups, ...groups.flat()].find((g) => g.rows.some((r) => r.key === first.row.key));
     if (group) fold(group.set?.key ?? group.key, false);
     // the form comes back on the next render
@@ -600,60 +605,72 @@ export default function CaseReview({ data, queue }: Props) {
                 }
               >
                 {extraction && currentReport && (
-                  <section className="study">
-                    <button type="button" className="study__head" aria-expanded={showStudy} onClick={() => setStudyOpen(!showStudy)}>
-                      <span className={showStudy ? "study__chevron study__chevron--open" : "study__chevron"} aria-hidden="true" />
-                      {t("row.section.case")}
-                      <span className="study__state">
-                        {studyWaiting.length ? t("study.waiting", { n: studyWaiting.length }) : t("rows.checked")}
-                      </span>
-                    </button>
-                    {showStudy && (
-                      <div className="study__body">
-                        <ReportRows
-                          sections={studyGroups.map((group) => ({ group, band: true }))}
-                          original={extraction}
-                          current={currentReport}
-                          answers={answers}
-                          side={null}
-                          onAnswer={answer}
-                          onRestore={restore}
-                          onAdd={add}
-                          folded={folded}
-                          onFold={fold}
-                        />
-                        <div className="study__foot">
-                          {studyWaiting.length ? (
-                            <button type="button" className="btn btn--confirm" onClick={() => confirmRows(studyWaiting)}>
-                              {t("study.confirm")}
-                            </button>
-                          ) : (
-                            <button type="button" className="btn" title={t("study.unconfirmTitle")} onClick={() => unconfirm(studyGroups)}>
-                              {t("review.unconfirmLesion")}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </section>
+                  <FormPart
+                    title={t("row.section.case")}
+                    state={studyWaiting.length ? t("study.waiting", { n: studyWaiting.length }) : t("rows.checked")}
+                    open={showStudy}
+                    onToggle={() => setStudyOpen(!showStudy)}
+                  >
+                    <ReportRows
+                      sections={studyGroups.map((group) => ({ group, band: true }))}
+                      original={extraction}
+                      current={currentReport}
+                      answers={answers}
+                      side={null}
+                      onAnswer={answer}
+                      onRestore={restore}
+                      onAdd={add}
+                      folded={folded}
+                      onFold={fold}
+                    />
+                    <div className="part__foot">
+                      {studyWaiting.length ? (
+                        <button type="button" className="btn btn--confirm" onClick={() => confirmRows(studyWaiting)}>
+                          {t("study.confirm")}
+                        </button>
+                      ) : (
+                        <button type="button" className="btn" title={t("study.unconfirmTitle")} onClick={() => unconfirm(studyGroups)}>
+                          {t("review.unconfirmLesion")}
+                        </button>
+                      )}
+                    </div>
+                  </FormPart>
                 )}
-                {extraction && current !== null && (
-                  <LesionSwitcher
-                    index={index}
-                    total={lesions.length}
-                    summary={lesionSummary(currentReport ?? extraction, index)}
-                    note={complete.includes(current) ? t("review.lesion.confirmed") : null}
-                    onPrev={() => setCurrent(lesions[index - 1].id)}
-                    onNext={() => setCurrent(lesions[index + 1].id)}
-                  />
-                )}
-                <div className="review__section">
-                  {!extraction ? (
+                {!extraction ? (
+                  <div className="review__section">
                     <div className="empty-box">{t(data.reportPending ? "review.formWaitsRead" : "review.formWaits")}</div>
-                  ) : current === null ? (
+                  </div>
+                ) : current === null ? (
+                  <div className="review__section">
                     <div className="empty-box">{t("review.original.noLesions")}</div>
-                  ) : (
-                    currentReport && (
+                  </div>
+                ) : (
+                  currentReport && (
+                    <FormPart
+                      title={lesions.length > 1 ? t("review.lesion.of", { n: index + 1, total: lesions.length }) : t("row.section.lesion", { n: 1 })}
+                      summary={lesionSummary(currentReport, index)}
+                      state={currentOpen.length ? t("study.waiting", { n: currentOpen.length }) : t("rows.checked")}
+                      open={lesionOpen}
+                      onToggle={() => setLesionOpen(!lesionOpen)}
+                      aside={
+                        lesions.length > 1 && (
+                          <span className="part__arrows">
+                            <button type="button" className="part__arrow" aria-label={t("review.lesion.prev")} disabled={index === 0} onClick={() => showLesion(lesions[index - 1].id)}>
+                              ‹
+                            </button>
+                            <button
+                              type="button"
+                              className="part__arrow"
+                              aria-label={t("review.lesion.next")}
+                              disabled={index === lesions.length - 1}
+                              onClick={() => showLesion(lesions[index + 1].id)}
+                            >
+                              ›
+                            </button>
+                          </span>
+                        )
+                      }
+                    >
                       <ReportRows
                         sections={groups[index].map((group, k) => ({ group, band: k > 0 }))}
                         original={extraction}
@@ -666,9 +683,9 @@ export default function CaseReview({ data, queue }: Props) {
                         folded={folded}
                         onFold={fold}
                       />
-                    )
-                  )}
-                </div>
+                    </FormPart>
+                  )
+                )}
               </Panel>
             </div>
             {extraction && current !== null && (
