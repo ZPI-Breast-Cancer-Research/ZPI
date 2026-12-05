@@ -122,6 +122,7 @@
   --color-image-text-strong: #cdd3dc;
   --color-image-frame: rgba(241, 244, 248, 0.6);
   --color-image-frame-fill: rgba(241, 244, 248, 0.1);
+  --color-image-mask-casing: rgba(0, 0, 0, 0.45);
 
   /* type */
   --font-sans: "Public Sans", -apple-system, "Segoe UI", sans-serif;

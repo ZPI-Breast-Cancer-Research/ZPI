@@ -213,10 +213,27 @@
   height: 100%;
 }
 
-.viewer__outline {
-  stroke-width: 1.5;
+/* the mask's line on a dark casing */
+.viewer__outline path {
   stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.viewer__outline-casing {
+  fill: none;
+  stroke: var(--color-image-mask-casing);
+  stroke-width: 4;
+}
+
+.viewer__outline-line {
+  stroke-width: 2.4;
   fill-rule: evenodd;
+}
+
+/* voxel edges meet at right angles */
+.viewer__outline--voxels path {
+  stroke-linejoin: miter;
+  stroke-linecap: square;
 }
 
 .viewer__frame {
