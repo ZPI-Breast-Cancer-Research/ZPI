@@ -32,7 +32,7 @@ import { paintSeg } from "./dicomSeg";
 import { DicomWebError, findSeries, segSourceImageIds, seriesImageIds } from "./dicomweb";
 import type { Layout } from "./layout";
 import MaskView3D from "./MaskView3D";
-import { applyPatch, axisAlong, interpolateMask, maskExtent, maskLesions, maskPatch, restoreSlice, type Box, type Extent, type Lesion, type MaskPatch } from "./maskTools";
+import { applyPatch, axisAlong, interpolateMask, labelmapLayers, maskExtent, maskLesions, maskPatch, restoreSlice, type Box, type Extent, type Lesion, type MaskPatch } from "./maskTools";
 import { layerEdges, layerLoops, type VoxelAt } from "./outline";
 import { exportSeg, naturalizedHeader, SegExportError } from "./segExport";
 import SliceStrip from "./SliceStrip";
@@ -176,11 +176,9 @@ async function addMask(segmentationId: string, volume: Types.IImageVolume, seg: 
 
 // the labelmap read through its own slices, so a brush stroke does not copy the whole volume
 function voxelReader(labelmap: Types.IImageVolume): VoxelAt {
-  const [width, , depth] = labelmap.dimensions;
-  const slices = labelmap.imageIds.map((imageId) => cache.getImage(imageId)?.voxelManager?.getScalarData() as ArrayLike<number> | undefined);
-  if (slices.length === depth && slices.every(Boolean)) return (i, j, k) => slices[k]![j * width + i];
-  const voxels = labelmap.voxelManager!;
-  return (i, j, k) => voxels.getAtIJK(i, j, k) as number;
+  const width = labelmap.dimensions[0];
+  const layers = labelmapLayers(labelmap);
+  return (i, j, k) => layers[k][j * width + i];
 }
 
 function sameGrid(a: Types.IImageVolume, b: Types.IImageVolume) {

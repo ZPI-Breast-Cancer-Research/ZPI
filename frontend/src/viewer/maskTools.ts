@@ -1,4 +1,4 @@
-import { utilities as csUtils, type Types } from "@cornerstonejs/core";
+import { cache, utilities as csUtils, type Types } from "@cornerstonejs/core";
 
 export interface Extent {
   // slices of the viewport that hold part of the mask
@@ -35,6 +35,39 @@ function layerSlices(labelmap: Types.IImageVolume, axis: number, sliceOfWorld: (
     }
     return known[layer];
   };
+}
+
+/**
+ * The labelmap one z layer at a time (x fastest, then y), read in place where it is kept in slices, so a
+ * recount after a brush stroke does not copy the whole volume.
+ */
+export function labelmapLayers(labelmap: Types.IImageVolume): ArrayLike<number>[] {
+  const [nx, ny, nz] = labelmap.dimensions;
+  const slices = (labelmap.imageIds ?? []).map((imageId) => cache.getImage(imageId)?.voxelManager?.getScalarData() as ArrayLike<number> | undefined);
+  if (slices.length === nz && slices.every((slice) => slice?.length === nx * ny)) return slices as ArrayLike<number>[];
+  const data = labelmap.voxelManager!.getCompleteScalarDataArray!();
+  return Array.from({ length: nz }, (_, k) => part(data, k * nx * ny, nx * ny));
+}
+
+// a stretch of an array, as a view where it can be one
+function part(data: ArrayLike<number>, from: number, length: number): ArrayLike<number> {
+  return ArrayBuffer.isView(data) ? (data as Uint8Array).subarray(from, from + length) : Array.prototype.slice.call(data, from, from + length);
+}
+
+// every position where a differs from b (or from zero without b); equal stretches of bytes skipped four at a time
+function eachDiff(a: ArrayLike<number>, b: ArrayLike<number> | null, visit: (n: number) => void) {
+  let n = 0;
+  const words = a instanceof Uint8Array && a.byteOffset % 4 === 0 && (!b || (b instanceof Uint8Array && b.byteOffset % 4 === 0)) ? a.length >> 2 : 0;
+  if (words) {
+    const wa = new Uint32Array((a as Uint8Array).buffer, (a as Uint8Array).byteOffset, words);
+    const wb = b ? new Uint32Array((b as Uint8Array).buffer, (b as Uint8Array).byteOffset, words) : null;
+    for (let w = 0; w < words; w++) {
+      if (wa[w] === (wb ? wb[w] : 0)) continue;
+      for (let m = w * 4; m < w * 4 + 4; m++) if (a[m] !== (b ? b[m] : 0)) visit(m);
+    }
+    n = words * 4;
+  }
+  for (; n < a.length; n++) if (a[n] !== (b ? b[n] : 0)) visit(n);
 }
 
 // the voxel's index along one axis
@@ -75,8 +108,10 @@ export function maskExtent(
 
   const changed = new Uint8Array(depth);
   if (original) {
-    const data = labelmap.voxelManager!.getCompleteScalarDataArray!();
-    for (let index = 0; index < data.length; index++) if (data[index] !== original[index]) changed[coordOf(index, axis, nx, ny)] = 1;
+    const layer = nx * ny;
+    labelmapLayers(labelmap).forEach((slice, k) =>
+      eachDiff(slice, part(original, k * layer, layer), (n) => (changed[coordOf(k * layer + n, axis, nx, ny)] = 1)),
+    );
   }
 
   const sorted = (layers: Iterable<number>) => [...new Set([...layers].map(toSlice))].sort((a, b) => a - b);
@@ -106,11 +141,10 @@ function ijkOf(index: number, nx: number, ny: number): Types.Point3 {
 
 // pieces of the mask that touch, or lie closer than mergeMm (a gap between drawn slices), are one lesion
 export function maskLesions(labelmap: Types.IImageVolume, mergeMm = 10): Lesion[] {
-  const data = labelmap.voxelManager!.getCompleteScalarDataArray!();
   const [nx, ny, nz] = labelmap.dimensions;
   const layer = nx * ny;
   const left = new Set<number>();
-  for (let index = 0; index < data.length; index++) if (data[index]) left.add(index);
+  labelmapLayers(labelmap).forEach((slice, k) => eachDiff(slice, null, (n) => left.add(k * layer + n)));
 
   const lesions: Lesion[] = [];
   for (const start of left) {
@@ -195,25 +229,27 @@ export interface MaskPatch {
 }
 
 export function maskPatch(labelmap: Types.IImageVolume, original: ArrayLike<number>): MaskPatch | null {
-  const data = labelmap.voxelManager!.getCompleteScalarDataArray!();
+  const layers = labelmapLayers(labelmap);
   const [nx, ny, nz] = labelmap.dimensions;
+  const layer = nx * ny;
   const min = [nx, ny, nz];
   const max = [-1, -1, -1];
-  for (let index = 0; index < data.length; index++) {
-    if (data[index] === original[index]) continue;
-    const ijk = [index % nx, Math.floor(index / nx) % ny, Math.floor(index / (nx * ny))];
-    for (let a = 0; a < 3; a++) {
-      if (ijk[a] < min[a]) min[a] = ijk[a];
-      if (ijk[a] > max[a]) max[a] = ijk[a];
-    }
-  }
+  layers.forEach((slice, k) =>
+    eachDiff(slice, part(original, k * layer, layer), (n) => {
+      const ijk = [n % nx, Math.floor(n / nx), k];
+      for (let a = 0; a < 3; a++) {
+        if (ijk[a] < min[a]) min[a] = ijk[a];
+        if (ijk[a] > max[a]) max[a] = ijk[a];
+      }
+    }),
+  );
   if (max[0] < 0) return null;
   const size = [0, 1, 2].map((a) => max[a] - min[a] + 1) as [number, number, number];
   const box = new Uint8Array(size[0] * size[1] * size[2]);
   let n = 0;
   for (let k = 0; k < size[2]; k++)
     for (let j = 0; j < size[1]; j++)
-      for (let i = 0; i < size[0]; i++) box[n++] = data[min[0] + i + (min[1] + j) * nx + (min[2] + k) * nx * ny];
+      for (let i = 0; i < size[0]; i++) box[n++] = layers[min[2] + k][min[0] + i + (min[1] + j) * nx];
   return { dims: [nx, ny, nz], from: min as [number, number, number], size, data: box };
 }
 
