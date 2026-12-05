@@ -692,6 +692,17 @@ export default function CaseReview({ data, queue }: Props) {
                         folded={folded}
                         onFold={fold}
                       />
+                      <div className="part__foot">
+                        {currentOpen.length ? (
+                          <button type="button" className="btn btn--confirm" onClick={confirmAll}>
+                            {t("review.confirmLesion", { n: index + 1 })}
+                          </button>
+                        ) : (
+                          <button type="button" className="btn" title={t("review.unconfirmLesionTitle")} onClick={unconfirmLesion}>
+                            {t("review.unconfirmLesion")}
+                          </button>
+                        )}
+                      </div>
                     </FormPart>
                   )
                 )}
@@ -729,19 +740,6 @@ export default function CaseReview({ data, queue }: Props) {
                 )}
               </Panel>
             </div>
-            {extraction && current !== null && (
-              <div className="review__foot">
-                {currentOpen.length ? (
-                  <button type="button" className="btn btn--confirm" onClick={confirmAll}>
-                    {t("review.confirmLesion", { n: index + 1 })}
-                  </button>
-                ) : (
-                  <button type="button" className="btn" title={t("review.unconfirmLesionTitle")} onClick={unconfirmLesion}>
-                    {t("review.unconfirmLesion")}
-                  </button>
-                )}
-              </div>
-            )}
           </section>
         )}
       </div>
