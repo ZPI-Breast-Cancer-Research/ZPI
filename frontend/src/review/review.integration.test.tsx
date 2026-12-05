@@ -226,7 +226,7 @@ describe("verifying a case", () => {
     await confirmEverything(user);
     await waitFor(() => expect(paths(sent)).toEqual(["approve-form"]));
 
-    await user.click(await button(t("review.unconfirmLesion")));
+    await user.click(screen.getByTitle(t("review.unconfirmLesionTitle")));
     await waitFor(() => expect(paths(sent)).toEqual(["approve-form", "unapprove-form"]));
     expect(await button(t("review.confirmLesion", { n: 1 }))).toBeInTheDocument();
   });
@@ -261,6 +261,15 @@ describe("folding the form", () => {
     const many = new RegExp(t("review.missing.manyFields", { n: 999 }).replace("999", "\\d+"));
     await user.click(screen.getByRole("button", { name: many }));
     await waitFor(() => expect(breasts).toHaveAttribute("aria-expanded", "true"));
+  });
+
+  it("keeps a part open once it is confirmed", async () => {
+    backend();
+    const user = userEvent.setup();
+    renderReview();
+    await user.click(await button(t("study.confirm")));
+    expect(await band(t("row.section.case"))).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: new RegExp(`^${t("row.section.breasts")}`) })).toBeInTheDocument();
   });
 
   it("folds the lesion with its confirm button", async () => {

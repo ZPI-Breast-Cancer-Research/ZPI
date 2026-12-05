@@ -89,9 +89,9 @@ export default function CaseReview({ data, queue }: Props) {
   // breasts and lymph nodes
   const studyGroups = useMemo<Group[]>(() => (extraction ? caseGroups(extraction) : []), [extraction]);
   const conclusionGroups = useMemo<Group[]>(() => (extraction ? [conclusionGroup()] : []), [extraction]);
-  // folded by hand, or open while something there waits
-  const [studyOpen, setStudyOpen] = useState<boolean | null>(null);
-  const [conclusionOpen, setConclusionOpen] = useState<boolean | null>(null);
+  // parts stay open until folded by hand, also once confirmed
+  const [studyOpen, setStudyOpen] = useState(true);
+  const [conclusionOpen, setConclusionOpen] = useState(true);
   // sections of the form folded by hand, by group key
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const fold = (key: string, shut: boolean) =>
@@ -169,8 +169,6 @@ export default function CaseReview({ data, queue }: Props) {
   ];
   const currentOpen = index < 0 ? [] : waitingOf(index);
   const complete = lesions.filter((_, i) => !waitingOf(i).length).map((l) => l.id);
-  const showStudy = studyOpen ?? studyWaiting.length > 0;
-  const showConclusion = conclusionOpen ?? conclusionWaiting.length > 0;
   const confirmRows = (rows: Row[]) => {
     touch();
     const keys = rows.flatMap((row) => row.paths.map(pathKey));
@@ -617,8 +615,8 @@ export default function CaseReview({ data, queue }: Props) {
                   <FormPart
                     title={t("row.section.case")}
                     state={studyWaiting.length ? t("study.waiting", { n: studyWaiting.length }) : t("rows.checked")}
-                    open={showStudy}
-                    onToggle={() => setStudyOpen(!showStudy)}
+                    open={studyOpen}
+                    onToggle={() => setStudyOpen(!studyOpen)}
                   >
                     <ReportRows
                       sections={studyGroups.map((group) => ({ group, band: true }))}
@@ -710,8 +708,8 @@ export default function CaseReview({ data, queue }: Props) {
                   <FormPart
                     title={t("row.section.conclusion")}
                     state={conclusionWaiting.length ? t("study.waiting", { n: conclusionWaiting.length }) : t("rows.checked")}
-                    open={showConclusion}
-                    onToggle={() => setConclusionOpen(!showConclusion)}
+                    open={conclusionOpen}
+                    onToggle={() => setConclusionOpen(!conclusionOpen)}
                   >
                     <ReportRows
                       sections={conclusionGroups.map((group) => ({ group, band: false }))}
