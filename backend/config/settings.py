@@ -27,6 +27,7 @@ env = environ.Env(
     RETRAIN_THRESHOLD=(int, 50),
     RETRAIN_HOUR=(int, 2),
     RETRAIN_STALE_MINUTES=(int, 60),
+    RETRAIN_HOLDOUT_PCT=(int, 20),
 )
 
 # Local runs outside docker: pick up the repo-level .env if present.
@@ -210,6 +211,9 @@ CELERY_BROKER_URL = env("CELERY_BROKER_URL")
 RETRAIN_THRESHOLD = env("RETRAIN_THRESHOLD")
 RETRAIN_HOUR = env("RETRAIN_HOUR")
 RETRAIN_STALE_MINUTES = env("RETRAIN_STALE_MINUTES")
+# share of patients whose verified studies go to the hospital test set (ADR 0007); changing it
+# moves no study that already has a role
+RETRAIN_HOLDOUT_PCT = env("RETRAIN_HOLDOUT_PCT")
 CELERY_TASK_ROUTES = {
     "segmentation.correction_from_dicom_seg": {"queue": "segmentation-convert"},
     "segmentation.*": {"queue": "segmentation"},

@@ -16,7 +16,7 @@ from segmentation.models import SegmentationResult
 from segmentation.models import StatusChoices as SegStatus
 from users.permissions import require_permission
 
-from . import training_runs
+from . import training_data, training_runs
 from .decisions import UNDECIDED, wrong_status
 from .extraction_versions import few_shot_report_ids
 from .models import ModelVersion, ModuleUsagePeriod
@@ -483,3 +483,29 @@ def stop_training(request):
         )
     record_audit(request, kind="training_stopped", object=f"seg v{run.version}")
     return Response({"run": run.pk, "status": run.status}, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@require_permission(["proposeModels"])
+def exclude_study(request, study_id):
+    """Take a study out of retraining for good (ADR 0007); study_id is the Orthanc id.
+
+    Body {"reason": "..."}, required: it goes to the audit log. 409 when already excluded.
+    """
+    from patients.models import Study
+
+    study = get_object_or_404(Study, orthanc_path=study_id)
+    reason = str(request.data.get("reason") or "").strip()
+    if not reason:
+        return Response(
+            {"code": "reason_required", "detail": "Podaj powód wyłączenia badania."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    try:
+        training_data.exclude(study, request, reason)
+    except training_data.AlreadyExcluded:
+        return Response(
+            {"code": "already_excluded", "detail": "Badanie jest już wyłączone z treningu."},
+            status=status.HTTP_409_CONFLICT,
+        )
+    return Response({"study": study.orthanc_path, "trainingRole": study.training_role})

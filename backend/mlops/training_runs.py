@@ -11,9 +11,8 @@ from celery import current_app
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
-from segmentation.models import SegmentationResult
-from segmentation.models import StatusChoices as SegStatus
 
+from . import training_data
 from .models import ModelVersion, TrainingRun
 
 TRAIN_TASK = "training.run"
@@ -43,18 +42,8 @@ class TrainingRefused(Exception):
 
 
 def new_corrections(module: str = ModelVersion.ModuleChoices.SEG) -> int:
-    """Corrected masks since the newest version of the module was created.
-
-    Which corrections a run trains on is decided with the data split (the next ADR); until then
-    this is the number the models screen has always shown.
-    """
-    corrections = SegmentationResult.objects.filter(status=SegStatus.CORRECTED)
-    newest = ModelVersion.objects.filter(module=module).order_by("-created_at").first()
-    if newest:
-        corrections = corrections.filter(
-            accepted_at__gte=timezone.localtime(newest.created_at).date()
-        )
-    return corrections.count()
+    """Corrections no successful run has used yet (training_data, ADR 0007)."""
+    return training_data.new_corrections()
 
 
 def reap_stale(module: str = ModelVersion.ModuleChoices.SEG) -> int:
@@ -126,16 +115,19 @@ def _version_name(base: ModelVersion | None, run_id: int) -> str:
 
 
 def start(user, trigger: str = TrainingRun.TriggerChoices.MANUAL) -> TrainingRun:
-    """A queued run and its task, sent once the transaction commits.
+    """A queued run with its frozen set of cases (ADR 0007), and its task, sent once the
+    transaction commits.
 
-    TrainingRefused when refusal() says so, or when another start got in first (the database
-    allows one active run per module).
+    TrainingRefused when refusal() says so, when another start got in first (the database
+    allows one active run per module), or when no case ends up in training (e.g. every new
+    correction went to the test set); then no role and no case is kept either.
     """
     module = ModelVersion.ModuleChoices.SEG
     refused = refusal(module)
     if refused is not None:
         raise refused
     base = ModelVersion.objects.filter(module=module, status=Version.PRODUCTION).first()
+    patients = training_data.patient_ids()  # Orthanc, before the transaction
     try:
         with transaction.atomic():
             run = TrainingRun.objects.create(
@@ -148,6 +140,10 @@ def start(user, trigger: str = TrainingRun.TriggerChoices.MANUAL) -> TrainingRun
             )
             run.version = _version_name(base, run.pk)
             run.save(update_fields=["version"])
+            if training_data.freeze(run, patients)["train"] == 0:
+                raise TrainingRefused(
+                    "not_enough_data", "Żadne badanie nie trafiło do zbioru treningowego."
+                )
     except IntegrityError as error:
         raise TrainingRefused("busy", "Inny trening właśnie wystartował.") from error
 

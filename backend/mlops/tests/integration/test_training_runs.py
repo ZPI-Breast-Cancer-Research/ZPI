@@ -23,14 +23,28 @@ def celery():
         yield send_task, revoke
 
 
+@pytest.fixture(autouse=True)
+def no_orthanc(monkeypatch):
+    """Roles are assigned in test_training_data; here the studies have theirs already."""
+    from mlops import training_data
+
+    monkeypatch.setattr(training_data, "patient_ids", lambda: {})
+
+
 @pytest.fixture
 def enough_corrections(settings, study):
     from segmentation.models import SegmentationResult
 
     settings.RETRAIN_THRESHOLD = 1
+    study.training_role = "train"
+    study.save()
     SegmentationResult.objects.create(
-        study=study, status="CORRECTED", accepted_at=timezone.localdate()
+        study=study,
+        status="CORRECTED",
+        accepted_at=timezone.localdate(),
+        accepted_path=f"{study.id}/corrected.nii.gz",
     )
+    return study
 
 
 def _start(client, capture):
@@ -75,6 +89,7 @@ def test_start_queues_a_run_and_sends_its_task_after_commit(
     send_task.assert_called_once_with(
         "training.run", kwargs={"training_run_id": run.pk}, task_id=run.celery_task_id
     )
+    assert list(run.cases.values_list("study", "role")) == [(enough_corrections.id, "train")]
     entry = AuditLog.objects.get(kind="training_started")
     assert entry.object == f"seg v{run.version}"
 

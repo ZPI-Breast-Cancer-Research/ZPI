@@ -56,7 +56,7 @@ Wybieramy **A** i **D**.
    - Bez odpowiedzi z Orthanc badanie zostaje bez roli i czeka na następny przebieg.
 2. **Co jest przypadkiem treningowym albo testowym**: maska `APPROVED` albo `CORRECTED` z niepustym `accepted_path` (poprawka po konwersji), badanie z rolą `train` albo `test`. Maski puste też (zatwierdzone „brak zmiany”): uczą model, czego nie zaznaczać, a fałszywe zmiany daleko od guza to główny błąd na danych zewnętrznych (AMBL).
 3. **Zamrożony zbiór przebiegu** (`TrainingCase`: przebieg, badanie, rola, status maski, `mask_sha256`, `images_sha256`). Start przebiegu (ADR 0006) w tej samej transakcji przydziela role i zapisuje listę przypadków; worker uzupełnia sumy plików, których faktycznie użył. Przypadek usuniętego później badania zostaje w historii bez badania (`study` → `NULL`), więc wersja dalej mówi, na ilu i jakich danych powstała (Q5).
-4. **Licznik nowych poprawek** (próg startu, ekran Modele): poprawki (`CORRECTED`) badań z rolą `train` albo jeszcze bez roli, których nie ma w żadnym zamrożonym zbiorze. Badanie testowe nie zwiększa licznika.
+4. **Licznik nowych poprawek** (próg startu, ekran Modele): poprawki (`CORRECTED`, z gotowym plikiem) badań z rolą `train` albo jeszcze bez roli, których nie ma w zbiorze żadnego przebiegu zakończonego sukcesem. Przebieg nieudany albo zatrzymany ich nie zużywa, więc trening można od razu ponowić (P2 2a). Badanie testowe nie zwiększa licznika. Start, po którym żaden przypadek nie trafił do treningu (np. wszystkie nowe poprawki poszły do testu), jest odmawiany i nie zostawia ról.
 5. **Eksport** (worker treningu, przed fine-tuningiem):
    - dla każdego przypadku: DICOM z Orthanc → `convert_study` (ten sam kod co inferencja) → sprawdzenie, że serie są te same co `input_series_ids` i że kształt oraz affine zgadzają się z maską; maska z `masks`;
    - niezgodność albo błąd konwersji wyklucza przypadek z tego przebiegu z powodem w `TrainingCase`, nie przerywa przebiegu; zbyt mało przypadków treningowych po wykluczeniach kończy przebieg `failed`;
@@ -72,7 +72,7 @@ Kryteria akceptacji (testy):
 - badanie z rolą `test` nigdy nie trafia do zbioru treningowego i nie zwiększa licznika poprawek;
 - `excluded` → badanie nie trafia do żadnego zbioru; nie da się go cofnąć; wpis w dzienniku;
 - poprawka w trakcie zapisu (pusty `accepted_path`) → nie trafia do zbioru;
-- poprawka użyta w przebiegu → licznik nowych poprawek ją pomija;
+- poprawka użyta w przebiegu zakończonym sukcesem → licznik nowych poprawek ją pomija; w nieudanym albo zatrzymanym → dalej ją liczy;
 - Orthanc niedostępny przy przydziale → badanie bez roli, przebieg startuje z tym, co ma rolę;
 - eksport: przypadek, którego konwersja daje inną siatkę niż maska → wykluczony z powodem, reszta eksportowana;
 - manifest eksportu → `build_nnunet_dataset` buduje z niego katalog nnU-Net.
