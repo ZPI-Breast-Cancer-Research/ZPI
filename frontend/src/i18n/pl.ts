@@ -548,6 +548,8 @@ export const pl = {
   "review.lesion.side.left": "pierś lewa",
   "review.lesion.side.right": "pierś prawa",
   "review.lesion.side.both": "obie piersi",
+  "review.lesions": "Zmiany",
+  "review.lesions.none": "brak w opisie",
   "review.lesion.prev": "Poprzednia zmiana",
   "review.lesion.next": "Następna zmiana",
   "field.side": "Strona",

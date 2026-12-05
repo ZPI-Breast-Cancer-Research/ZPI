@@ -272,6 +272,13 @@ describe("folding the form", () => {
     expect(screen.getByRole("button", { name: new RegExp(`^${t("row.section.breasts")}`) })).toBeInTheDocument();
   });
 
+  it("shows a report without lesions as a part with nothing to check", async () => {
+    backend({ report: caseReport({ ...report(), zmiany: [] }) });
+    renderReview();
+    expect(await band(t("review.lesions"))).toHaveTextContent(t("review.lesions.none"));
+    expect(screen.getByText(t("review.original.noLesions"))).toBeInTheDocument();
+  });
+
   it("folds the lesion with its confirm button", async () => {
     backend();
     const user = userEvent.setup();

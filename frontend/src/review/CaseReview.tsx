@@ -648,9 +648,9 @@ export default function CaseReview({ data, queue }: Props) {
                     <div className="empty-box">{t(data.reportPending ? "review.formWaitsRead" : "review.formWaits")}</div>
                   </div>
                 ) : current === null ? (
-                  <div className="review__section">
-                    <div className="empty-box">{t("review.original.noLesions")}</div>
-                  </div>
+                  <FormPart title={t("review.lesions")} state={t("review.lesions.none")} open={lesionOpen} onToggle={() => setLesionOpen(!lesionOpen)}>
+                    <p className="part__empty">{t("review.original.noLesions")}</p>
+                  </FormPart>
                 ) : (
                   currentReport && (
                     <FormPart

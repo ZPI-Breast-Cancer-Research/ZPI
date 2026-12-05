@@ -1005,6 +1005,14 @@
   padding: 6px 14px 14px;
 }
 
+/* a part with nothing to check, e.g. a report without lesions */
+.part__empty {
+  margin: 0;
+  padding: 4px 0 2px;
+  color: var(--color-ink-faint);
+  font-size: 13.5px;
+}
+
 .part__foot {
   display: flex;
   justify-content: flex-end;
