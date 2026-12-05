@@ -92,7 +92,9 @@ services:
     environment:
       ORTHANC_GATEWAY_AUTH: ${ORTHANC_GATEWAY_AUTH}
     depends_on: [backend, frontend, orthanc]
-    volumes: [./infra/gateway/default.conf.template:/etc/nginx/templates/default.conf.template:ro]
+    volumes:
+      - ./infra/gateway/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./infra/gateway/shared:/etc/nginx/templates/shared:ro
     ports: ["${GATEWAY_HOST_PORT:-8080}:80"]
 
   mlflow:
