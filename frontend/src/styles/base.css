@@ -113,7 +113,7 @@ textarea {
   position: sticky;
   top: 0;
   padding: 8px 12px 7px;
-  background: var(--color-ground);
+  background: var(--color-table-head);
   border-bottom: 1px solid var(--color-rule-strong);
   color: var(--color-ink-faint);
   font-size: 12.5px;

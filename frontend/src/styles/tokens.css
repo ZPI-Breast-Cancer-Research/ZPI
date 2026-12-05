@@ -55,6 +55,8 @@
   --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.5);
   --backdrop: rgba(4, 8, 16, 0.78);
 
+  --color-table-head: var(--color-island);
+
   /* older names */
   --color-ground: var(--color-island);
   --color-side: var(--color-base);
@@ -65,7 +67,7 @@
 
 :root[data-theme="light"] {
   --color-base: #d6dde8;
-  --color-island: #f9fafc;
+  --color-island: #f5f7fa;
   --color-field: #ffffff;
   --color-strip: #dfe5ef;
   --color-hover: #eaeef5;
@@ -113,6 +115,7 @@
   --backdrop: rgba(20, 35, 66, 0.45);
 
   --color-ground: var(--color-island);
+  --color-table-head: var(--color-strip);
   --color-side: var(--color-base);
   --color-strip-border: transparent;
 
