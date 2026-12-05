@@ -46,8 +46,9 @@ pip install -r workers/extraction/requirements-paddle.txt
 # text reports only, without OCR: pip install -r workers/extraction/requirements.txt
 ```
 
-On the first OCR run PaddleOCR downloads its models (~200 MB) to `%USERPROFILE%\.paddlex`; after
-that it works offline.
+On the first OCR run PaddleOCR downloads its models (~150 MB) to `%USERPROFILE%\.paddlex`; after
+that it works offline. The worker image downloads them at build time (`fetch_models.py`), so the
+worker itself never needs the internet.
 
 ### 3. Run
 

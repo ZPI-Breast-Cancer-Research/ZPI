@@ -335,6 +335,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile ml up 
 
 - The gateway serves HTTPS on `GATEWAY_HTTPS_PORT` (443) and redirects HTTP (`GATEWAY_HTTP_PORT`, 80) to it. Put the hospital's certificate in `infra/gateway/certs/` as `tls.crt` and `tls.key` (git-ignored). Without them the gateway makes a 30-day self-signed certificate (a warning in its log), for a test only.
 - The frontend is built into the gateway image and served by nginx; the backend runs on gunicorn; no source code is mounted.
+- No service but the gateway can reach the internet (internal docker networks). The OCR models are downloaded into the extraction worker image at build time; the LLM must be the `llm-server` container (`--profile llm`, `LLM_BASE_URL=http://llm-server:8080/v1`), since LM Studio on the host is out of reach. Building the images still needs the internet.
 - `DJANGO_PRODUCTION=1`: the backend and workers refuse to start with `DJANGO_DEBUG=1`, a short or default `DJANGO_SECRET_KEY` or the example passwords from `.env.example`; `seed_demo_data` does not run. Set `ORTHANC_PUBLIC_URL` and `CORS_ALLOWED_ORIGINS` to the `https://` address of the server.
 
 What it sets up and checks: [docs/cybersecurity.md](docs/cybersecurity.md).
