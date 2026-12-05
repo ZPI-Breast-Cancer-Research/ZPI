@@ -21,6 +21,9 @@ env = environ.Env(
     LLM_BASE_URL=(str, ""),
     CACHE_URL=(str, ""),
     TRUSTED_PROXIES=(int, 1),
+    DJANGO_PRODUCTION=(bool, False),
+    SESSION_IDLE_MINUTES=(int, 60),
+    SESSION_MAX_HOURS=(int, 12),
 )
 
 # Local runs outside docker: pick up the repo-level .env if present.
@@ -30,6 +33,29 @@ if _env_file.exists():
 
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env("DJANGO_DEBUG")
+
+# The production profile (docker-compose.prod.yml): refuses development secrets and sends cookies
+# only over HTTPS, which the gateway terminates.
+PRODUCTION = env("DJANGO_PRODUCTION")
+if PRODUCTION:
+    import os
+
+    from django.core.exceptions import ImproperlyConfigured
+
+    from config.production import problems
+
+    if found := problems(dict(os.environ)):
+        raise ImproperlyConfigured("Not fit for production: " + "; ".join(found))
+
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # the gateway says whether the browser used HTTPS (HSTS is set there too)
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Sessions (users/session_timeout.py): end after an idle hour, at most a long shift after sign-in.
+SESSION_IDLE_MINUTES = env("SESSION_IDLE_MINUTES")
+SESSION_MAX_HOURS = env("SESSION_MAX_HOURS")
+SESSION_COOKIE_AGE = SESSION_IDLE_MINUTES * 60
 ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
 
 INSTALLED_APPS = [
@@ -57,6 +83,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "users.session_timeout.SessionTimeoutMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]

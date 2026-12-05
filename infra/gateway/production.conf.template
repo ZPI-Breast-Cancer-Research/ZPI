@@ -1,0 +1,50 @@
+# Production gateway (docker-compose.prod.yml): HTTPS only, the built frontend served as files,
+# security headers. Development is default.conf.template; both include shared/.
+include /etc/nginx/conf.d/shared/http.conf;
+
+# plain HTTP only sends the browser to HTTPS
+server {
+    listen 80;
+    location / {
+        return 301 https://$host:${GATEWAY_HTTPS_PORT}$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+
+    # the hospital's certificate, or a self-signed one made on start when none is given
+    # (25-tls-certificate.sh)
+    ssl_certificate /etc/nginx/certs/tls.crt;
+    ssl_certificate_key /etc/nginx/certs/tls.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:TLS:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    # browsers keep to HTTPS for a year once they have seen this
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    include /etc/nginx/conf.d/shared/app.conf;
+
+    root /usr/share/nginx/html;
+
+    # The app's pages. CSP: only this origin; WebAssembly for the DICOM codecs, workers and
+    # images from blobs (the viewer), inline styles (React style attributes).
+    location / {
+        try_files $uri /index.html;
+        add_header Cache-Control "no-cache";
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
+        include /etc/nginx/conf.d/shared/headers.conf;
+    }
+
+    # Vite puts a content hash in every file name under /assets/, so they never change.
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        include /etc/nginx/conf.d/shared/headers.conf;
+    }
+}

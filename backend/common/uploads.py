@@ -1,6 +1,6 @@
 """Limits for uploaded files, so one upload cannot fill the server's memory or disk.
 
-The gateway refuses bodies over the same sizes first (infra/gateway/default.conf.template); these
+The gateway refuses bodies over the same sizes first (infra/gateway/shared/app.conf.template); these
 checks hold without it too (a dev port, a misconfigured proxy). Django keeps an upload over
 FILE_UPLOAD_MAX_MEMORY_SIZE in a temporary file, so the views read files in parts or hand the
 file object on, never the whole file into memory.

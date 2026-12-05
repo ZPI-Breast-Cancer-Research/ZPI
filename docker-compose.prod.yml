@@ -1,0 +1,52 @@
+# Production profile, on top of docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# HTTPS gateway with the built frontend, gunicorn instead of the Django dev server, no source code
+# mounted into the containers, and DJANGO_PRODUCTION=1, which refuses to start with development
+# secrets (backend/config/production.py). See "Production" in README.md.
+
+x-production: &production
+  DJANGO_PRODUCTION: "1"
+
+services:
+  backend:
+    # the image's own command: migrations, then gunicorn
+    command: !reset null
+    environment:
+      <<: *production
+      CACHE_URL: ${CACHE_URL:?set CACHE_URL in .env, see .env.example}
+    volumes: !override [./data:/data]
+
+  # the frontend is built into the gateway image; no Vite dev server
+  frontend:
+    profiles: ["dev"]
+
+  gateway:
+    build: {context: ., dockerfile: infra/gateway/Dockerfile}
+    image: maria-gateway
+    environment:
+      ORTHANC_GATEWAY_AUTH: ${ORTHANC_GATEWAY_AUTH}
+      GATEWAY_HTTPS_PORT: ${GATEWAY_HTTPS_PORT:-443}
+      GATEWAY_SERVER_NAME: ${GATEWAY_SERVER_NAME:-localhost}
+    depends_on: !override [backend, orthanc]
+    # the hospital's certificate as tls.crt + tls.key (git-ignored); without them a self-signed
+    # one is made on start, for a test only
+    volumes: !override [./infra/gateway/certs:/etc/nginx/certs]
+    ports: !override
+      - "${GATEWAY_HTTP_PORT:-80}:80"
+      - "${GATEWAY_HTTPS_PORT:-443}:443"
+
+  worker-segmentation:
+    environment: *production
+    volumes: !override [./data:/data]
+
+  worker-segmentation-convert:
+    environment: *production
+    volumes: !override []
+
+  worker-extraction:
+    environment: *production
+    volumes: !override [paddlex-models:/models/paddlex]
+
+  worker-training:
+    environment: *production
+    volumes: !override [./data:/data]

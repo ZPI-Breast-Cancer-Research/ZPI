@@ -16,6 +16,8 @@ zrobienia. Wymaganie, z którego to wynika: Q1 w [architecture-drivers.md](archi
   tymczasowe (losowane przez `secrets`). Własne hasło da się ustawić tylko z tym hasłem
   tymczasowym i tylko na koncie, które czeka na pierwsze logowanie. Zły login i złe hasło
   tymczasowe dostają tę samą odpowiedź, więc formularz nie zdradza, jakie loginy istnieją.
+- **Sesja wygasa** po 60 minutach bez aktywności (`SESSION_IDLE_MINUTES`) i najpóźniej 12 godzin
+  po zalogowaniu, także przy ciągłej pracy (`SESSION_MAX_HOURS`, `users/session_timeout.py`).
 - **Siła hasła**: `AUTH_PASSWORD_VALIDATORS` przy pierwszym haśle i przy zmianie hasła, czyli
   co najmniej 12 znaków, nie popularne, nie same cyfry, niepodobne do loginu. Nowe hasło musi
   różnić się od tymczasowego.
@@ -48,7 +50,7 @@ Trzy warstwy, każda działa bez pozostałych:
 
 | Warstwa | Gdzie | Limit |
 |---|---|---|
-| Bramka nginx | `infra/gateway/default.conf.template` | 10 żądań z hasłem na minutę z adresu (zapas 5), najwyżej 50 połączeń z adresu |
+| Bramka nginx | `infra/gateway/shared/` | 10 żądań z hasłem na minutę z adresu (zapas 5), najwyżej 50 połączeń z adresu |
 | Backend, adres | `users.views.PasswordThrottle` | 10 prób z hasłem na minutę z adresu (`DEFAULT_THROTTLE_RATES["password"]`) |
 | Backend, login | `users/lockout.py` | po 5 złych hasłach login jest zablokowany na 15 minut |
 
@@ -56,8 +58,9 @@ Trzy warstwy, każda działa bez pozostałych:
   hasła. Liczy się po loginie, nie po koncie, więc nieistniejący login blokuje się tak samo.
   Atakujący może zablokować cudze konto tylko na czas zgadywania, nigdy na stałe. Udane
   logowanie zeruje licznik, a reset hasła przez administratora zdejmuje blokadę.
-- Limity dotyczą tylko żądań z hasłem (`signin`, `set-password`, `change-password`). Przeglądarka
-  DICOM pyta `/api/auth/orthanc` o każdą ramkę, więc ogólny limit zapytań zepsułby podgląd.
+- Limity dotyczą tylko żądań z hasłem (`signin`, `set-password`, `change-password`). Reszta API
+  ma w bramce ogólny limit: 20 żądań na sekundę z adresu, z zapasem 100. Nie obejmuje on
+  `/api/auth/orthanc`, o który bramka pyta przy każdej ramce obrazu.
 - Odpowiedź po przekroczeniu limitu to 429 z komunikatem po polsku. Przy limicie adresu dochodzi
   nagłówek `Retry-After`.
 - Liczniki są w cache Django, w Redisie (`CACHE_URL`), wspólnym dla wszystkich procesów
@@ -76,7 +79,7 @@ Przez bramkę Orthanc jest **tylko do odczytu**:
 - w `/dicom-web/` tylko badania, serie i instancje (`studies`, `series`, `instances`). Nie ma
   `/dicom-web/servers`, przez które Orthanc wysyła badania do innego PACS-u.
 
-Sprawdzają to obie warstwy, niezależnie od siebie: bramka (`infra/gateway/default.conf.template`,
+Sprawdzają to obie warstwy, niezależnie od siebie: bramka (`infra/gateway/shared/app.conf.template`,
 na znormalizowanej ścieżce, więc `..` i kodowanie `%` nic nie dają) i backend
 (`config/views.py`, metoda i adres z nagłówków `X-Original-Method` / `X-Original-URI`).
 
@@ -137,11 +140,37 @@ ich w logach ani w wartości zwracanej.
 | `ORTHANC_USER`, `ORTHANC_PASSWORD` | jedyne konto Orthanca | własny login i długie hasło |
 | `ORTHANC_GATEWAY_AUTH` | to samo konto dla bramki | base64 z `login:hasło` |
 | `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD` | baza i magazyn plików | długie, losowe |
+| `DJANGO_PRODUCTION` | profil produkcyjny | `1` (ustawia go `docker-compose.prod.yml`) |
+| `SESSION_IDLE_MINUTES`, `SESSION_MAX_HOURS` | długość sesji | `60` i `12` |
+| `GATEWAY_HTTP_PORT`, `GATEWAY_HTTPS_PORT` | porty bramki w produkcji | `80` i `443` |
+| `GATEWAY_SERVER_NAME` | nazwa serwera w certyfikacie zastępczym | adres, pod którym działa aplikacja |
 | `TRUSTED_PROXIES` | serwery pośredniczące przed backendem | `1` (sama bramka); więcej, jeśli przed bramką stoi np. szpitalny load balancer |
+
+## Profil produkcyjny
+
+`docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` (README,
+„Production”).
+
+- **Odmowa startu**: z `DJANGO_PRODUCTION=1` backend i workery nie wstaną z `DJANGO_DEBUG`
+  włączonym, z krótkim albo domyślnym `DJANGO_SECRET_KEY`, z domyślnym lub pustym hasłem bazy,
+  Orthanca, magazynu plików ani z Redisem bez hasła (`config/production.py`). Błąd wymienia
+  wszystko naraz. `seed_demo_data` (konta demo ze znanym hasłem) w ogóle się nie uruchomi.
+- **HTTPS**: bramka przyjmuje HTTP tylko po to, żeby przekierować na HTTPS (TLS 1.2 i 1.3).
+  Certyfikat szpitala: `infra/gateway/certs/tls.crt` i `tls.key` (poza gitem). Bez nich bramka
+  robi certyfikat samopodpisany na 30 dni, z ostrzeżeniem w logu; tylko do testu.
+- **Ciasteczka** sesji i CSRF tylko przez HTTPS (`Secure`); Django wie o HTTPS z nagłówka
+  `X-Forwarded-Proto` ustawianego przez bramkę.
+- **Nagłówki**: `Strict-Transport-Security` (rok), `Content-Security-Policy` na stronach
+  aplikacji (tylko własne źródło; WebAssembly i workery przeglądarki DICOM), `X-Frame-Options`,
+  `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`. Nagłówki bez CSP są też
+  w środowisku deweloperskim.
+- **Serwery**: backend na gunicornie (polecenie obrazu), frontend zbudowany do plików i
+  serwowany przez nginx w obrazie bramki (`infra/gateway/Dockerfile`); bez serwera Vite i bez
+  kodu montowanego z dysku.
 
 ## Sieć
 
-Na zewnątrz jest wystawiona tylko bramka (`GATEWAY_HOST_PORT`). Baza, Redis, magazyn plików,
+Na zewnątrz jest wystawiona tylko bramka (`GATEWAY_HOST_PORT`, w produkcji porty 80 i 443). Baza, Redis, magazyn plików,
 Orthanc (także port DICOM 4242), MLflow, backend i serwer frontendu są dostępne wyłącznie w
 wewnętrznej sieci Dockera, więc nie da się ominąć logowania aplikacji, łącząc się z nimi
 bezpośrednio. Do pracy lokalnej `docker-compose.dev-ports.yml` wystawia je tylko na `127.0.0.1`;
@@ -167,13 +196,6 @@ Redisa bez hasła kończy się `NOAUTH`.
 Kolejne kroki, w tej kolejności:
 
 1. Osobne konto magazynu plików dla usług zamiast konta administratora; kontenery bez roota.
-2. Brak danych pacjentek (PESEL, nazwiska, treść opisów, nazwy plików) w logach usług i w MLflow,
-   z testem, którego wymaga Q1.
-3. Dane pacjentek i opisy widoczne tylko dla ról, które ich potrzebują; DICOMweb przez bramkę
-   tylko do odczytu; dane w przeglądarce czyszczone przy wylogowaniu.
-4. Limity rozmiaru i sprawdzanie zawartości przesyłanych plików.
-5. Profil produkcyjny: TLS, bezpieczne ciasteczka, krótsze sesje, nagłówki bezpieczeństwa (CSP),
-   serwer aplikacji zamiast serwera deweloperskiego, odmowa startu z domyślnymi sekretami.
-6. Skanowanie zależności i obrazów w CI.
-7. Kopie zapasowe bazy, PACS i magazynu plików, z próbą odtworzenia.
-8. Do decyzji z zespołem: anonimizacja DICOM, 2FA dla administratora, audyt odczytu danych.
+2. Skanowanie zależności i obrazów w CI.
+3. Kopie zapasowe bazy, PACS i magazynu plików, z próbą odtworzenia.
+4. Do decyzji z zespołem: anonimizacja DICOM, 2FA dla administratora, audyt odczytu danych.

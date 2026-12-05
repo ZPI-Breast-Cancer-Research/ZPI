@@ -324,6 +324,21 @@ Change `POSTGRES_HOST_PORT` / `BACKEND_HOST_PORT` in `.env` if `5432` or `8000` 
 
 Redis requires a password (`REDIS_PASSWORD`, repeated in `CELERY_BROKER_URL` and `CACHE_URL`) and Orthanc has one account (`ORTHANC_USER` / `ORTHANC_PASSWORD`, also as base64 in `ORTHANC_GATEWAY_AUTH`). Set your own values in `.env`; docker compose refuses to start without them.
 
+### Production
+
+On a server, add `docker-compose.prod.yml`:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile ml up -d --build   # + workers
+```
+
+- The gateway serves HTTPS on `GATEWAY_HTTPS_PORT` (443) and redirects HTTP (`GATEWAY_HTTP_PORT`, 80) to it. Put the hospital's certificate in `infra/gateway/certs/` as `tls.crt` and `tls.key` (git-ignored). Without them the gateway makes a 30-day self-signed certificate (a warning in its log), for a test only.
+- The frontend is built into the gateway image and served by nginx; the backend runs on gunicorn; no source code is mounted.
+- `DJANGO_PRODUCTION=1`: the backend and workers refuse to start with `DJANGO_DEBUG=1`, a short or default `DJANGO_SECRET_KEY` or the example passwords from `.env.example`; `seed_demo_data` does not run. Set `ORTHANC_PUBLIC_URL` and `CORS_ALLOWED_ORIGINS` to the `https://` address of the server.
+
+What it sets up and checks: [docs/cybersecurity.md](docs/cybersecurity.md).
+
 ### Orthanc
 
 Orthanc runs with the DICOMweb plugin (config in `infra/orthanc/orthanc.json`). It is also started by `docker compose up`; to run only Orthanc:
