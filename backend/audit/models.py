@@ -17,6 +17,7 @@ class AuditKind(models.TextChoices):
     MODEL_PUBLISHED = "model_published", "Publikacja wersji modelu"
     TRAINING_STARTED = "training_started", "Uruchomienie treningu"
     TRAINING_STOPPED = "training_stopped", "Zatrzymanie treningu"
+    STUDY_EXCLUDED = "study_excluded", "Wyłączenie badania z treningu"
     ACCOUNT_CREATED = "account_created", "Utworzenie konta"
     ACCOUNT_CHANGED = "account_changed", "Zmiana danych konta"
     ACCOUNT_BLOCKED = "account_blocked", "Zablokowanie konta"

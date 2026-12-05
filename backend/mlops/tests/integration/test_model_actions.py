@@ -176,11 +176,16 @@ def test_only_admin_decides_about_a_model(client_as, candidate_model, action, ro
     ],
 )
 def test_training_is_started_by_roles_that_propose_models(
-    client_as, settings, django_capture_on_commit_callbacks, role, expected
+    client_as, settings, django_capture_on_commit_callbacks, monkeypatch, study, role, expected
 ):
-    from mlops import training_runs
+    from mlops import training_data, training_runs
+    from segmentation.models import SegmentationResult
 
     settings.RETRAIN_THRESHOLD = 0
+    monkeypatch.setattr(training_data, "patient_ids", lambda: {})
+    study.training_role = "train"
+    study.save()
+    SegmentationResult.objects.create(study=study, status="APPROVED", accepted_path="a.nii.gz")
 
     with mock.patch.object(training_runs.current_app, "send_task") as send_task:
         with django_capture_on_commit_callbacks(execute=True):

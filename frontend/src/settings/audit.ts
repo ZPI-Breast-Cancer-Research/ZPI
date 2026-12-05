@@ -12,6 +12,7 @@ export type AuditKind =
   | "model_rejected"
   | "model_rolled_back"
   | "model_published"
+  | "study_excluded"
   | "training_started"
   | "training_stopped"
   | "account_created"
@@ -41,6 +42,7 @@ export const GROUP_OF: Record<AuditKind, AuditGroup> = {
   model_rejected: "models",
   model_rolled_back: "models",
   model_published: "models",
+  study_excluded: "models",
   training_started: "models",
   training_stopped: "models",
   account_created: "accounts",

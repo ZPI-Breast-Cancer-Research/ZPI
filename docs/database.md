@@ -13,6 +13,8 @@ erDiagram
     module_version ||--o{ module_usage_period : "was in use"
     module_version |o--o{ training_run : "base version"
     module_version |o--o| training_run : "result version"
+    training_run ||--o{ training_case : "frozen set"
+    studies |o--o{ training_case : "used in"
     users_user |o--o{ segmentation_results : "accepted by"
     users_user |o--o{ reports : "accepted by, requested by"
     users_user |o--o{ module_version : "proposed by, decided by"
@@ -23,6 +25,7 @@ erDiagram
     studies {
         int id PK
         string orthanc_path UK
+        string training_role
     }
     reports {
         int id PK
@@ -64,6 +67,12 @@ erDiagram
         int base_version_id FK
         int result_version_id FK, UK
     }
+    training_case {
+        int id PK
+        int run_id FK
+        int study_id FK
+        string role
+    }
     users_user {
         int id PK
         string username
@@ -89,6 +98,7 @@ A study in the Orthanc PACS. Images and patient data stay in Orthanc.
 | :--- | :--- | :--- |
 | `id` | integer (PK) | |
 | `orthanc_path` | varchar, unique | Orthanc's id of the study. |
+| `training_role` | varchar, nullable | `train`, `test` (hospital test set) or `excluded` ([ADR 0007](adr/0007-dane-dotrenowania.md)). Empty until the first training run after the study is verified; shared by the studies of one patient; never changes, except to `excluded`, which is final. |
 
 ### `reports`
 
@@ -228,6 +238,23 @@ the training worker.
 | `heartbeat_at` | datetime, nullable | Last sign of life from the worker; a running run without one for `RETRAIN_STALE_MINUTES` is marked `failed`. |
 | `epoch`, `epochs` | integer, nullable | Progress; the models screen computes the ETA from them. |
 | `error` | text | Why the run failed. |
+
+### `training_case`
+
+One study in the frozen set of a training run (ADR 0007), written when the run starts. Unique per
+(`run_id`, `study_id`).
+
+| Column | Type | Description |
+| :--- | :--- | :--- |
+| `id` | integer (PK) | |
+| `run_id` | integer (FK → `training_run`) | |
+| `study_id` | integer (FK → `studies`), nullable | Set to empty when the study is deleted; the row stays, so the version still says how many cases it used. |
+| `role` | varchar | `train` or `test`: the study's `training_role` when frozen. |
+| `mask_status` | varchar | `APPROVED` or `CORRECTED` when frozen. |
+| `accepted_path` | varchar | The mask in the `masks` bucket. |
+| `mask_sha256` | varchar | Filled by the training worker: the mask it used. |
+| `images_sha256` | json | Filled by the training worker: channel → SHA-256 of the exported NIfTI. |
+| `excluded_reason` | text | Why the export left the case out of this run (e.g. another grid than the mask). |
 
 ### `users_user`
 

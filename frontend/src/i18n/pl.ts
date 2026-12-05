@@ -857,6 +857,7 @@ export const pl = {
   "audit.kind.model_rejected": "Odrzucenie wersji modelu",
   "audit.kind.model_rolled_back": "Przywrócenie wersji modelu",
   "audit.kind.model_published": "Publikacja wersji modelu",
+  "audit.kind.study_excluded": "Wyłączenie badania z treningu",
   "audit.kind.training_started": "Uruchomienie treningu",
   "audit.kind.training_stopped": "Zatrzymanie treningu",
   "audit.kind.account_created": "Utworzenie konta",

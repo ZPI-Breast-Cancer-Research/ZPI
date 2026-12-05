@@ -12,6 +12,7 @@ from .extraction_versions import (
     withdraw_version,
 )
 from .views import (
+    exclude_study,
     extraction_overview,
     promote_model,
     reject_model,
@@ -56,6 +57,11 @@ urlpatterns = [
     path("extraction/few-shot/<str:version>/", few_shot, name="extraction-few-shot"),
     path("training/start/", start_training, name="start-training"),
     path("training/stop/", stop_training, name="stop-training"),
+    path(
+        "training/studies/<str:study_id>/exclude/",
+        exclude_study,
+        name="training-exclude-study",
+    ),
     path("<str:version>/promote/", promote_model, name="promote-model"),
     path("<str:version>/reject/", reject_model, name="reject-model"),
     path("<str:version>/rollback/", rollback_model, name="rollback-model"),
