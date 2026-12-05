@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 
 import Select from "../components/Select";
 import { t } from "../i18n";
@@ -61,6 +61,17 @@ function focusNext(after: string) {
   });
 }
 
+// sections in a row that share a set (the lymph nodes) go under one band
+function blocks(sections: Section[]) {
+  const out: { key: string; title: string; band: boolean; groups: Group[] }[] = [];
+  for (const { group, band } of sections) {
+    const last = out[out.length - 1];
+    if (group.set && last?.key === group.set.key) last.groups.push(group);
+    else out.push({ key: group.set?.key ?? group.key, title: group.set?.title ?? group.title, band, groups: [group] });
+  }
+  return out;
+}
+
 export default function ReportRows({ sections, original, current, answers, side, onAnswer, onRestore, onAdd, folded, onFold }: Props) {
   // the row opened to change it
   const [editing, setEditing] = useState<string | null>(null);
@@ -68,62 +79,71 @@ export default function ReportRows({ sections, original, current, answers, side,
 
   return (
     <div className="rows">
-      {sections.map(({ group, band }) => {
-        const shown = visibleRows(group, original, current, answers.added);
-        const hidden = hiddenRows(group, original, current, answers.added);
-        const done = shown.filter((r) => rowState(r, original, current, answers.confirmed) !== "todo").length;
-        const shut = band && folded.has(group.key);
+      {blocks(sections).map(({ key, title, band, groups }) => {
+        const all = groups.flatMap((group) => visibleRows(group, original, current, answers.added));
+        const done = all.filter((r) => rowState(r, original, current, answers.confirmed) !== "todo").length;
+        const shut = band && folded.has(key);
         return (
-          <section key={group.key} className="rows__group">
+          <section key={key} className="rows__group">
             {band && (
               <h3 className="rows__head">
-                <button type="button" className="rows__band" aria-expanded={!shut} onClick={() => onFold(group.key, !shut)}>
-                  {group.title}
+                <button type="button" className="rows__band" aria-expanded={!shut} onClick={() => onFold(key, !shut)}>
+                  {title}
                   <span className="rows__band-state">
-                    {done === shown.length ? t("rows.checked") : t("rows.checkedOf", { n: done, total: shown.length })}
+                    {done === all.length ? t("rows.checked") : t("rows.checkedOf", { n: done, total: all.length })}
                     <span className={shut ? "study__chevron" : "study__chevron study__chevron--open"} aria-hidden="true" />
                   </span>
                 </button>
               </h3>
             )}
-            {!shut && shown.map((row) => (
-              <RowView
-                key={row.key}
-                row={row}
-                state={rowState(row, original, current, answers.confirmed)}
-                original={original}
-                current={current}
-                side={side}
-                editing={editing === row.key}
-                onEdit={(open) => setEditing(open ? row.key : null)}
-                onAnswer={(values, confirm) => onAnswer(row, values, confirm)}
-                onRestore={() => onRestore(row)}
-              />
-            ))}
-            {!shut && hidden.length > 0 && (
-              <div className="rows__add">
-                {adding === group.key ? (
-                  hidden.map((row) => (
-                    <button
-                      key={row.key}
-                      type="button"
-                      className="link"
-                      onClick={() => {
-                        setAdding(null);
-                        onAdd(row);
-                        requestAnimationFrame(() => document.getElementById(rowId(row))?.querySelector<HTMLElement>("input, button")?.focus());
-                      }}
-                    >
-                      + {row.label}
-                    </button>
-                  ))
-                ) : (
-                  <button type="button" className="link" onClick={() => setAdding(group.key)}>
-                    + {t("rows.other")}
-                  </button>
-                )}
-              </div>
-            )}
+            {!shut &&
+              groups.map((group) => {
+                const shown = visibleRows(group, original, current, answers.added);
+                const hidden = hiddenRows(group, original, current, answers.added);
+                return (
+                  <Fragment key={group.key}>
+                    {group.lead && <div className="rows__lead">{group.lead(current)}</div>}
+                    {shown.map((row) => (
+                      <RowView
+                        key={row.key}
+                        row={row}
+                        state={rowState(row, original, current, answers.confirmed)}
+                        original={original}
+                        current={current}
+                        side={side}
+                        editing={editing === row.key}
+                        onEdit={(open) => setEditing(open ? row.key : null)}
+                        onAnswer={(values, confirm) => onAnswer(row, values, confirm)}
+                        onRestore={() => onRestore(row)}
+                      />
+                    ))}
+                    {hidden.length > 0 && (
+                      <div className="rows__add">
+                        {adding === group.key ? (
+                          hidden.map((row) => (
+                            <button
+                              key={row.key}
+                              type="button"
+                              className="link"
+                              onClick={() => {
+                                setAdding(null);
+                                onAdd(row);
+                                requestAnimationFrame(() => document.getElementById(rowId(row))?.querySelector<HTMLElement>("input, button")?.focus());
+                              }}
+                            >
+                              + {row.label}
+                            </button>
+                          ))
+                        ) : (
+                          <button type="button" className="link" onClick={() => setAdding(group.key)}>
+                            + {t("rows.other")}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </Fragment>
+                );
+              })}
           </section>
         );
       })}

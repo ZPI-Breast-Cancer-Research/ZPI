@@ -297,7 +297,7 @@ export default function CaseReview({ data, queue }: Props) {
     if (first?.id === null) setStudyOpen(true);
     else if (first) setCurrent(first.id);
     const group = first && [...studyGroups, ...groups.flat()].find((g) => g.rows.some((r) => r.key === first.row.key));
-    if (group) fold(group.key, false);
+    if (group) fold(group.set?.key ?? group.key, false);
     // the form comes back on the next render
     requestAnimationFrame(() => {
       const row = first && document.getElementById(rowId(first.row));

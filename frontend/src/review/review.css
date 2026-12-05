@@ -709,6 +709,14 @@
   background: var(--color-selected);
 }
 
+/* names one finding of a set under its band, e.g. one lymph node */
+.rows__lead {
+  padding: 10px 0 0;
+  color: var(--color-ink-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
 .rows__band-state {
   display: flex;
   align-items: center;

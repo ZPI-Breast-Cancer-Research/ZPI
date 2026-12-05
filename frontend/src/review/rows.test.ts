@@ -217,6 +217,18 @@ describe("case groups", () => {
     expect(caseGroups(data).map((group) => group.key)).toEqual(["breasts", "node.0", "conclusion"]);
   });
 
+  it("puts every lymph node under one band, each named by its place, side and modality", () => {
+    const usg = { modalnosc: "usg", strona: "lewa", okolica: "dół pachowy", liczba: null, wymiary: null, patologiczne: true, uwagi: null, cytat: "" } as const;
+    const data = extraction({ wezly: [usg, { ...usg, modalnosc: "mammografia", strona: "obustronnie" }] });
+    const nodes = caseGroups(data).filter((group) => group.set);
+
+    expect(nodes.map((group) => group.set!.key)).toEqual(["nodes", "nodes"]);
+    expect(nodes.map((group) => group.lead!(data))).toEqual([
+      `Dół pachowy · ${t("field.side.left").toLowerCase()} · ${t("row.section.ultrasound")}`,
+      `Dół pachowy · ${t("field.side.both").toLowerCase()} · ${t("row.section.mammography")}`,
+    ]);
+  });
+
   it("writes a breast field once when both breasts agree", () => {
     const data = extraction();
     const calcifications = rowOf(caseGroups(data)[0], "piersi.zwapnienia");

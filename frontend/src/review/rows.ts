@@ -61,6 +61,10 @@ export interface Group {
   key: string;
   title: string;
   rows: Row[];
+  // groups of one kind share a band, e.g. every lymph node under one
+  set?: { key: string; title: string };
+  // names the group inside its set
+  lead?: (report: Extraction) => string;
 }
 
 export type RowState = "todo" | "confirmed" | "corrected";
@@ -179,6 +183,14 @@ export function caseGroups(data: Extraction): Group[] {
     return {
       key: `node.${k}`,
       title: [t("row.section.node"), modalityTitle(node.modalnosc)].join(" · "),
+      set: { key: "nodes", title: t("row.section.node") },
+      // "Dół pachowy · lewa · USG"
+      lead: (report) => {
+        const where = getAt(report, at("okolica")) as string | null;
+        const side = getAt(report, at("strona")) as WireSide | null;
+        const place = where ? where[0].toUpperCase() + where.slice(1) : t("row.section.node");
+        return [place, side && sideLabel(side), modalityTitle(node.modalnosc)].filter(Boolean).join(" · ");
+      },
       rows: [
         { key: pathKey(at("okolica")), label: label("nodeWhere"), kind: { type: "where" }, paths: [at("okolica"), at("strona")], expected: always },
         { key: pathKey(at("patologiczne")), label: label("pathological"), kind: { type: "bool" }, paths: [at("patologiczne")], expected: always },
