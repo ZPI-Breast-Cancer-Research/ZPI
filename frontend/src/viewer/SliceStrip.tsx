@@ -14,6 +14,8 @@ interface Props {
 }
 
 const TOP = 12;
+// as wide as .slice-strip--big
+const BIG_WIDTH = 66;
 const PINK = "#ec6f98";
 const WARN = "#f0907f";
 const INK = "#e8ecf1";
@@ -77,6 +79,8 @@ export default function SliceStrip({ count, current, mask, gaps, edited, big, on
   const labelY = TOP + binOf(current) * step;
   const label = String(current + 1);
   const labelWidth = label.length * 8 + 12;
+  // a longer number moves left over the mark instead of past the strip's edge
+  const labelX = Math.min(36, BIG_WIDTH - 2 - labelWidth);
 
   return (
     <div
@@ -98,8 +102,8 @@ export default function SliceStrip({ count, current, mask, gaps, edited, big, on
         {marks}
         {big && count > 0 && height > 0 && (
           <g>
-            <rect x={36} y={labelY - 10} width={labelWidth} height={19} rx={2} fill={INK} />
-            <text x={36 + labelWidth / 2} y={labelY + 4.5} textAnchor="middle" className="slice-strip__number">
+            <rect x={labelX} y={labelY - 10} width={labelWidth} height={19} rx={2} fill={INK} />
+            <text x={labelX + labelWidth / 2} y={labelY + 4.5} textAnchor="middle" className="slice-strip__number">
               {label}
             </text>
           </g>
