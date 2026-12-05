@@ -259,6 +259,10 @@
   flex: none;
 }
 
+.review__form .panel__body {
+  overflow: visible;
+}
+
 .review__section {
   padding: 12px 14px 16px;
 }
@@ -920,7 +924,11 @@
 }
 
 /* the parts of the form: the study, a lesion and the conclusion, each under a strip that folds it */
+/* the strip of the part in view stays at the top while its rows scroll */
 .part__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   background: var(--color-strip);
