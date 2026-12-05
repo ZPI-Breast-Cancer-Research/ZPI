@@ -1,4 +1,4 @@
-import { useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 
 import Select from "../components/Select";
 import { t } from "../i18n";
@@ -62,7 +62,7 @@ function focusNext(after: string) {
 }
 
 export default function ReportRows({ sections, original, current, answers, side, onAnswer, onRestore, onAdd, folded, onFold }: Props) {
-  // a checked row opened again to change it
+  // the row opened to change it
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
 
@@ -145,9 +145,8 @@ interface RowProps {
 
 function RowView({ row, state, original, current, side, editing, onEdit, onAnswer, onRestore }: RowProps) {
   const id = rowId(row);
-  // two controls in one row (both breasts, a node's region and side) wait as text and open on a click
-  const pair = row.perSide || row.kind.type === "where";
-  const open = (state === "todo" && !pair) || editing;
+  // every row reads as text and opens its controls on a click
+  const open = editing;
   const values = row.paths.map((p) => getAt(current, p));
   const note = state === "todo" ? (row.note?.(current) ?? null) : null;
 
@@ -163,6 +162,11 @@ function RowView({ row, state, original, current, side, editing, onEdit, onAnswe
             </div>
           ))}
           {model !== null && <div className="rows__model">{t("rows.model", { v: model })}</div>}
+          {note && (
+            <div className="rows__note">
+              {note.text} · <em>{note.emphasis}</em>
+            </div>
+          )}
         </div>
         <div className="rows__act">
           {state === "todo" ? (
@@ -216,7 +220,6 @@ function RowView({ row, state, original, current, side, editing, onEdit, onAnswe
       values={values}
       side={side}
       note={note}
-      state={state}
       onAnswer={(next, confirm) => {
         onAnswer(next, confirm);
         if (confirm) close();
@@ -244,7 +247,6 @@ interface EditorProps {
   values: unknown[];
   side: WireSide | null;
   note: { text: string; emphasis: string } | null;
-  state: RowState;
   onAnswer: (values: unknown[] | null, confirm: boolean) => void;
   onLeave: () => void;
   onCancel: () => void;
@@ -295,8 +297,14 @@ function errorOf(row: Row, draft: string[]): string | null {
   return numbers.every(validNumber) ? null : t("rows.badNumber");
 }
 
-function Editor({ id, row, values, side, note, state, onAnswer, onLeave, onCancel }: EditorProps) {
+function Editor({ id, row, values, side, note, onAnswer, onLeave, onCancel }: EditorProps) {
   const [draft, setDraft] = useState(() => draftOf(row, values));
+  const box = useRef<HTMLDivElement>(null);
+  // opened from its text: typing goes straight in, unless a list already took the focus
+  useEffect(() => {
+    const el = box.current;
+    if (el && !el.contains(document.activeElement)) el.querySelector<HTMLElement>("input, button")?.focus();
+  }, []);
   const typed = draft.length > 0;
   const error = typed ? errorOf(row, draft) : null;
   const set = (i: number, value: string) => setDraft((d) => d.map((x, j) => (j === i ? value : x)));
@@ -323,13 +331,13 @@ function Editor({ id, row, values, side, note, state, onAnswer, onLeave, onCance
   };
 
   return (
-    <div id={id} className={`rows__row rows__row--todo rows__row--open${state !== "todo" ? " rows__row--again" : ""}`} onKeyDown={onKeyDown} onBlur={onBlur}>
+    <div id={id} ref={box} className="rows__row rows__row--todo rows__row--open" onKeyDown={onKeyDown} onBlur={onBlur}>
       <label className="rows__label" htmlFor={`${id}-${row.kind.type === "size" ? "q" : 0}`}>
         {row.label}
       </label>
       <div className="rows__value">
         <div className="rows__controls">
-          <Controls id={id} row={row} values={values} draft={draft} set={set} side={side} error={!!error} again={state !== "todo"} onPick={(v) => onAnswer(v, true)} />
+          <Controls id={id} row={row} values={values} draft={draft} set={set} side={side} error={!!error} onPick={(v) => onAnswer(v, true)} />
         </div>
         {error && <div className="rows__error">{error}</div>}
         {!error && note && (
@@ -355,13 +363,11 @@ interface ControlsProps {
   set: (i: number, value: string) => void;
   side: WireSide | null;
   error: boolean;
-  // opened again from its text: a list opens at once
-  again: boolean;
   // a picked option answers the row at once
   onPick: (values: unknown[]) => void;
 }
 
-function Controls({ id, row, values, draft, set, side, error, again, onPick }: ControlsProps): ReactNode {
+function Controls({ id, row, values, draft, set, side, error, onPick }: ControlsProps): ReactNode {
   const kind = row.kind;
   const input = (i: number, width: number, label: string) => (
     <input
@@ -384,7 +390,8 @@ function Controls({ id, row, values, draft, set, side, error, again, onPick }: C
       label={(v) => (v ? label(v) : t("row.empty"))}
       placeholder={t("row.empty")}
       ariaLabel={row.label}
-      startOpen={again && i === 0 && !row.perSide}
+      // opened from its text, a single list opens at once
+      startOpen={i === 0 && !row.perSide}
       onChange={pick}
     />
   );

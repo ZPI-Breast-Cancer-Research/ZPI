@@ -194,7 +194,8 @@ describe("verifying a case", () => {
     const sent = backend();
     const user = userEvent.setup();
     renderReview();
-    const field = await screen.findByLabelText(t("row.recommendation"));
+    await user.click(await screen.findByText(t("row.recommendation")));
+    const field = screen.getByLabelText(t("row.recommendation"));
     await user.clear(field);
     await user.type(field, "kontrola za 6 miesięcy{Enter}");
     await confirmEverything(user);
@@ -204,6 +205,17 @@ describe("verifying a case", () => {
     expect(body.report.wniosek.zalecenie).toBe("kontrola za 6 miesięcy");
     expect(body.fields["wniosek.zalecenie"]).toBe("corrected");
     expect(body.fields["wniosek.birads"]).toBe("confirmed");
+  });
+
+  it("shows a waiting field as text and opens it on a click", async () => {
+    backend();
+    const user = userEvent.setup();
+    renderReview();
+    const value = await screen.findByText("biopsja");
+    expect(screen.queryByLabelText(t("row.recommendation"))).not.toBeInTheDocument();
+
+    await user.click(value);
+    expect(screen.getByLabelText(t("row.recommendation"))).toHaveFocus();
   });
 
   it("takes the form back when a confirmed lesion waits again", async () => {
@@ -227,14 +239,14 @@ describe("folding the form", () => {
     const user = userEvent.setup();
     renderReview();
     const conclusion = await band(t("row.section.conclusion"));
-    expect(screen.getByLabelText(t("row.recommendation"))).toBeInTheDocument();
+    expect(screen.getByText(t("row.recommendation"))).toBeInTheDocument();
 
     await user.click(conclusion);
     expect(conclusion).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByLabelText(t("row.recommendation"))).not.toBeInTheDocument();
+    expect(screen.queryByText(t("row.recommendation"))).not.toBeInTheDocument();
 
     await user.click(conclusion);
-    expect(screen.getByLabelText(t("row.recommendation"))).toBeInTheDocument();
+    expect(screen.getByText(t("row.recommendation"))).toBeInTheDocument();
   });
 
   it("opens a folded section when the waiting fields are shown", async () => {
