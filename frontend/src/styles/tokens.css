@@ -14,6 +14,8 @@
   --color-bar: #1e2d5a;
   --color-banner: #1d2a52;
   --color-banner-button: #3a4b78;
+  --color-strip-button: #46598c;
+  --color-strip-button-hover: #50659b;
   --color-image: #000;
 
   /* lines */
@@ -73,6 +75,8 @@
   --color-bar: #1e2d5a;
   --color-banner: #1d2a52;
   --color-banner-button: #3a4b78;
+  --color-strip-button: #ffffff;
+  --color-strip-button-hover: #d6dde9;
   --color-image: #000;
 
   --color-line: #e1e6ee;
