@@ -262,6 +262,30 @@ describe("folding the form", () => {
     await user.click(screen.getByRole("button", { name: many }));
     await waitFor(() => expect(breasts).toHaveAttribute("aria-expanded", "true"));
   });
+
+  it("folds the lesion with its confirm button", async () => {
+    backend();
+    const user = userEvent.setup();
+    renderReview();
+    const strip = await band(t("row.section.lesion", { n: 1 }));
+    await user.click(strip);
+    expect(strip).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: t("review.confirmLesion", { n: 1 }) })).not.toBeInTheDocument();
+  });
+
+  it("opens the next lesion from the arrow", async () => {
+    const two = report();
+    two.zmiany.push(lesion({ id: 2, strona: "lewa" }));
+    backend({ report: caseReport(two) });
+    const user = userEvent.setup();
+    renderReview();
+    await user.click(await band(t("review.lesion.of", { n: 1, total: 2 })));
+
+    await user.click(screen.getByRole("button", { name: t("review.lesion.next") }));
+    expect(await band(t("review.lesion.of", { n: 2, total: 2 }))).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: t("review.confirmLesion", { n: 2 }) })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t("review.lesion.next") })).toBeDisabled();
+  });
 });
 
 describe("drafts", () => {
