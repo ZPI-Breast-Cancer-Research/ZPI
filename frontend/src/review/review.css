@@ -259,6 +259,40 @@
   flex: none;
 }
 
+/* while the form scrolls, the report's header, the form's and the part's strip stay stacked at the top */
+.review__form-body {
+  --report-head: calc(var(--strip-height) + 1px);
+}
+
+.review__report-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  border-bottom: 1px solid var(--color-rule);
+}
+
+.review__report-head .panel__header {
+  width: 100%;
+  border: 0;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.review__report-head .panel__header:hover {
+  background: var(--color-selected);
+}
+
+.review__form-panel > .panel__header {
+  position: sticky;
+  top: var(--report-head);
+  z-index: 2;
+}
+
+.review__form-panel .part__head {
+  top: calc(var(--report-head) + var(--strip-height));
+}
+
 .review__form .panel__body {
   overflow: visible;
 }

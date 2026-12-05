@@ -104,6 +104,10 @@ export default function CaseReview({ data, queue }: Props) {
   // every lesion in the report is confirmed before the case is verified
   const [current, setCurrent] = useState<number | null>(lesions[0]?.id ?? null);
   const [lesionOpen, setLesionOpen] = useState(true);
+  // the report's header stays above the form and scrolls back to the report
+  const formColumn = useRef<HTMLDivElement>(null);
+  const reportBox = useRef<HTMLElement>(null);
+  const [reportInView, setReportInView] = useState(true);
   const showLesion = (id: number) => {
     setCurrent(id);
     setLesionOpen(true);
@@ -569,8 +573,18 @@ export default function CaseReview({ data, queue }: Props) {
           </button>
         ) : (
           <section className="review__form" aria-label={t("review.form")}>
-            <div className="review__form-body">
-              <Panel title={t("review.report")}>
+            <div
+              ref={formColumn}
+              className="review__form-body"
+              onScroll={(event) => setReportInView(event.currentTarget.scrollTop < (reportBox.current?.offsetHeight ?? 0) - 10)}
+            >
+              <h2 className="review__report-head">
+                <button type="button" className="panel__header" onClick={() => formColumn.current?.scrollTo({ top: 0, behavior: "smooth" })}>
+                  <span className={reportInView ? "chevron chevron--open" : "chevron"} aria-hidden="true" />
+                  {t("review.report")}
+                </button>
+              </h2>
+              <section ref={reportBox} className="panel" aria-label={t("review.report")}>
                 <div className="review__section">
                   {report ? (
                     <>
@@ -598,8 +612,9 @@ export default function CaseReview({ data, queue }: Props) {
                     </div>
                   )}
                 </div>
-              </Panel>
+              </section>
               <Panel
+                className="review__form-panel"
                 title={
                   data.extractionVersion ? <span title={t("review.extractionVersion", { v: data.extractionVersion })}>{t("review.form")}</span> : t("review.form")
                 }
