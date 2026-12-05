@@ -211,7 +211,7 @@ function project(viewport: Types.IViewport, corners: Types.Point3[]): Rect {
 
 function drawFrame(group: SVGGElement, frame: Frame) {
   group.querySelectorAll("rect").forEach((el) => drawRect(el, frame));
-  group.querySelector(".viewer__frame")?.classList.toggle("viewer__frame--off", !frame.on);
+  group.classList.toggle("viewer__frame-group--off", !frame.on);
 }
 
 function drawRect(el: SVGRectElement, rect: Rect) {
@@ -1204,6 +1204,7 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
                             onClick={() => openFrame(plane, n)}
                             onDoubleClick={(event) => event.stopPropagation()}
                           >
+                            <rect className="viewer__frame-casing" rx={2} />
                             <rect className="viewer__frame" rx={2} />
                             <rect className="viewer__frame-hit" strokeWidth={FRAME_HIT_PX}>
                               <title>{t("viewer.toMask")}</title>
