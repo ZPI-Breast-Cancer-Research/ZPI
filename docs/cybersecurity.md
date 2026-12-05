@@ -167,6 +167,10 @@ ich w logach ani w wartości zwracanej.
 - **Serwery**: backend na gunicornie (polecenie obrazu), frontend zbudowany do plików i
   serwowany przez nginx w obrazie bramki (`infra/gateway/Dockerfile`); bez serwera Vite i bez
   kodu montowanego z dysku.
+- **Bez wyjścia do internetu**: wszystkie usługi poza bramką są tylko w sieciach Dockera
+  `internal`, więc nawet przejęty kontener nie wyśle danych na zewnątrz. Modele OCR są w obrazie
+  workera ekstrakcji (pobierane przy budowaniu, `fetch_models.py`), LLM działa w kontenerze
+  `llm-server`. Internet jest potrzebny tylko do zbudowania obrazów.
 
 ## Sieć
 
@@ -175,6 +179,9 @@ Orthanc (także port DICOM 4242), MLflow, backend i serwer frontendu są dostęp
 wewnętrznej sieci Dockera, więc nie da się ominąć logowania aplikacji, łącząc się z nimi
 bezpośrednio. Do pracy lokalnej `docker-compose.dev-ports.yml` wystawia je tylko na `127.0.0.1`;
 na serwerze ten plik nie jest używany.
+
+W produkcji te usługi nie mają też wyjścia do internetu (sieci `internal`), a CI sprawdza, że
+tylko bramka jest w sieci z wyjściem (`infra/checks/production_network.py`).
 
 Docker compose nie uruchomi się bez `REDIS_PASSWORD`, `ORTHANC_USER`, `ORTHANC_PASSWORD` i
 `CACHE_URL`. Wartości z `.env.example` są przykładowe i każde wdrożenie ustawia własne.
@@ -190,6 +197,11 @@ dzienniku audytu widać próby i blokadę.
 
 `docker compose ps` pokazuje opublikowany tylko port bramki, a `redis-cli ping` w kontenerze
 Redisa bez hasła kończy się `NOAUTH`.
+
+W produkcji połączenie z zewnętrznym adresem z kontenera backendu się nie udaje, np.
+`docker compose -f docker-compose.yml -f docker-compose.prod.yml exec backend python -c
+"import urllib.request; urllib.request.urlopen('https://example.com', timeout=5)"` kończy się
+błędem sieci.
 
 ## Dalsze prace
 

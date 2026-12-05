@@ -20,6 +20,7 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
       ml: ${{ steps.filter.outputs.ml }}
       gateway: ${{ steps.filter.outputs.gateway }}
+      compose: ${{ steps.filter.outputs.compose }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -43,6 +44,11 @@ jobs:
               - '.github/workflows/ci.yml'
             gateway:
               - 'infra/gateway/**'
+              - '.github/workflows/ci.yml'
+            compose:
+              - 'docker-compose*.yml'
+              - '.env.example'
+              - 'infra/checks/**'
               - '.github/workflows/ci.yml'
 
   python-lint:
@@ -218,13 +224,35 @@ jobs:
         run: |
           for conf in default production; do
             echo "::group::$conf.conf.template"
-            docker run --rm -e ORTHANC_GATEWAY_AUTH=x -e GATEWAY_HTTPS_PORT=443               -v "$PWD/infra/gateway/$conf.conf.template:/etc/nginx/templates/default.conf.template:ro"               -v "$PWD/infra/gateway/shared:/etc/nginx/templates/shared:ro"               -v "$PWD/infra/gateway/25-tls-certificate.sh:/tls-certificate.sh:ro"               --add-host backend:127.0.0.1 --add-host orthanc:127.0.0.1 --add-host frontend:127.0.0.1               nginx:1.27-alpine               sh -c "apk add -q --no-cache openssl && sh /tls-certificate.sh && /docker-entrypoint.sh nginx -t"
+            docker run --rm -e ORTHANC_GATEWAY_AUTH=x -e GATEWAY_HTTPS_PORT=443 \
+              -v "$PWD/infra/gateway/$conf.conf.template:/etc/nginx/templates/default.conf.template:ro" \
+              -v "$PWD/infra/gateway/shared:/etc/nginx/templates/shared:ro" \
+              -v "$PWD/infra/gateway/25-tls-certificate.sh:/tls-certificate.sh:ro" \
+              --add-host backend:127.0.0.1 --add-host orthanc:127.0.0.1 --add-host frontend:127.0.0.1 \
+              nginx:1.27-alpine \
+              sh -c "apk add -q --no-cache openssl && sh /tls-certificate.sh && /docker-entrypoint.sh nginx -t"
             echo "::endgroup::"
           done
 
+  # In the production profile only the gateway may reach outside the docker network (Q1).
+  production-network:
+    needs: changes
+    if: needs.changes.outputs.compose == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Only the gateway has a way out
+        run: |
+          cp .env.example .env
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+            --profile ml --profile llm config --format json \
+            | python3 infra/checks/production_network.py
+
   ci-ok:
     if: always()
-    needs: [changes, python-lint, backend-tests, ml-worker-tests, frontend, gateway-config]
+    needs:
+      [changes, python-lint, backend-tests, ml-worker-tests, frontend, gateway-config,
+       production-network]
     runs-on: ubuntu-latest
     steps:
       - name: All jobs passed or were skipped
