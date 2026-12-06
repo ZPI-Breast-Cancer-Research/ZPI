@@ -378,7 +378,7 @@ export const pl = {
   "models.next.corrections": "Poprawki od ostatniego treningu",
   "models.next.start": "Uruchom teraz",
   "models.next.started": "Trening w kolejce",
-  "models.training.epoch": "epoka",
+  "models.training.epoch": "Epoka",
   "models.training.eta": "pozostało ok. {h} h",
   "models.gate.passed": "spełnione",
   "models.gate.failed": "niespełnione",
