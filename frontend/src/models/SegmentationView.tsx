@@ -171,11 +171,11 @@ function InUsePanel({ data }: { data: SegmentationOverview }) {
       <div className="models__two">
         <div className="models__pad">
           <h3 className="models__sub">{t("models.agreement")}</h3>
-          <table className="kv">
+          <table className="kv models__agreement">
             <thead>
               <tr>
                 <th />
-                <th className="cell-right">
+                <th className="cell-right models__in-use">
                   {inUse.version} ({t("models.inUse.short")})
                 </th>
                 {others.length > 0 && (
@@ -200,8 +200,8 @@ function InUsePanel({ data }: { data: SegmentationOverview }) {
               {rows.map((row) => (
                 <tr key={row.label}>
                   <th>{t(row.label)}</th>
-                  <td className="cell-right cell-strong">{current ? row.value(current) : "—"}</td>
-                  {others.length > 0 && <td className="cell-right">{other ? row.value(other) : ""}</td>}
+                  <td className="cell-right models__in-use">{current ? row.value(current) : "—"}</td>
+                  {others.length > 0 && <td className="cell-right models__compared">{other ? row.value(other) : ""}</td>}
                 </tr>
               ))}
             </tbody>
@@ -226,7 +226,14 @@ function InUsePanel({ data }: { data: SegmentationOverview }) {
                         {t("models.weakest.study", { n: c.studyNumber })}
                       </Link>
                     </th>
-                    <td className="cell-right">{formatMetric(c.dice)}</td>
+                    <td className="cell-right">
+                      <span className="models__dice">
+                        <i>
+                          <b style={{ width: `${Math.min(Math.max(c.dice, 0), 1) * 100}%` }} />
+                        </i>
+                        {formatMetric(c.dice)}
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
