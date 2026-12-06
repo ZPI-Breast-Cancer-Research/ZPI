@@ -155,6 +155,15 @@ def test_a_report_not_verified_yet_has_no_birads(authenticated_client):
 
 
 @pytest.mark.django_db
+def test_a_study_has_the_number_of_the_review_screens(authenticated_client, study):
+    # Act
+    row = _list(authenticated_client, study.orthanc_path)[study.orthanc_path]
+
+    # Assert
+    assert row["number"] == str(study.id).zfill(4)
+
+
+@pytest.mark.django_db
 def test_a_study_without_results_has_nulls(authenticated_client, study):
     # Act
     row = _list(authenticated_client, study.orthanc_path)[study.orthanc_path]

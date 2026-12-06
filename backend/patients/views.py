@@ -341,6 +341,8 @@ def study_list(request):
         response_data.append(
             {
                 "orthanc_id": orthanc_id,
+                # the same number as in the review screens and notifications
+                "number": str(db_study.id).zfill(4),
                 "study_instance_uid": o_study.get("study_instance_uid"),
                 "patient_id": o_study.get("patient_id"),
                 "study_date": o_study.get("study_date"),
