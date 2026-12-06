@@ -1,0 +1,19 @@
+# Development only: publishes the internal services on this machine (127.0.0.1), never on the network.
+# Copy it to docker-compose.override.yml (git-ignored), which docker compose reads on its own:
+#   cp docker-compose.dev-ports.yml docker-compose.override.yml
+# Drop or edit the lines you don't need; change a host port if it is taken locally.
+services:
+  postgres:
+    ports: ["127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"]
+  redis:
+    ports: ["127.0.0.1:6379:6379"]
+  minio:
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+  orthanc:
+    ports: ["127.0.0.1:8042:8042", "127.0.0.1:4242:4242"]
+  mlflow:
+    ports: ["127.0.0.1:5000:5000"]
+  backend:
+    ports: ["127.0.0.1:${BACKEND_HOST_PORT:-8000}:8000"]
+  frontend:
+    ports: ["127.0.0.1:5173:5173"]

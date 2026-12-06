@@ -71,6 +71,14 @@ class ModelVersion(models.Model):
     trained_at = models.DateTimeField(null=True, blank=True)
     training_cases = models.PositiveIntegerField(null=True, blank=True)
     celery_task_id = models.CharField(max_length=64, blank=True, default="")
+    weights_uri = models.CharField(
+        max_length=300,
+        blank=True,
+        default="",
+        help_text=(
+            "s3://models/seg/<version>/ with weights_manifest.json; empty: SEGMENTATION_MODEL_DIR"
+        ),
+    )
 
     dataset = models.CharField(
         max_length=100,
@@ -147,3 +155,123 @@ class ModuleUsagePeriod(models.Model):
             if self.ended_at
             else f"{self.module_version} since {self.started_at:%Y-%m-%d}"
         )
+
+
+class TrainingRun(models.Model):
+    """One fine-tuning of a module, from the start button to its end (ADR 0006).
+
+    The version it trains exists in the registry only once its weights are published
+    (ADR 0005): until then the run holds the planned name in ``version``.
+    """
+
+    class StatusChoices(models.TextChoices):
+        QUEUED = "queued", "Queued"
+        RUNNING = "running", "Running"
+        SUCCEEDED = "succeeded", "Succeeded"
+        FAILED = "failed", "Failed"
+        CANCELLED = "cancelled", "Cancelled"
+
+    class TriggerChoices(models.TextChoices):
+        MANUAL = "manual", "Manual"
+        SCHEDULED = "scheduled", "Scheduled"
+
+    ACTIVE = (StatusChoices.QUEUED, StatusChoices.RUNNING)
+
+    module = models.CharField(
+        max_length=10,
+        choices=ModelVersion.ModuleChoices.choices,
+        default=ModelVersion.ModuleChoices.SEG,
+    )
+    status = models.CharField(
+        max_length=20, choices=StatusChoices.choices, default=StatusChoices.QUEUED
+    )
+    version = models.CharField(max_length=50, help_text="Name of the version the run publishes")
+    base_version = models.ForeignKey(
+        ModelVersion,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="training_runs",
+        help_text="The version in use when the run started",
+    )
+    result_version = models.OneToOneField(
+        ModelVersion,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="trained_by",
+        help_text="The version the run published",
+    )
+    trigger = models.CharField(
+        max_length=20, choices=TriggerChoices.choices, default=TriggerChoices.MANUAL
+    )
+    requested_by = models.ForeignKey(
+        "users.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="training_runs"
+    )
+    celery_task_id = models.CharField(max_length=64, blank=True, default="")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    heartbeat_at = models.DateTimeField(null=True, blank=True)
+    epoch = models.PositiveIntegerField(null=True, blank=True)
+    epochs = models.PositiveIntegerField(null=True, blank=True)
+    error = models.TextField(blank=True, default="", help_text="Why the run failed")
+
+    class Meta:
+        db_table = "training_run"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["module"],
+                condition=models.Q(status__in=["queued", "running"]),
+                name="one_active_training_run",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.module} run {self.pk} ({self.status}) -> {self.version}"
+
+    @property
+    def active(self) -> bool:
+        return self.status in self.ACTIVE
+
+
+class TrainingCase(models.Model):
+    """One study in the frozen set of a training run (ADR 0007).
+
+    Written when the run starts; the training worker fills in the sums of the files it used, or
+    why it left the case out. A deleted study keeps its row without the study, so the version
+    still says how many cases it was trained and tested on.
+    """
+
+    class RoleChoices(models.TextChoices):
+        TRAIN = "train", "Train"
+        TEST = "test", "Test"
+
+    run = models.ForeignKey(TrainingRun, on_delete=models.CASCADE, related_name="cases")
+    study = models.ForeignKey(
+        "patients.Study",
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="training_cases",
+    )
+    role = models.CharField(max_length=10, choices=RoleChoices.choices)
+    mask_status = models.CharField(max_length=20, help_text="APPROVED or CORRECTED when frozen")
+    accepted_path = models.CharField(max_length=500, help_text="The mask in the masks bucket")
+    mask_sha256 = models.CharField(max_length=64, blank=True, default="")
+    images_sha256 = models.JSONField(
+        default=dict, blank=True, help_text="Channel -> SHA-256 of the exported NIfTI"
+    )
+    excluded_reason = models.TextField(
+        blank=True, default="", help_text="Why the export left the case out of this run"
+    )
+
+    class Meta:
+        db_table = "training_case"
+        constraints = [
+            models.UniqueConstraint(fields=["run", "study"], name="uniq_training_case"),
+        ]
+
+    def __str__(self):
+        return f"run {self.run_id}: study {self.study_id} ({self.role})"

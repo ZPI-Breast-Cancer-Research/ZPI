@@ -2,6 +2,7 @@
 
 import logging
 
+from rest_framework.exceptions import Throttled
 from rest_framework.response import Response
 from rest_framework.views import exception_handler, set_rollback
 
@@ -14,6 +15,9 @@ def api_exception_handler(exc, context):
     # DRF's own errors first: validation, 404, permissions, wrong method
     response = exception_handler(exc, context)
     if response is not None:
+        if isinstance(exc, Throttled):
+            # DRF's own text is English; Retry-After still carries the seconds
+            response.data["detail"] = "Zbyt wiele prób. Spróbuj ponownie za chwilę."
         return response
 
     request = context.get("request")

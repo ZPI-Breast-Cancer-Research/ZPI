@@ -11,15 +11,21 @@ erDiagram
     module_version |o--o{ reports : "ocr version"
     module_version |o--o{ reports : "ext version"
     module_version ||--o{ module_usage_period : "was in use"
+    module_version |o--o{ training_run : "base version"
+    module_version |o--o| training_run : "result version"
+    training_run ||--o{ training_case : "frozen set"
+    studies |o--o{ training_case : "used in"
     users_user |o--o{ segmentation_results : "accepted by"
     users_user |o--o{ reports : "accepted by, requested by"
     users_user |o--o{ module_version : "proposed by, decided by"
     users_user |o--o{ module_usage_period : "decided by"
+    users_user |o--o{ training_run : "requested by"
     users_user |o--o{ audit_auditlog : "did"
 
     studies {
         int id PK
         string orthanc_path UK
+        string training_role
     }
     reports {
         int id PK
@@ -53,6 +59,20 @@ erDiagram
         datetime started_at
         datetime ended_at
     }
+    training_run {
+        int id PK
+        string module
+        string status
+        string version
+        int base_version_id FK
+        int result_version_id FK, UK
+    }
+    training_case {
+        int id PK
+        int run_id FK
+        int study_id FK
+        string role
+    }
     users_user {
         int id PK
         string username
@@ -78,6 +98,7 @@ A study in the Orthanc PACS. Images and patient data stay in Orthanc.
 | :--- | :--- | :--- |
 | `id` | integer (PK) | |
 | `orthanc_path` | varchar, unique | Orthanc's id of the study. |
+| `training_role` | varchar, nullable | `train`, `test` (hospital test set) or `excluded` ([ADR 0007](adr/0007-dane-dotrenowania.md)). Empty until the first training run after the study is verified; shared by the studies of one patient; never changes, except to `excluded`, which is final. |
 
 ### `reports`
 
@@ -166,6 +187,7 @@ other kinds stay empty. A version can be edited only in status `new`; once propo
 | `trained_at` | datetime | `seg` | |
 | `training_cases` | integer | `seg` | |
 | `celery_task_id` | varchar | `seg` | Lets a running training be stopped. |
+| `weights_uri` | varchar | `seg` | `s3://models/seg/<version>/` holding the published weights and `weights_manifest.json` ([ADR 0005](adr/0005-rejestr-wersji-modelu-segmentacji.md)); empty: the worker uses `SEGMENTATION_MODEL_DIR`. |
 | `dataset` | varchar | all | Name of the set the version was trained on and its metrics were computed on; written by the worker. |
 | `metrics` | json | all | See below. |
 | `metrics_cases` | integer | all | Number of cases the metrics were computed on. |
@@ -192,6 +214,47 @@ module is open at a time; it changes in one transaction with `module_version.sta
 | `started_at` | datetime | |
 | `ended_at` | datetime, nullable | Empty while the version is in use. |
 | `decided_by_id` | integer (FK → `users_user`) | |
+
+### `training_run`
+
+One fine-tuning, from the start button to its end ([ADR 0006](adr/0006-przebieg-dotrenowania.md)).
+The version it trains gets a `module_version` row only once its weights are published (ADR 0005).
+At most one run per module is `queued` or `running` (partial unique index
+`one_active_training_run`). Written through `backend/mlops/training_runs.py`, by the API and by
+the training worker.
+
+| Column | Type | Description |
+| :--- | :--- | :--- |
+| `id` | integer (PK) | |
+| `module` | varchar | `seg` for now. |
+| `status` | varchar | `queued` → `running` → `succeeded`, `failed` or `cancelled`. |
+| `version` | varchar | Name of the version the run publishes: `<base version>-r<id>`. |
+| `base_version_id` | integer (FK → `module_version`), nullable | The version in use when the run started. |
+| `result_version_id` | integer (FK → `module_version`), unique, nullable | The version the run published. |
+| `trigger` | varchar | `manual` or `scheduled`. |
+| `requested_by_id` | integer (FK → `users_user`), nullable | |
+| `celery_task_id` | varchar | The `training.run` task; stopping the run revokes it. |
+| `created_at`, `started_at`, `finished_at` | datetime | |
+| `heartbeat_at` | datetime, nullable | Last sign of life from the worker; a running run without one for `RETRAIN_STALE_MINUTES` is marked `failed`. |
+| `epoch`, `epochs` | integer, nullable | Progress; the models screen computes the ETA from them. |
+| `error` | text | Why the run failed. |
+
+### `training_case`
+
+One study in the frozen set of a training run (ADR 0007), written when the run starts. Unique per
+(`run_id`, `study_id`).
+
+| Column | Type | Description |
+| :--- | :--- | :--- |
+| `id` | integer (PK) | |
+| `run_id` | integer (FK → `training_run`) | |
+| `study_id` | integer (FK → `studies`), nullable | Set to empty when the study is deleted; the row stays, so the version still says how many cases it used. |
+| `role` | varchar | `train` or `test`: the study's `training_role` when frozen. |
+| `mask_status` | varchar | `APPROVED` or `CORRECTED` when frozen. |
+| `accepted_path` | varchar | The mask in the `masks` bucket. |
+| `mask_sha256` | varchar | Filled by the training worker: the mask it used. |
+| `images_sha256` | json | Filled by the training worker: channel → SHA-256 of the exported NIfTI. |
+| `excluded_reason` | text | Why the export left the case out of this run (e.g. another grid than the mask). |
 
 ### `users_user`
 
@@ -247,6 +310,7 @@ The Django user (`username`, `password`, `first_name`, `last_name`, `email`, `is
 | :--- | :--- | :--- |
 | `masks` | `segmentation_results.generated_path`, `segmentation_results.accepted_path` | Masks of the model and masks approved or corrected by the radiologist. |
 | `reports` | `reports.report_path` | Uploaded report files (scans and text). |
+| `models` | `module_version.weights_uri` | Published segmentation versions under `seg/<version>/`: the files inference needs and `weights_manifest.json`, uploaded last; a prefix never changes once published. Also the GGUF file of the LLM server (`LLM_MODEL_FILE`). |
 | `mlflow` | `module_version.mlflow_run_id` | Model weights and artifacts, managed by MLflow. |
 
 ## 4. Differences from the current code

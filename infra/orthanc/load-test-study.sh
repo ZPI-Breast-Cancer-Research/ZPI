@@ -6,6 +6,7 @@ set -e
 
 cd "$(dirname "$0")/../.."
 PATIENT="${1:-Breast_MRI_001}"
+# Orthanc on the host: needs the dev ports (docker-compose.dev-ports.yml, see the README)
 ORTHANC="${ORTHANC_LOCAL_URL:-http://localhost:8042}"
 LOGIN="$(grep '^ORTHANC_USER=' .env 2>/dev/null | cut -d= -f2)"
 PASSWORD="$(grep '^ORTHANC_PASSWORD=' .env 2>/dev/null | cut -d= -f2)"

@@ -86,6 +86,19 @@ def delete_prefix(bucket: str, prefix: str) -> int:
     return deleted
 
 
+def list_keys(bucket: str, prefix: str) -> list[str]:
+    """Every object key under prefix, sorted; [] when there is none.
+
+    Pages like delete_prefix (list_objects_v2 returns at most 1000 keys per page).
+    """
+    keys = []
+    with _storage_errors(f"listing {bucket}/{prefix}"):
+        pages = s3_client().get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix)
+        for page in pages:
+            keys.extend(item["Key"] for item in page.get("Contents", []))
+    return sorted(keys)
+
+
 def is_avaible() -> bool:
     try:
         with _storage_errors("listing the buckets"):

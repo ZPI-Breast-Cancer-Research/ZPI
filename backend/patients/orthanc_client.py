@@ -8,6 +8,7 @@ any network/HTTP/JSON failure is raised as ``OrthancUnavailable`` (or its subcla
 import io
 import zipfile
 from pathlib import Path
+from typing import BinaryIO
 from urllib.parse import quote
 
 import requests
@@ -184,8 +185,9 @@ class OrthancClient:
         except requests.RequestException as exc:
             raise OrthancUnavailable(f"Orthanc delete of {url} failed: {exc}") from exc
 
-    def upload_dicom_zip(self, zip_bytes: bytes) -> dict:
-        return self._post_instances(zip_bytes, "application/zip")
+    def upload_dicom_zip(self, archive: bytes | BinaryIO) -> dict:
+        """Store a ZIP of DICOM files; a file object is streamed, not read into memory."""
+        return self._post_instances(archive, "application/zip")
 
     def upload_dicom_file(self, path: Path) -> dict:
         """Store one DICOM file (e.g. a DICOM SEG) in Orthanc."""
@@ -203,7 +205,7 @@ class OrthancClient:
         except (KeyError, TypeError) as exc:
             raise OrthancUnavailable(f"Orthanc study {orthanc_id} has no StudyInstanceUID") from exc
 
-    def _post_instances(self, data: bytes, content_type: str):
+    def _post_instances(self, data: bytes | BinaryIO, content_type: str):
         url = f"{self.base_url}/instances"
         try:
             response = requests.post(

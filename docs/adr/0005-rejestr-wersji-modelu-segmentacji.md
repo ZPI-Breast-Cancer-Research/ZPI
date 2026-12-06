@@ -1,7 +1,7 @@
 # 0005. Rejestr wersji modelu segmentacji: wagi w MinIO, wersja w bazie
 
 Data: 2026-12-03
-Status: Proponowana
+Status: Zaakceptowana
 
 ## Kontekst
 

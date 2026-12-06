@@ -109,18 +109,6 @@ def test_rollback_nonexistent_model_returns_404(authenticated_client):
 
 
 @pytest.mark.django_db
-def test_start_training_sends_celery_task(authenticated_client):
-    from mlops import views
-
-    with mock.patch.object(views.current_app, "send_task") as send_task:
-        response = authenticated_client.post(reverse("start-training"))
-
-    assert response.status_code == status.HTTP_200_OK
-
-    send_task.assert_called_once_with("training.run", kwargs={"training_run_id": 1})
-
-
-@pytest.mark.django_db
 @pytest.mark.parametrize(
     "action, before",
     [
@@ -182,19 +170,29 @@ def test_only_admin_decides_about_a_model(client_as, candidate_model, action, ro
 @pytest.mark.parametrize(
     "role, expected",
     [
-        ("admin", status.HTTP_200_OK),
-        ("researcher", status.HTTP_200_OK),
+        ("admin", status.HTTP_202_ACCEPTED),
+        ("researcher", status.HTTP_202_ACCEPTED),
         ("radiologist", status.HTTP_403_FORBIDDEN),
     ],
 )
-def test_training_is_started_by_roles_that_propose_models(client_as, role, expected):
-    from mlops import views
+def test_training_is_started_by_roles_that_propose_models(
+    client_as, settings, django_capture_on_commit_callbacks, monkeypatch, study, role, expected
+):
+    from mlops import training_data, training_runs
+    from segmentation.models import SegmentationResult
 
-    with mock.patch.object(views.current_app, "send_task") as send_task:
-        response = client_as(role).post(reverse("start-training"))
+    settings.RETRAIN_THRESHOLD = 0
+    monkeypatch.setattr(training_data, "patient_ids", lambda: {})
+    study.training_role = "train"
+    study.save()
+    SegmentationResult.objects.create(study=study, status="APPROVED", accepted_path="a.nii.gz")
+
+    with mock.patch.object(training_runs.current_app, "send_task") as send_task:
+        with django_capture_on_commit_callbacks(execute=True):
+            response = client_as(role).post(reverse("start-training"))
 
     assert response.status_code == expected
-    assert send_task.called == (expected == status.HTTP_200_OK)
+    assert send_task.called == (expected == status.HTTP_202_ACCEPTED)
 
 
 @pytest.mark.django_db

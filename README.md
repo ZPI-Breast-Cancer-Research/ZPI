@@ -7,7 +7,7 @@ A web application for a hospital to analyse lesions in breast MRI, combining two
 1. **Image** — automatic lesion segmentation based on a DICOM series (nnU-Net v2).
 2. **Radiology report** — automatic extraction of structured BI-RADS data from the report text (Bielik LLM + rules).
 
-Both modules work in a **human-in-the-loop** scheme: the model proposes a result (a mask or filled-in fields), the radiologist verifies and corrects it, and the corrections return to the system as verified labels. Based on them, the models are periodically fine-tuned, evaluated and — after passing a quality gate — deployed as new versions. The entire model lifecycle is tracked in **MLflow**.
+Both modules work in a **human-in-the-loop** scheme: the model proposes a result (a mask or filled-in fields), the radiologist verifies and corrects it, and the corrections return to the system as verified labels. Based on them, the models are periodically fine-tuned, evaluated and — after passing a quality gate — deployed as new versions. Versions are kept in the model registry: the database says which version is in use, MinIO holds its weights ([ADR 0005](docs/adr/0005-rejestr-wersji-modelu-segmentacji.md)).
 
 The project is part of a broader research plan (ZPI + TransMed/ABM): structuring radiology reports → image segmentation → ultimately work on minimising surgical margins.
 
@@ -20,7 +20,7 @@ The project is part of a broader research plan (ZPI + TransMed/ABM): structuring
 - Form for verifying and correcting data extracted from the report
 - **Review queue** sorted by model uncertainty (active learning)
 - **Lesion overview** — an integrated view: image + mask, quantitative metrics (volume, dimensions) and data from the report
-- Model fine-tuning pipeline on corrections, with a quality gate and a version registry (MLflow); the admin compares versions and promotes, rejects or rolls back one
+- Model fine-tuning pipeline on corrections, with a quality gate and a version registry (database + MinIO); the admin compares versions and promotes, rejects or rolls back one
 
 ---
 
@@ -89,10 +89,10 @@ flowchart LR
     Q --> R["Radiologist verifies<br/>and corrects"]
     R --> C["Correction saved<br/>as a label"]
     C --> T{"Correction threshold<br/>or manual trigger"}
-    T --> F["Retraining / fine-tuning<br/>logged to MLflow"]
+    T --> F["Retraining / fine-tuning"]
     F --> E["Evaluation on the<br/>frozen test set"]
     E --> G{"Better than<br/>production?"}
-    G -->|yes| S["@challenger →<br/>approval → @champion"]
+    G -->|yes| S["Candidate →<br/>approval → in production"]
     G -->|no| X["Rejected,<br/>model unchanged"]
     S --> P
 ```
@@ -121,22 +121,19 @@ The radiologist does not review cases in random order — the system shows first
 
 **Quality gate rules**
 - The test set is frozen and never used for training.
-- A new version gets the `@challenger` alias only if it improves the main metric without significantly degrading the others (set by the training worker).
-- Moving `@champion` to it requires human approval in the app (no automatic model replacement in a medical environment); the API sets the alias in MLflow.
+- A new version becomes a candidate only if it improves the main metric without significantly degrading the others (set by the training worker).
+- Putting it in production requires human approval in the app (no automatic model replacement in a medical environment); the API changes its status in the database.
 
-### 4.4 What we log in MLflow
+### 4.4 Model registry
 
-- training parameters / prompt configuration, data version (list of case IDs + hash),
-- test set metrics, training time,
-- artifacts: weights / LoRA adapter, prompt, few-shot pool, sample predictions,
-- Model Registry aliases (stages are deprecated since MLflow 2.9):
+Decided in [ADR 0005](docs/adr/0005-rejestr-wersji-modelu-segmentacji.md): no MLflow Model Registry.
 
-| Alias | Meaning | Set by |
-|---|---|---|
-| `@challenger` | passed the quality gate, waiting for approval | training worker |
-| `@champion` | production segmentation model – the segmentation worker loads `models:/<name>@champion` at the start of each task | Django API, after human approval |
+- A version of a module is a row of `module_version` with its status (`new`, `candidate`, `production`, `archived`, `rejected`), metrics, who proposed and decided it, and for segmentation `weights_uri`.
+- A segmentation version is published with `python -m workers.training.publishing <trainer folder> --by <login>` (in `worker-training`): only the files inference needs go to `models/seg/<version>/` in MinIO, with `weights_manifest.json` (SHA-256 and size per file) last. A published prefix never changes.
+- The segmentation worker reads the `production` version at the start of each task, downloads its weights once into `SEGMENTATION_MODEL_CACHE` and checks them against the manifest. Promotion and rollback on the models screen therefore apply from the next study, without a restart; a study started on version N ends on N. Until a version is published the worker uses `SEGMENTATION_MODEL_DIR`.
+- Rollback is putting an archived version back in production; nothing is deleted.
 
-Activating a version moves the alias; the previous champion stays in the registry as a plain version, so a rollback is moving the alias back.
+Whether MLflow stays for experiment tracking (training parameters, curves) is open (ADR 0005).
 
 ---
 
@@ -164,13 +161,13 @@ Activating a version moves the alias; the previous champion stays in the registr
 - MONAI as an alternative library if needed.
 
 ### MLflow
-- Tracking Server with the main PostgreSQL database as the backend and artifacts in MinIO (`s3://mlflow`).
-- Model Registry as the source of truth about which model version is in production (the `@champion` alias).
+- Tracking Server with the main PostgreSQL database as the backend and artifacts in MinIO (`s3://mlflow`); for experiment tracking only, whether it stays is open (ADR 0005).
+- Not the model registry: which version is in production is in the database (section 4.4).
 
 ### Storage
 - **Orthanc** — DICOM server (PACS) with DICOMweb; image source for the viewer.
 - **PostgreSQL** — metadata, predictions, corrections, users, MLflow metadata.
-- **File storage** (local FS or S3-compatible) — NIfTI, masks, dataset exports, MLflow artifacts.
+- **File storage** (local FS or S3-compatible) — NIfTI, masks, dataset exports, weights of published model versions, MLflow artifacts.
 
 ---
 
@@ -196,7 +193,7 @@ A prediction and its correction are two columns of the same row (`generated_*` a
 | Async tasks | Celery, Redis |
 | ML segmentation | nnU-Net v2 (possibly MONAI) |
 | NLP extraction | Bielik-7B (LM Studio → vLLM), regex, embeddings for few-shot selection |
-| MLOps | MLflow Tracking + Model Registry |
+| MLOps | model registry in PostgreSQL + MinIO (ADR 0005); MLflow Tracking |
 | DICOM conversion | pydicom, nibabel |
 | DICOM server (PACS) | Orthanc (DICOMweb) |
 | Database | PostgreSQL |
@@ -301,13 +298,43 @@ Open the app through the gateway – it serves the UI, the API and the images (D
 | **App** | **http://localhost:8080** |
 | Backend API – health | http://localhost:8080/api/health |
 | Backend API – studies | http://localhost:8080/api/studies |
+
+The gateway is the only service published on the host. If port `8080` is taken, change `GATEWAY_HOST_PORT` in `.env` (and keep `ORTHANC_PUBLIC_URL` in sync with it).
+
+The UI calls `/api` on its own origin (`VITE_API_URL` empty). Requests to `/dicom-web` are allowed by Django (`/api/auth/orthanc`, nginx `auth_request`) and the gateway logs in to Orthanc itself (`ORTHANC_GATEWAY_AUTH`), so the browser never gets the Orthanc credentials.
+
+Postgres, Redis, MinIO, Orthanc, MLflow, the backend and the Vite server are reachable only inside the docker network. To reach them directly while developing, publish them on this machine only (`127.0.0.1`):
+
+```bash
+cp docker-compose.dev-ports.yml docker-compose.override.yml   # git-ignored, read by docker compose on its own
+docker compose up -d
+```
+
+| Service (with the dev ports) | URL |
+|---|---|
 | Django admin | http://localhost:8000/admin/ |
 | MLflow UI | http://localhost:5000 |
 | Minio console | http://localhost:9001 |
+| Orthanc UI | http://localhost:8042/ui/app/ |
 
-If ports `5432`, `8000` or `8080` are already taken on your machine, change `POSTGRES_HOST_PORT` / `BACKEND_HOST_PORT` / `GATEWAY_HOST_PORT` in `.env` (and keep `ORTHANC_PUBLIC_URL` in sync with the gateway port).
+Change `POSTGRES_HOST_PORT` / `BACKEND_HOST_PORT` in `.env` if `5432` or `8000` is taken. Never use the dev ports on a server: they bypass the gateway and its login.
 
-The UI calls `/api` on its own origin (`VITE_API_URL` empty). Requests to `/dicom-web` are allowed by Django (`/api/auth/orthanc`, nginx `auth_request`) and the gateway logs in to Orthanc itself (`ORTHANC_GATEWAY_AUTH`), so the browser never gets the Orthanc credentials. The direct ports (`5173`, `8000`, `8042`) are for development only.
+Redis requires a password (`REDIS_PASSWORD`, repeated in `CELERY_BROKER_URL` and `CACHE_URL`) and Orthanc has one account (`ORTHANC_USER` / `ORTHANC_PASSWORD`, also as base64 in `ORTHANC_GATEWAY_AUTH`). Set your own values in `.env`; docker compose refuses to start without them.
+
+### Production
+
+On a server, add `docker-compose.prod.yml`:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile ml up -d --build   # + workers
+```
+
+- The gateway serves HTTPS on `GATEWAY_HTTPS_PORT` (443) and redirects HTTP (`GATEWAY_HTTP_PORT`, 80) to it. Put the hospital's certificate in `infra/gateway/certs/` as `tls.crt` and `tls.key` (git-ignored). Without them the gateway makes a 30-day self-signed certificate (a warning in its log), for a test only.
+- The frontend is built into the gateway image and served by nginx; the backend runs on gunicorn; no source code is mounted.
+- `DJANGO_PRODUCTION=1`: the backend and workers refuse to start with `DJANGO_DEBUG=1`, a short or default `DJANGO_SECRET_KEY` or the example passwords from `.env.example`; `seed_demo_data` does not run. Set `ORTHANC_PUBLIC_URL` and `CORS_ALLOWED_ORIGINS` to the `https://` address of the server.
+
+What it sets up and checks: [docs/cybersecurity.md](docs/cybersecurity.md).
 
 ### Orthanc
 
@@ -320,10 +347,10 @@ docker compose up -d orthanc
 
 | Service | URL |
 |---|---|
-| Orthanc UI (direct – dev only) | http://localhost:8042/ui/app/ |
+| Orthanc UI (dev ports only, see above) | http://localhost:8042/ui/app/ |
 | DICOMweb (through the gateway) | http://localhost:8080/dicom-web/studies |
 
-Local credentials: `orthanc` / `orthanc` (development only). DICOM C-STORE is available on port `4242` (AET `ORTHANC`).
+The login is `ORTHANC_USER` / `ORTHANC_PASSWORD` from `.env`, passed to Orthanc by `docker-compose.yml`. DICOM C-STORE listens on port `4242` (AET `ORTHANC`), published only with the dev ports.
 
 The backend treats Orthanc as an external service reached via `ORTHANC_URL` (from inside the Docker network) and builds viewer links with `ORTHANC_PUBLIC_URL` (as seen from the browser). If both `ORTHANC_USER` and `ORTHANC_PASSWORD` are set, the backend sends them as HTTP basic auth.
 
@@ -331,7 +358,7 @@ The backend treats Orthanc as an external service reached via `ORTHANC_URL` (fro
 
 ### Sample data (development)
 
-Orthanc starts empty. `infra/orthanc/load-test-study.sh` downloads one breast MRI from the public Duke Breast Cancer MRI collection (NCI Imaging Data Commons, CC BY-NC 4.0) into `data/duke` and uploads it to the local Orthanc only. It needs `uv` and the stack running:
+Orthanc starts empty. `infra/orthanc/load-test-study.sh` downloads one breast MRI from the public Duke Breast Cancer MRI collection (NCI Imaging Data Commons, CC BY-NC 4.0) into `data/duke` and uploads it to the local Orthanc only. It needs `uv`, the stack running and the dev ports (Orthanc on `localhost:8042`):
 
 ```bash
 infra/orthanc/load-test-study.sh                  # Breast_MRI_001
@@ -342,8 +369,8 @@ Duke has no subtraction series and no report, so those parts can't be tried on i
 
 ### Tests and checks
 
-Every pull request runs CI (`.github/workflows/ci.yml`): ruff, backend and extraction worker tests
-against Postgres, and the frontend lint and build. A PR can be merged only when the `ci-ok` check passes.
+Every pull request runs CI (`.github/workflows/ci.yml`): ruff, backend and worker tests (extraction,
+segmentation, training) against Postgres, and the frontend lint and build. A PR can be merged only when the `ci-ok` check passes.
 To run the same checks locally before opening a PR:
 
 ```bash
@@ -354,7 +381,10 @@ uv run pytest workers/extraction -p no:django         # extraction worker (CI al
 cd frontend && npm run lint && npm run build           # frontend
 ```
 
-Segmentation and training worker tests need torch/nnU-Net and are not run in CI.
+Segmentation and training worker tests need their worker requirements (`pip install -r workers/training/requirements.txt`;
+CI installs torch for CPU first): `pytest workers/segmentation workers/training`.
+
+Where tests live and how they are split into unit and integration: [`docs/testing.md`](docs/testing.md).
 
 ## Git workflow
 

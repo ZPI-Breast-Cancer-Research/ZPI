@@ -1,0 +1,23 @@
+# http-level settings of the gateway, the same in development and production
+# (included by default.conf.template and production.conf.template).
+
+# DICOMweb frames are addressed by study/series/instance UIDs and never change, so the browser may
+# keep them on disk: a study opened once opens again without the download, even after a reload.
+# Only for the logged-in browser (private) and for a day. Lists and metadata stay uncached, since a
+# study can still get new series (a mask) under the same URL.
+map $uri $dicom_cache_control {
+    ~/frames/  "private, max-age=86400, immutable";
+    default    "";
+}
+
+# Password guessing, per client address: the backend also throttles and locks logins, this stops a
+# flood before it reaches Django. Connections are capped so one address cannot hold them all; a
+# study in the viewer opens about a dozen at once.
+limit_req_zone $binary_remote_addr zone=password:10m rate=10r/m;
+limit_conn_zone $binary_remote_addr zone=per_address:10m;
+# The rest of the API, per client address: a screen sends a handful of requests and polls a few
+# more, far below this; a script flooding the API is held back. /api/auth/orthanc (asked for every
+# DICOM frame) is reached only from the gateway itself and is not counted.
+limit_req_zone $binary_remote_addr zone=api:10m rate=20r/s;
+limit_req_status 429;
+limit_conn_status 429;

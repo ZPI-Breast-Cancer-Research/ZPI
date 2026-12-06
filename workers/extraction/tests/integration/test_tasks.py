@@ -90,11 +90,11 @@ def test_the_result_goes_to_the_columns_of_its_step(monkeypatch, storage):
 
     # Assert
     row.refresh_from_db()
-    assert row.ocr_text == returned["text"] != ""
-    assert row.generated_report == returned["data"]
+    assert "Mammografia" in row.ocr_text
+    assert row.generated_report == extraction().model_dump(mode="json")
     assert row.attempts == returned["attempts"] == 1
-    assert row.llm_seconds == returned["llm_seconds"]
-    assert row.schema_version == returned["provenance"]["schema_version"]
+    assert row.llm_seconds == returned["llm_seconds"] is not None
+    assert row.schema_version != ""
     # a text report: no OCR step
     assert row.ocr_seconds is None
     assert row.page_rotations == []
@@ -206,7 +206,8 @@ def test_download_error_is_saved_as_failed(monkeypatch):
     row.refresh_from_db()
     assert row.status == StatusChoices.FAILED
     assert row.error == "OSError: MinIO unreachable"
-    assert returned["status"] == "error"
+    # the message stays in the row; the return value (logged by the worker) has only the type
+    assert returned == {"status": "error", "error": "OSError", "extraction_id": row.id}
     # failed before OCR: no step, no text
     assert (row.failed_step, row.ocr_text) == ("", "")
 
@@ -309,7 +310,7 @@ def test_unknown_row_is_skipped_without_extracting(monkeypatch, storage):
     assert storage == []
 
 
-def test_without_extraction_id_the_result_is_only_returned(monkeypatch, storage):
+def test_without_extraction_id_nothing_is_saved(monkeypatch, storage):
     # Arrange
     use_llm(monkeypatch, answer_json())
 
@@ -318,7 +319,7 @@ def test_without_extraction_id_the_result_is_only_returned(monkeypatch, storage)
 
     # Assert
     assert returned["status"] == "ok"
-    assert returned["source"] == "opis.txt"
+    assert returned["extraction_id"] is None
     assert ExtractionRow.objects.count() == 0
 
 

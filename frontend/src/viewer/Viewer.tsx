@@ -13,6 +13,7 @@ import {
 } from "@cornerstonejs/tools";
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useId,
   useImperativeHandle,
@@ -290,6 +291,12 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
   callbacks.current = { onEdit, onSeriesFound, onGridMatch, onWindow, onMaskInfo };
   // the mask as the model drew it, to tell which slices the radiologist changed
   const original = useRef<Uint8Array | null>(null);
+  // the model's mask for the 3D view of the corrections: its own SEG when the case brings one (a
+  // corrected mask opened again), else the mask as it was loaded, before this session's edits
+  const modelVoxels = useCallback(
+    () => (modelMask ? ((cache.getVolume(ids.model)?.voxelManager?.getCompleteScalarDataArray?.() as ArrayLike<number> | undefined) ?? null) : original.current),
+    [modelMask, ids],
+  );
   // where the planes open: the middle of the mask, once it is known
   const maskCenter = useRef<Types.Point3 | null>(null);
   // the mask split into lesions at its last recount, and the corners of every lesion's box for its frame
@@ -310,6 +317,8 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [shown, setShown] = useState<Series | null>(null);
+  // the volume of the series on screen, for the body outline in 3D
+  const [shownVolume, setShownVolume] = useState<string | null>(null);
   const [slices, setSlices] = useState<Record<Plane, { index: number; count: number }>>({
     axial: { index: 0, count: 0 },
     sagittal: { index: 0, count: 0 },
@@ -512,6 +521,7 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
     setProblem(null);
     setLoaded(false);
     setShown(null);
+    setShownVolume(null);
     setExtents({});
     if (!studyUid) {
       setProblem("no-study");
@@ -589,6 +599,7 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
       rendering.render();
       setWindowChanged(false);
       setShown(series);
+      setShownVolume(volume.volumeId);
     })().catch((error) => !cancelled && setProblem(error instanceof DicomWebError ? error.kind : "unavailable"));
 
     return () => {
@@ -1222,7 +1233,7 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
         );
       })}
 
-      {show3d && shown && showMask && <MaskView3D maskId={ids.mask} color={maskState === "confirmed" ? LIGHT : PINK} />}
+      {show3d && shown && showMask && <MaskView3D maskId={ids.mask} imageId={shownVolume} color={maskState === "confirmed" ? LIGHT : PINK} modelVoxels={modelVoxels} />}
 
       {(!shown || problem) && (
         <div className="viewer__status" role={problem ? "alert" : "status"}>

@@ -1,9 +1,10 @@
+# Only the gateway is published on the host. The other services are reached inside the docker
+# network; for direct access while developing see docker-compose.dev-ports.yml.
 services:
   postgres:
     image: postgres:16
     env_file: .env
     volumes: [pgdata:/var/lib/postgresql/data]
-    ports: ["${POSTGRES_HOST_PORT:-5432}:5432"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -12,9 +13,11 @@ services:
 
   redis:
     image: redis:7
-    ports: ["6379:6379"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env, see .env.example}
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\""]
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -24,7 +27,6 @@ services:
     env_file: .env
     command: server /data --console-address ":9001"
     volumes: [minio-data:/data]
-    ports: ["9000:9000", "9001:9001"]
     healthcheck:
       test: ["CMD", "mc", "ready", "local"]
       interval: 5s
@@ -42,14 +44,19 @@ services:
 
   orthanc:
     image: orthancteam/orthanc:26.9.1
+    environment:
+      # the only Orthanc account; the backend and the gateway log in with it
+      ORTHANC__REGISTERED_USERS: '{"${ORTHANC_USER:?set ORTHANC_USER in .env}": "${ORTHANC_PASSWORD:?set ORTHANC_PASSWORD in .env}"}'
     volumes:
       - ./infra/orthanc/orthanc.json:/etc/orthanc/orthanc.json:ro
       - orthanc-db:/var/lib/orthanc/db
-    ports: ["8042:8042", "4242:4242"]
 
   backend:
     build: ./backend
     env_file: .env
+    environment:
+      # login locks and throttle counts, shared by every backend process
+      CACHE_URL: ${CACHE_URL:?set CACHE_URL in .env, see .env.example}
     # Dev: auto-reload on code changes (the image default runs gunicorn).
     command: sh -c "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"
     # Orthanc is an external service reached via ORTHANC_URL – no depends_on on purpose.
@@ -59,7 +66,6 @@ services:
       redis:
         condition: service_healthy
     volumes: [./backend:/app/backend, ./data:/data]
-    ports: ["${BACKEND_HOST_PORT:-8000}:8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=5)"]
       interval: 10s
@@ -74,7 +80,6 @@ services:
       backend:
         condition: service_healthy
     volumes: [./frontend/src:/app/src]
-    ports: ["5173:5173"]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:5173').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
@@ -87,7 +92,9 @@ services:
     environment:
       ORTHANC_GATEWAY_AUTH: ${ORTHANC_GATEWAY_AUTH}
     depends_on: [backend, frontend, orthanc]
-    volumes: [./infra/gateway/default.conf.template:/etc/nginx/templates/default.conf.template:ro]
+    volumes:
+      - ./infra/gateway/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./infra/gateway/shared:/etc/nginx/templates/shared:ro
     ports: ["${GATEWAY_HOST_PORT:-8080}:80"]
 
   mlflow:
@@ -104,12 +111,13 @@ services:
         mlflow server --host 0.0.0.0 --port 5000
         --backend-store-uri postgresql://$${POSTGRES_USER}:$${POSTGRES_PASSWORD}@postgres:5432/$${POSTGRES_DB}
         --artifacts-destination s3://mlflow --serve-artifacts
-    ports: ["5000:5000"]
 
   worker-segmentation:
     build: {context: ., dockerfile: workers/segmentation/Dockerfile}
     profiles: ["ml"]
     env_file: .env
+    # load the model in use when the worker starts; not on the conversion worker (no GPU)
+    environment: {SEGMENTATION_PRELOAD: "1"}
     depends_on: [redis, postgres, minio, orthanc, mlflow]
     volumes: [./backend:/app/backend, ./workers:/app/workers, ./data:/data]
     deploy:

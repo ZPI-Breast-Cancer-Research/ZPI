@@ -136,7 +136,7 @@ def test_set_first_password_requires_login(api_client):
     )
 
     assert response.status_code == 400
-    assert response.data["detail"] == "Wymagany login i nowe hasło."
+    assert response.data["detail"] == "Wymagany login, hasło tymczasowe i nowe hasło."
 
 
 @pytest.mark.django_db
@@ -151,18 +151,20 @@ def test_set_first_password_requires_new_password(api_client):
 
 
 @pytest.mark.django_db
-def test_set_first_password_returns_404_for_unknown_user(api_client):
+def test_set_first_password_refuses_unknown_user(api_client):
     response = api_client.post(
         reverse("set-password"),
         {
             "login": "unknown",
+            "temporary": "TemporaryPassword123!",
             "password": "NewPassword123!",
         },
         format="json",
     )
 
-    assert response.status_code == 404
-    assert response.data["detail"] == "Użytkownik nie istnieje."
+    # the same answer as for a wrong temporary password, so logins cannot be guessed
+    assert response.status_code == 401
+    assert response.data["detail"] == "Niepoprawny login lub hasło tymczasowe."
 
 
 @pytest.mark.django_db
@@ -197,6 +199,7 @@ def test_set_first_password_returns_user_data(
         reverse("set-password"),
         {
             "login": first_login_user.username,
+            "temporary": "TemporaryPassword123!",
             "password": "NewPassword123!",
         },
         format="json",

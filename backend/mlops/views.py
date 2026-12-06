@@ -1,7 +1,6 @@
 from datetime import timedelta
 
 from audit.utils import record_audit
-from celery import current_app
 from django.conf import settings
 from django.db.models import Count, Q
 from django.db.models.functions import TruncWeek
@@ -17,13 +16,13 @@ from segmentation.models import SegmentationResult
 from segmentation.models import StatusChoices as SegStatus
 from users.permissions import require_permission
 
+from . import training_data, training_runs
 from .decisions import UNDECIDED, wrong_status
 from .extraction_versions import few_shot_report_ids
 from .models import ModelVersion, ModuleUsagePeriod
 
 VERIFIED = (SegStatus.APPROVED, SegStatus.CORRECTED)
-# retraining starts when enough corrections have piled up; override in settings.py
-RETRAIN_THRESHOLD = getattr(settings, "RETRAIN_THRESHOLD", 50)
+# the nightly window of retraining; the threshold is in training_runs
 RETRAIN_HOUR = getattr(settings, "RETRAIN_HOUR", 2)
 WEEKS = 8
 
@@ -99,23 +98,16 @@ def _weekly_corrected(db_versions):
     return result
 
 
-def _next_retraining(db_versions):
+def _next_retraining():
     """Corrections collected since the newest version was created, and the next nightly window."""
-    corrections = SegmentationResult.objects.filter(status=SegStatus.CORRECTED)
-    newest = db_versions.first()
-    if newest:
-        corrections = corrections.filter(
-            accepted_at__gte=timezone.localtime(newest.created_at).date()
-        )
-
     now = timezone.localtime()
     window = now.replace(hour=RETRAIN_HOUR, minute=0, second=0, microsecond=0)
     if window <= now:
         window += timedelta(days=1)
 
     return {
-        "corrections": corrections.count(),
-        "threshold": RETRAIN_THRESHOLD,
+        "corrections": training_runs.new_corrections(),
+        "threshold": training_runs.threshold(),
         "window": window.strftime("%Y-%m-%dT%H:%M"),
     }
 
@@ -131,10 +123,6 @@ def segmentation_overview(request):
     )
 
     prod_model = db_versions.filter(status=ModelVersion.StatusChoices.PRODUCTION).first()
-
-    candidate_model = db_versions.filter(status=ModelVersion.StatusChoices.CANDIDATE).first()
-
-    training_model = db_versions.filter(status=ModelVersion.StatusChoices.TRAINING).first()
 
     # the archived version that was in use last
     last_ended = (
@@ -170,33 +158,32 @@ def segmentation_overview(request):
         }
 
     # Dane potrzebne do określenia, czy można rozpocząć trening.
-    retraining = _next_retraining(db_versions)
-
-    can_start_training = (
-        retraining["corrections"] >= retraining["threshold"]
-        and training_model is None
-        and candidate_model is None
-    )
+    retraining = _next_retraining()
+    run = training_runs.active_run()  # also fails a run that stopped giving heartbeats
+    failed = training_runs.last_failed()
 
     training_data = {
         "corrections": retraining["corrections"],
         "threshold": retraining["threshold"],
         "window": retraining["window"],
-        "canStart": can_start_training,
-        "run": None,
+        "canStart": training_runs.refusal() is None,
+        "run": run
+        and {
+            "version": run.version,
+            "status": run.status,
+            "epoch": run.epoch,
+            "epochs": run.epochs,
+            "etaHours": training_runs.eta_hours(run),
+            "canStop": True,
+        },
+        # P2 2a: why the last run failed, until the next one starts
+        "lastFailure": failed
+        and {
+            "version": failed.version,
+            "at": _iso(failed.finished_at),
+            "error": failed.error,
+        },
     }
-
-    # Informacje o aktualnie trwającym treningu.
-    # Dokładne epoch/ETA wymagają pobrania danych z MLflow.
-    if training_model:
-        training_data["run"] = {
-            "version": training_model.version,
-            "epoch": None,
-            "epochs": None,
-            "etaHours": None,
-            # Brak implementacji zatrzymywania treningu w pokazanym backendzie.
-            "canStop": False,
-        }
 
     # Mapowanie statusów bazy na statusy oczekiwane przez frontend.
     def map_version_status(model):
@@ -465,12 +452,60 @@ def rollback_model(request, version):
 @api_view(["POST"])
 @require_permission(["proposeModels"])
 def start_training(request):
-    current_app.send_task("training.run", kwargs={"training_run_id": 1})
-
+    """A queued run of the segmentation model (ADR 0006); 409 with a code when it cannot start."""
+    try:
+        run = training_runs.start(request.user)
+    except training_runs.TrainingRefused as refused:
+        return Response(
+            {"code": refused.code, "detail": refused.detail}, status=status.HTTP_409_CONFLICT
+        )
     record_audit(
         request,
         kind="training_started",
-        object="v-new",
-        detail="Uruchomiono nocny trening na zgromadzonych poprawkach",
+        object=f"seg v{run.version}",
+        detail=f"Trening od wersji {run.base_version.version if run.base_version else '—'}",
     )
-    return Response(status=200)
+    return Response(
+        {"run": run.pk, "version": run.version, "status": run.status},
+        status=status.HTTP_202_ACCEPTED,
+    )
+
+
+@api_view(["POST"])
+@require_permission(["proposeModels"])
+def stop_training(request):
+    """Cancel the running training and its task; 409 when nothing runs."""
+    try:
+        run = training_runs.stop()
+    except training_runs.TrainingRefused as refused:
+        return Response(
+            {"code": refused.code, "detail": refused.detail}, status=status.HTTP_409_CONFLICT
+        )
+    record_audit(request, kind="training_stopped", object=f"seg v{run.version}")
+    return Response({"run": run.pk, "status": run.status}, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@require_permission(["proposeModels"])
+def exclude_study(request, study_id):
+    """Take a study out of retraining for good (ADR 0007); study_id is the Orthanc id.
+
+    Body {"reason": "..."}, required: it goes to the audit log. 409 when already excluded.
+    """
+    from patients.models import Study
+
+    study = get_object_or_404(Study, orthanc_path=study_id)
+    reason = str(request.data.get("reason") or "").strip()
+    if not reason:
+        return Response(
+            {"code": "reason_required", "detail": "Podaj powód wyłączenia badania."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    try:
+        training_data.exclude(study, request, reason)
+    except training_data.AlreadyExcluded:
+        return Response(
+            {"code": "already_excluded", "detail": "Badanie jest już wyłączone z treningu."},
+            status=status.HTTP_409_CONFLICT,
+        )
+    return Response({"study": study.orthanc_path, "trainingRole": study.training_role})

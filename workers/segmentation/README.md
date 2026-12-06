@@ -84,3 +84,21 @@ and manifest bytes.
 - `RescaleSlope` / `RescaleIntercept` handling has not been run on real data: the checked series do
   not have these tags.
 - The synthetic Plastimatch DICOMs (`CT`, `DERIVED`) do not pass the series filter.
+
+# Which model segments a study
+
+`segmentation.run` takes the model once per task (`_current_model` in `tasks.py`), so a study started
+on one version ends on it ([ADR 0005](../../docs/adr/0005-rejestr-wersji-modelu-segmentacji.md)):
+
+1. The `seg` version in `production` with a `weights_uri` (`s3://models/seg/<version>/`), read from
+   the database at every task. Its folder is downloaded once into `SEGMENTATION_MODEL_CACHE`
+   (`weights.py`): every file is checked against `weights_manifest.json` (size, then SHA-256) in a
+   temporary folder, which is renamed into place only when all match. A version without the manifest
+   is not loaded. `model.json` must have the version of the registry row.
+2. Without a published version: `SEGMENTATION_MODEL_DIR`, with a warning in the log.
+
+A process keeps only the model of the version in use; a promotion or a rollback loads the other one
+at the next task. `SEGMENTATION_PRELOAD=1` (set on `worker-segmentation` only, not on the conversion
+worker) loads it when the process starts; a failure there is only logged.
+
+Old versions stay in the cache until removed by hand.

@@ -332,3 +332,54 @@
 .report-card__preview {
   padding: 2px 14px 6px 70px;
 }
+
+/* upload of a study: pink like the rest of the app's primary accents */
+.upload {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.upload__bar {
+  height: 10px;
+  overflow: hidden;
+  background: var(--color-primary-tint);
+  border: 1px solid var(--color-primary-tint-strong);
+  border-radius: 999px;
+}
+
+.upload__bar i {
+  display: block;
+  height: 100%;
+  background: var(--color-primary);
+  border-radius: inherit;
+  transition: width 0.2s ease-out;
+}
+
+/* everything is sent and the server is still storing the study: the full bar pulses */
+.upload__bar--server i {
+  animation: upload-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes upload-pulse {
+  50% {
+    background: var(--color-primary-hover);
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .upload__bar i {
+    transition: none;
+  }
+
+  .upload__bar--server i {
+    animation: none;
+  }
+}
+
+.upload__note {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
