@@ -34,11 +34,12 @@
   line-height: 1.45;
 }
 
-/* block headings: a band like the report form's sections, its text in line with the block */
+/* block headings: a band like the report form's sections (in the light theme a rule), its text in line with the block */
 .models__sub {
   margin: 20px -14px 6px;
-  padding: 8px 14px;
-  background: var(--color-hover);
+  padding: 8px 14px 6px;
+  background: var(--color-block-band);
+  border-bottom: 2px solid var(--color-block-rule);
   color: var(--color-ink);
   font-size: 14.5px;
   font-weight: 600;
@@ -54,7 +55,7 @@
 
 /* "Propozycja" in a strip, pink as in the versions table */
 .models__tone {
-  color: var(--color-corrected);
+  color: var(--color-version-proposed-ink);
 }
 
 /* the version in use next to the proposed one, as wide as the band above so the names line up with its text */
@@ -69,7 +70,8 @@
 }
 
 .models__version--proposal {
-  background: var(--color-hover);
+  background: var(--color-proposal-ground);
+  box-shadow: inset 0 0 0 1px var(--color-proposal-edge);
 }
 
 .models__version-name {
@@ -77,11 +79,11 @@
   justify-content: space-between;
   align-items: baseline;
   padding: 10px 0 7px;
-  border-bottom: 3px solid var(--color-confirmed);
+  border-bottom: 3px solid var(--color-version-in-use);
 }
 
 .models__version--proposal .models__version-name {
-  border-bottom-color: var(--color-corrected);
+  border-bottom-color: var(--color-version-proposed);
 }
 
 .models__version-name b {
@@ -262,7 +264,7 @@
 }
 
 .models__agreement thead .models__in-use {
-  border-bottom: 3px solid var(--color-confirmed);
+  border-bottom: 3px solid var(--color-version-in-use);
   color: var(--color-ink);
 }
 
