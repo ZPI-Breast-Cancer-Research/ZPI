@@ -33,8 +33,15 @@ def read_manifest(manifest: Path) -> list[dict[str, str]]:
     return rows
 
 
-def prepare_dataset_dir(nnunet_raw: Path, overwrite: bool) -> Path:
-    dataset_dir = nnunet_raw / DATASET_DIRNAME
+def dataset_dirname(dataset_id: int = DATASET_ID, name: str = DATASET_NAME) -> str:
+    """Dataset501_DCE3: nnU-Net finds a dataset by this directory name."""
+    return f"Dataset{dataset_id:03d}_{name}"
+
+
+def prepare_dataset_dir(
+    nnunet_raw: Path, overwrite: bool, dataset_id: int = DATASET_ID, name: str = DATASET_NAME
+) -> Path:
+    dataset_dir = nnunet_raw / dataset_dirname(dataset_id, name)
     if dataset_dir.exists():
         if not overwrite:
             raise DatasetExistsError(f"{dataset_dir} already exists, use --overwrite to rebuild it")
@@ -83,9 +90,11 @@ def build_nnunet_dataset(
     nnunet_raw: Path,
     overwrite: bool = False,
     copy: bool = False,
+    dataset_id: int = DATASET_ID,
+    name: str = DATASET_NAME,
 ) -> tuple[Path, Counter[str]]:
     rows = read_manifest(manifest)
-    dataset_dir = prepare_dataset_dir(nnunet_raw, overwrite)
+    dataset_dir = prepare_dataset_dir(nnunet_raw, overwrite, dataset_id, name)
     for row in rows:
         place_case(source_root, row, dataset_dir, copy)
     counts = Counter(row["split"] for row in rows)

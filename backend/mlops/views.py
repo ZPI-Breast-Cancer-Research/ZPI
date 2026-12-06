@@ -4,6 +4,7 @@ from audit.utils import record_audit
 from django.conf import settings
 from django.db.models import Count, Q
 from django.db.models.functions import TruncWeek
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from extraction.models import ExtractionResult, SourceChoices
@@ -384,6 +385,15 @@ def extraction_overview(request):
 def _segmentation_version(version):
     """These endpoints act on segmentation; extraction can have the same version number."""
     return get_object_or_404(ModelVersion, module=ModelVersion.ModuleChoices.SEG, version=version)
+
+
+@api_view(["GET"])
+@require_permission(["viewModels"])
+def version_gate(request, version):
+    """The quality gate of a segmentation version (ADR 0009): its checks, or null when none was
+    computed (a version published by hand, or a run without a gate set)."""
+    # JsonResponse: DRF renders None as an empty body, the frontend expects null
+    return JsonResponse(_segmentation_version(version).gate, safe=False)
 
 
 @api_view(["POST"])

@@ -7,6 +7,7 @@ import type { GateCheck } from "./api";
 // "whole": counts and percentage points, not a 0–1 score
 const GATE_RULES: Record<string, { label: MessageKey; result: MessageKey; whole?: boolean }> = {
   dice_not_lower: { label: "models.gate.dice_not_lower", result: "models.gate.dice_not_lower.result" },
+  hospital_dice_not_lower: { label: "models.gate.hospital_dice_not_lower", result: "models.gate.hospital_dice_not_lower.result" },
   no_large_drop: { label: "models.gate.no_large_drop", result: "models.gate.no_large_drop.result" },
   no_field_drop: { label: "models.gate.no_field_drop", result: "models.gate.no_field_drop.result", whole: true },
   failed_not_more: { label: "models.gate.failed_not_more", result: "models.gate.failed_not_more.result", whole: true },

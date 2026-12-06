@@ -88,10 +88,14 @@ class ModelVersion(models.Model):
             "Set the version was trained on and its metrics were computed on; written by the worker"
         ),
     )
-    # Keys depend on the module (docs/database.md): seg: dice, iou, dice_small, volume_error_pct;
+    # Keys depend on the module (docs/database.md): seg: dice, hd95, iou, dice_small,
+    # volume_error_pct, hospital (ADR 0009: scores on the run's hospital test studies);
     # ocr: cer, word_error, worst_cer, mean_confidence, seconds_per_page; ext: field_accuracy, f1.
     metrics = models.JSONField(default=dict, blank=True)
     metrics_cases = models.PositiveIntegerField(null=True, blank=True)
+    # seg, ADR 0009: the quality gate of a fine-tuned version, [{rule, threshold, value, baseline,
+    # studyNumber, passed}] as the frontend's GateCheck; null: not computed
+    gate = models.JSONField(null=True, blank=True)
     mlflow_run_id = models.CharField(max_length=64, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

@@ -111,6 +111,26 @@ describe("an endpoint the backend doesn't have yet", () => {
   });
 });
 
+describe("the quality gate of a fine-tuned version", () => {
+  it("shows each condition, the hospital one too, and which failed", async () => {
+    server.use(
+      http.get("/api/models/:version/gate/", () =>
+        HttpResponse.json([
+          { rule: "dice_not_lower", threshold: 0.01, value: 0.61, baseline: 0.76, studyNumber: null, passed: false },
+          { rule: "hospital_dice_not_lower", threshold: 0.01, value: null, baseline: null, studyNumber: null, passed: null },
+          { rule: "no_large_drop", threshold: 0.1, value: null, baseline: null, studyNumber: null, passed: null },
+        ]),
+      ),
+    );
+    renderModels(admin);
+    const [restore] = await screen.findAllByRole("button", { name: t("models.use") });
+    await userEvent.click(restore);
+    expect(await screen.findByText(t("models.gate.title", { passed: 0, n: 3 }))).toBeInTheDocument();
+    expect(screen.getByText(t("models.gate.hospital_dice_not_lower", { threshold: "0,01" }), { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(t("models.gate.failed"))).toBeInTheDocument();
+  });
+});
+
 describe("an extraction version", () => {
   const draft = extraction.models.find((v) => v.status === "new")!;
   const candidate = {

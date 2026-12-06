@@ -278,3 +278,49 @@ def test_draft_and_proposal_can_be_promoted_and_rejected(authenticated_client, s
         response = authenticated_client.post(reverse(action, kwargs={"version": version}))
 
         assert response.status_code == status.HTTP_200_OK
+
+
+GATE = [
+    {"rule": "dice_not_lower", "threshold": 0.01, "value": 0.70, "baseline": 0.76,
+     "studyNumber": None, "passed": False},
+]  # fmt: skip
+
+
+@pytest.mark.django_db
+def test_the_gate_of_a_fine_tuned_version_is_returned(authenticated_client, candidate_model):
+    candidate_model.gate = GATE
+    candidate_model.save()
+
+    response = authenticated_client.get(
+        reverse("version-gate", kwargs={"version": candidate_model.version})
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == GATE
+
+
+@pytest.mark.django_db
+def test_a_version_without_a_gate_returns_null(authenticated_client, candidate_model):
+    response = authenticated_client.get(
+        reverse("version-gate", kwargs={"version": candidate_model.version})
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() is None
+
+
+@pytest.mark.django_db
+def test_a_version_rejected_by_the_gate_cannot_be_promoted(
+    authenticated_client, production_model, candidate_model
+):
+    candidate_model.status = ModelVersion.StatusChoices.REJECTED
+    candidate_model.gate = GATE
+    candidate_model.save()
+
+    response = authenticated_client.post(
+        reverse("promote-model", kwargs={"version": candidate_model.version})
+    )
+
+    assert response.status_code == status.HTTP_409_CONFLICT
+    production_model.refresh_from_db()
+    assert production_model.status == ModelVersion.StatusChoices.PRODUCTION

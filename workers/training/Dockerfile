@@ -14,6 +14,8 @@ RUN pip install --no-cache-dir -r backend/requirements.txt \
 
 COPY backend backend
 COPY workers/__init__.py workers/
+# the export converts DICOM like the segmentation worker; nnU-Net finds the trainers there
+COPY workers/segmentation workers/segmentation
 COPY workers/training workers/training
 
 CMD ["celery", "-A", "config", "worker", "-Q", "training", "-I", "workers.training.tasks", "--concurrency=1", "--loglevel=info"]
