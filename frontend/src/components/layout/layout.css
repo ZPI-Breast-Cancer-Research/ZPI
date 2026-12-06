@@ -63,8 +63,9 @@
   font-weight: 400;
 }
 
+/* a proposal waits: pink, like the proposal itself */
 .tabs__state--waiting {
-  color: var(--color-warning);
+  color: var(--color-corrected);
 }
 
 .tabs__state--running {
