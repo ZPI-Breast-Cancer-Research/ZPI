@@ -77,6 +77,8 @@ const FRAME_MIN_PX = 24;
 const FRAME_HIDE_SHARE = 0.4;
 // only a band just outside the frame takes clicks, so the brush keeps the inside
 const FRAME_HIT_PX = 10;
+// slices before and after a lesion that still show its frame, faded
+const FRAME_NEAR_SLICES = 2;
 // after zooming to it the mask fills about this share of the view
 const MASK_SHARE = 0.4;
 
@@ -87,9 +89,10 @@ interface Rect {
   h: number;
 }
 
-// a frame on screen; off when the slice on screen misses its lesion
+// a frame on screen; off when the slice on screen misses its lesion, by `away` slices
 interface Frame extends Rect {
   on: boolean;
+  away: number;
 }
 
 type Problem = DicomWebError["kind"] | "no-study";
@@ -213,6 +216,7 @@ function project(viewport: Types.IViewport, corners: Types.Point3[]): Rect {
 function drawFrame(group: SVGGElement, frame: Frame) {
   group.querySelectorAll("rect").forEach((el) => drawRect(el, frame));
   group.classList.toggle("viewer__frame-group--off", !frame.on);
+  group.classList.toggle("viewer__frame-group--far", frame.away > 1);
 }
 
 function drawRect(el: SVGRectElement, rect: Rect) {
@@ -916,10 +920,18 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
     const w = Math.max(box.w + 2 * margin, FRAME_MIN_PX);
     const h = Math.max(box.h + 2 * margin, FRAME_MIN_PX);
     if (Math.max(w / width, h / height) > FRAME_HIDE_SHARE) return null;
-    // the slice on screen cuts the lesion's box
+    // the slice on screen cuts the lesion's box, or lies a few slices off it
     const depths = corners.map((corner) => [0, 1, 2].reduce((sum, a) => sum + (corner[a] - camera.focalPoint![a]) * camera.viewPlaneNormal![a], 0));
     const on = Math.min(...depths) <= 0 && Math.max(...depths) >= 0;
-    return { x: box.x - (w - box.w) / 2, y: box.y - (h - box.h) / 2, w, h, on };
+    let away = 0;
+    if (!on) {
+      const labelmap = cache.getVolume(ids.mask);
+      const spacing = labelmap ? csUtils.getSpacingInNormalDirection(labelmap, camera.viewPlaneNormal!) : 0;
+      // the box ends half a slice past the lesion's last slice
+      away = Math.round(Math.min(...depths.map(Math.abs)) / spacing + 0.5);
+      if (!spacing || away > FRAME_NEAR_SLICES) return null;
+    }
+    return { x: box.x - (w - box.w) / 2, y: box.y - (h - box.h) / 2, w, h, on, away };
   }
 
   function drawOutline(planes = PLANES) {

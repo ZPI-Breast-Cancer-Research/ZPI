@@ -57,6 +57,15 @@
 
   --color-table-head: var(--color-island);
 
+  /* Models: block headings and a version in use next to a proposed one */
+  --color-block-band: var(--color-hover);
+  --color-block-rule: transparent;
+  --color-proposal-ground: var(--color-hover);
+  --color-proposal-edge: transparent;
+  --color-version-in-use: var(--color-confirmed);
+  --color-version-proposed: var(--color-corrected);
+  --color-version-proposed-ink: var(--color-corrected);
+
   /* older names */
   --color-ground: var(--color-island);
   --color-side: var(--color-base);
@@ -116,6 +125,13 @@
 
   --color-ground: var(--color-island);
   --color-table-head: var(--color-strip);
+  --color-block-band: transparent;
+  --color-block-rule: var(--color-rule-strong);
+  --color-proposal-ground: #eef1f6;
+  --color-proposal-edge: var(--color-line);
+  --color-version-in-use: #4fb08f;
+  --color-version-proposed: #ec6f98;
+  --color-version-proposed-ink: #c03d6c;
   --color-side: var(--color-base);
   --color-strip-border: transparent;
 
@@ -148,5 +164,7 @@
   --strip-height: 42px;
   --radius: 4px;
   --island-gap: 6px;
+  /* a screen's islands keep a little more air from the window's sides */
+  --page-side: 10px;
   --app-min-width: 1280px;
 }

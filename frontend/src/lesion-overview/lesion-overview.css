@@ -4,7 +4,7 @@
   gap: var(--island-gap);
   height: 100%;
   min-height: 0;
-  padding: var(--island-gap);
+  padding: var(--island-gap) var(--page-side);
 }
 
 .history {

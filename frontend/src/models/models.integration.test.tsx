@@ -40,13 +40,13 @@ function renderModels(user: User, { route = "/modele", withProposal = false } = 
 describe("ModelsPage", () => {
   it("shows the segmentation version in use and says training runs", async () => {
     renderModels(researcher);
-    expect(await screen.findByText(t("models.inUse.title", { v: segmentation.inUse.version }))).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: t("models.inUse.title", { v: segmentation.inUse.version }) })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: new RegExp(t("models.trainingNow")) })).toBeInTheDocument();
   });
 
   it("reads the extraction model the backend sends today", async () => {
     renderModels(researcher, { route: "/modele/ekstrakcja" });
-    expect(await screen.findByText(t("models.ext.inUse", { v: extraction.version, model: extraction.llmModel }))).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: t("models.ext.inUse", { v: extraction.version, model: extraction.llmModel }) })).toBeInTheDocument();
   });
 
   it("says when the models can't be loaded", async () => {

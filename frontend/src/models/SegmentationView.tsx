@@ -5,7 +5,7 @@ import { useAuth, useCan } from "../auth/AuthProvider";
 import Panel from "../components/layout/Panel";
 import Select from "../components/Select";
 import { EmptyState } from "../components/State";
-import { formatDate, formatMetric, formatOneDecimal, formatPercent } from "../format";
+import { formatDate, formatDecimal, formatMetric, formatNumber, formatOneDecimal, formatPercent } from "../format";
 import { t, type MessageKey } from "../i18n";
 import type { ModelVersion, Proposal, SegmentationOverview, ValidationMetrics } from "./api";
 import { fetchGate } from "./api";
@@ -13,6 +13,7 @@ import ChangeDialog from "./ChangeDialog";
 import GateList from "./GateList";
 import ProposalActions from "./ProposalActions";
 import { useModelActions } from "./useModelActions";
+import VersionColumns, { step, toned } from "./VersionColumns";
 
 const STATUS_CLASS: Record<ModelVersion["status"], string> = {
   training: "status status--running",
@@ -54,40 +55,37 @@ function signedMl(value: number | null): string {
   return `${value > 0 ? "+" : ""}${formatOneDecimal(value)} ml`;
 }
 
-function MetricsTable({ current, next }: { current: ModelVersion | undefined; next: ModelVersion | undefined }) {
+// step: how a difference reads, when not like the value
+const METRICS: { label: MessageKey; value: (m: ValidationMetrics) => number | null; format: (n: number) => string; step?: (n: number) => string }[] = [
+  { label: "models.metric.dice", value: (m) => m.dice, format: formatDecimal },
+  { label: "models.metric.iou", value: (m) => m.iou, format: formatDecimal },
+  { label: "models.metric.hd95", value: (m) => m.hd95, format: (n) => `${formatOneDecimal(n)} mm` },
+  { label: "models.metric.diceSmall", value: (m) => m.diceSmall, format: formatDecimal },
+  { label: "models.metric.volumeError", value: (m) => m.volumeErrorPct, format: (n) => `${formatNumber(n)}%`, step: (n) => `${formatNumber(n)} pp` },
+];
+
+function MetricsBlock({ current, next }: { current: ModelVersion | undefined; next: ModelVersion | undefined }) {
   const metrics: ValidationMetrics | null = next?.metrics ?? current?.metrics ?? null;
-  const rows: { label: MessageKey; value: (m: ValidationMetrics) => string }[] = [
-    { label: "models.metric.diceIou", value: (m) => pair(m.dice, m.iou) },
-    { label: "models.metric.hd95", value: (m) => mm(m.hd95) },
-    { label: "models.metric.diceSmall", value: (m) => formatMetric(m.diceSmall) },
-    { label: "models.metric.volumeError", value: (m) => (m.volumeErrorPct === null ? "—" : `${m.volumeErrorPct}%`) },
-  ];
-  if (!metrics) return <p className="models__empty">{t("models.metrics.pending")}</p>;
+  const set = metrics && [metrics.set && t(`models.set.${metrics.set}`), metrics.cases !== null && t("models.cases.count", { n: metrics.cases })].filter(Boolean).join(" · ");
+  const value = (v: ModelVersion | undefined, metric: (typeof METRICS)[number]) => (v?.metrics ? metric.value(v.metrics) : null);
   return (
-    <table className="kv">
-      <thead>
-        <tr>
-          <th>
-            {[metrics.set && t(`models.set.${metrics.set}`), metrics.cases !== null && t("models.cases.count", { n: metrics.cases })].filter(Boolean).join(" · ")}
-          </th>
-          {current && (
-            <th className="cell-right">
-              {current.version} ({t("models.inUse.short")})
-            </th>
-          )}
-          {next && <th className="cell-right">{next.version}</th>}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.label}>
-            <th>{t(row.label)}</th>
-            {current && <td className="cell-right">{current.metrics ? row.value(current.metrics) : "—"}</td>}
-            {next && <td className="cell-right cell-strong">{next.metrics ? row.value(next.metrics) : "—"}</td>}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <>
+      <h3 className="models__sub">{set || t("models.metrics")}</h3>
+      {!metrics || !next ? (
+        <p className="models__empty">{t("models.metrics.pending")}</p>
+      ) : (
+        <VersionColumns
+          inUse={current?.version ?? null}
+          proposed={next.version}
+          rows={METRICS.map((metric) => {
+            const before = value(current, metric);
+            const after = value(next, metric);
+            const show = (n: number | null) => (n === null ? "—" : metric.format(n));
+            return { label: t(metric.label), inUse: show(before), proposed: show(after), step: step(before, after, metric.step ?? metric.format) };
+          })}
+        />
+      )}
+    </>
   );
 }
 
@@ -105,23 +103,23 @@ function ProposalPanel({ proposal, versions }: { proposal: Proposal; versions: M
 
   return (
     <Panel
-      title={t(proposal.restore ? "models.proposal.restoreTitle" : "models.proposal.title", { v: proposal.version, old: proposal.replaces })}
+      title={toned(t(proposal.restore ? "models.proposal.restoreTitle" : "models.proposal.title", { v: proposal.version, old: proposal.replaces }))}
       aux={`${mine ? t("models.proposal.mine") : `${proposal.author.name} (${t(`role.${proposal.author.role}`)})`} · ${formatDate(proposal.at)}`}
     >
       <div className="models__two">
         <div className="models__pad">
-          <GateList gate={proposal.gate} />
-          {trained && (
-            <>
-              <p className="models__label">{t("models.proposal.training")}</p>
-              <p>{trained}</p>
-            </>
-          )}
-          <p className="models__label">{t("models.proposal.reason")}</p>
-          <blockquote className="models__quote">{proposal.reason}</blockquote>
+          <MetricsBlock current={versions.find((v) => v.version === proposal.replaces)} next={versions.find((v) => v.version === proposal.version)} />
         </div>
         <div className="models__pad">
-          <MetricsTable current={versions.find((v) => v.version === proposal.replaces)} next={versions.find((v) => v.version === proposal.version)} />
+          <GateList gate={proposal.gate} heading />
+          {trained && (
+            <>
+              <h3 className="models__sub">{t("models.proposal.training")}</h3>
+              <p className="models__text">{trained}</p>
+            </>
+          )}
+          <h3 className="models__sub">{t("models.proposal.reason")}</h3>
+          <blockquote className="models__quote">{proposal.reason}</blockquote>
         </div>
       </div>
       <ProposalActions
@@ -172,11 +170,12 @@ function InUsePanel({ data }: { data: SegmentationOverview }) {
     >
       <div className="models__two">
         <div className="models__pad">
-          <table className="kv">
+          <h3 className="models__sub">{t("models.agreement")}</h3>
+          <table className="kv models__agreement">
             <thead>
               <tr>
-                <th>{t("models.agreement")}</th>
-                <th className="cell-right">
+                <th />
+                <th className="cell-right models__in-use">
                   {inUse.version} ({t("models.inUse.short")})
                 </th>
                 {others.length > 0 && (
@@ -201,8 +200,8 @@ function InUsePanel({ data }: { data: SegmentationOverview }) {
               {rows.map((row) => (
                 <tr key={row.label}>
                   <th>{t(row.label)}</th>
-                  <td className="cell-right cell-strong">{current ? row.value(current) : "—"}</td>
-                  {others.length > 0 && <td className="cell-right">{other ? row.value(other) : ""}</td>}
+                  <td className="cell-right models__in-use">{current ? row.value(current) : "—"}</td>
+                  {others.length > 0 && <td className="cell-right models__compared">{other ? row.value(other) : ""}</td>}
                 </tr>
               ))}
             </tbody>
@@ -210,11 +209,12 @@ function InUsePanel({ data }: { data: SegmentationOverview }) {
           {current?.agreement?.dice == null && <p className="note">{t("models.agreement.pending")}</p>}
         </div>
         <div className="models__pad">
+          <h3 className="models__sub">{t("models.weakest", { v: inUse.version })}</h3>
           {inUse.weakest?.length ? (
             <table className="kv">
               <thead>
                 <tr>
-                  <th>{t("models.weakest", { v: inUse.version })}</th>
+                  <th />
                   <th className="cell-right">{t("models.weakest.dice")}</th>
                 </tr>
               </thead>
@@ -226,7 +226,14 @@ function InUsePanel({ data }: { data: SegmentationOverview }) {
                         {t("models.weakest.study", { n: c.studyNumber })}
                       </Link>
                     </th>
-                    <td className="cell-right">{formatMetric(c.dice)}</td>
+                    <td className="cell-right">
+                      <span className="models__dice">
+                        <i>
+                          <b style={{ width: `${Math.min(Math.max(c.dice, 0), 1) * 100}%` }} />
+                        </i>
+                        {formatMetric(c.dice)}
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>

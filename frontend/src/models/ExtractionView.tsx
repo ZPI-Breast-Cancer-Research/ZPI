@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useAuth, useCan } from "../auth/AuthProvider";
 import Panel from "../components/layout/Panel";
 import { EmptyState } from "../components/State";
-import { formatDate, formatMetric, formatPercent } from "../format";
+import { formatDate, formatDecimal, formatMetric, formatPercent } from "../format";
 import { t } from "../i18n";
 import { anyFieldLabel } from "../review/fields";
 import ChangeDialog from "./ChangeDialog";
@@ -13,6 +13,7 @@ import FewShotDialog from "./FewShotDialog";
 import GateList from "./GateList";
 import ProposalActions from "./ProposalActions";
 import { useExtractionActions } from "./useExtractionActions";
+import VersionColumns, { step, toned } from "./VersionColumns";
 
 const STATUS_CLASS: Record<ExtractionVersion["status"], string> = {
   training: "status status--running",
@@ -30,11 +31,8 @@ function periods(v: ExtractionVersion): string {
 
 const yesNo = (value: boolean) => t(value ? "models.ext.yes" : "models.ext.no");
 
-// "old → new", or the value and "bez zmian" when the proposal keeps it
-function change(current: string | undefined, next: string): string {
-  if (current === undefined) return next || "—";
-  return current === next ? `${next || "—"} (${t("models.ext.same")})` : `${current || "—"} → ${next || "—"}`;
-}
+// a part the proposal keeps as it is
+const same = <T,>(current: T | undefined, next: T) => (current === next ? t("models.ext.same") : null);
 
 function ProposalPanel({ proposal }: { proposal: ExtractionProposal }) {
   const actions = useExtractionActions();
@@ -45,64 +43,53 @@ function ProposalPanel({ proposal }: { proposal: ExtractionProposal }) {
 
   return (
     <Panel
-      title={
+      title={toned(
         next.restore && replaces
           ? t("models.proposal.restoreTitle", { v: next.version, old: replaces.version })
-          : t("models.ext.proposal", { v: next.version })
-      }
+          : t("models.ext.proposal", { v: next.version }),
+      )}
       aux={[mine ? t("models.proposal.mine") : proposal.author.name, proposal.at && formatDate(proposal.at)].filter(Boolean).join(" · ")}
     >
       <div className="models__two">
         <div className="models__pad">
-          <table className="kv">
-            <tbody>
-              <tr>
-                <th>{t("models.ext.llm")}</th>
-                <td className="cell-right">{change(replaces?.llmModel, next.llmModel)}</td>
-              </tr>
-              <tr>
-                <th>{t("models.ext.structured")}</th>
-                <td className="cell-right">{change(replaces ? yesNo(replaces.structuredOutput) : undefined, yesNo(next.structuredOutput))}</td>
-              </tr>
-              <tr>
-                <th>{t("models.ext.fewShot")}</th>
-                <td className="cell-right">
-                  {replaces ? `${replaces.examples} → ${next.examples}` : next.examples}
-                  {" · "}
-                  <button type="button" className="link" onClick={() => setExamples(true)}>
-                    {t("models.ext.examples")}
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <p className="models__label">{t("models.proposal.reason")}</p>
-          <blockquote className="models__quote">{proposal.reason}</blockquote>
-          <GateList gate={null} />
+          <h3 className="models__sub">{t("models.ext.compare")}</h3>
+          <VersionColumns
+            inUse={replaces?.version ?? null}
+            proposed={next.version}
+            rows={[
+              { label: t("models.ext.llm"), inUse: replaces?.llmModel || "—", proposed: next.llmModel || "—", step: same(replaces?.llmModel, next.llmModel) },
+              {
+                label: t("models.ext.structured"),
+                inUse: replaces ? yesNo(replaces.structuredOutput) : "—",
+                proposed: yesNo(next.structuredOutput),
+                step: same(replaces?.structuredOutput, next.structuredOutput),
+              },
+              {
+                label: t("models.ext.fewShot"),
+                inUse: replaces?.examples ?? "—",
+                proposed: (
+                  <>
+                    {next.examples}
+                    {" · "}
+                    <button type="button" className="link" onClick={() => setExamples(true)}>
+                      {t("models.ext.examples")}
+                    </button>
+                  </>
+                ),
+              },
+              {
+                label: t("models.ext.f1"),
+                inUse: formatMetric(replaces?.f1 ?? null),
+                proposed: formatMetric(next.f1),
+                step: step(replaces?.f1 ?? null, next.f1, formatDecimal),
+              },
+            ]}
+          />
         </div>
         <div className="models__pad">
-          {next.f1 !== null || replaces?.f1 != null ? (
-            <table className="kv">
-              <thead>
-                <tr>
-                  <th />
-                  <th className="cell-right">
-                    {replaces?.version ?? "—"} ({t("models.inUse.short")})
-                  </th>
-                  <th className="cell-right">{next.version}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th>{t("models.ext.f1")}</th>
-                  <td className="cell-right">{formatMetric(replaces?.f1 ?? null)}</td>
-                  <td className="cell-right cell-strong">{formatMetric(next.f1)}</td>
-                </tr>
-              </tbody>
-            </table>
-          ) : (
-            <p className="models__empty">{t("models.metrics.pending")}</p>
-          )}
+          <GateList gate={null} heading />
+          <h3 className="models__sub">{t("models.proposal.reason")}</h3>
+          <blockquote className="models__quote">{proposal.reason}</blockquote>
         </div>
       </div>
       <ProposalActions
@@ -135,10 +122,11 @@ function InUsePanel({ data }: { data: ExtractionOverview }) {
     >
       <div className="models__two">
         <div className="models__pad">
+          <h3 className="models__sub">{t("models.ext.fields")}</h3>
           <table className="kv">
             <thead>
               <tr>
-                <th>{t("models.ext.field")}</th>
+                <th />
                 <th className="cell-right">{data.testReports !== null ? t("models.ext.accuracyOn", { n: data.testReports }) : t("models.ext.accuracy")}</th>
                 <th className="cell-right">{t("models.ext.correctedShare")}</th>
               </tr>
@@ -155,6 +143,7 @@ function InUsePanel({ data }: { data: ExtractionOverview }) {
           </table>
         </div>
         <div className="models__pad">
+          <h3 className="models__sub">{t("models.ext.reports")}</h3>
           <table className="kv">
             <tbody>
               {rows.map(([name, value]) => (

@@ -19,7 +19,7 @@
   display: flex;
   align-items: flex-end;
   gap: 4px;
-  padding: 8px var(--island-gap) 0;
+  padding: 8px var(--page-side) 0;
 }
 
 /* folder tabs: the active one is lit, with a pink top edge, and runs into the first panel's header */
@@ -63,8 +63,9 @@
   font-weight: 400;
 }
 
+/* a proposal waits: pink, like the proposal itself */
 .tabs__state--waiting {
-  color: var(--color-warning);
+  color: var(--color-version-proposed-ink);
 }
 
 .tabs__state--running {
@@ -79,7 +80,7 @@
 /* a whole-page state (loading, empty, no access) sits in one island like the content would */
 .page__body > .state {
   min-height: calc(100% - 2 * var(--island-gap));
-  margin: var(--island-gap);
+  margin: var(--island-gap) var(--page-side);
   padding-top: 64px;
   background: var(--color-island);
   border-radius: var(--radius);
