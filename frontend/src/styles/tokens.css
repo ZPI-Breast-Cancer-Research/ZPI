@@ -148,5 +148,7 @@
   --strip-height: 42px;
   --radius: 4px;
   --island-gap: 6px;
+  /* a screen's islands keep a little more air from the window's sides */
+  --page-side: 10px;
   --app-min-width: 1280px;
 }
