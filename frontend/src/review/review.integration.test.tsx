@@ -72,6 +72,7 @@ const paths = (sent: { path: string }[]) => sent.map((s) => s.path.replace(`${ba
 const confirmEverything = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await button(t("study.confirm")));
   await user.click(await button(t("review.confirmLesion", { n: 1 })));
+  await user.click(await button(t("conclusion.confirm")));
 };
 
 beforeEach(() => {
@@ -194,7 +195,8 @@ describe("verifying a case", () => {
     const sent = backend();
     const user = userEvent.setup();
     renderReview();
-    const field = await screen.findByLabelText(t("row.recommendation"));
+    await user.click(await screen.findByText(t("row.recommendation")));
+    const field = screen.getByLabelText(t("row.recommendation"));
     await user.clear(field);
     await user.type(field, "kontrola za 6 miesięcy{Enter}");
     await confirmEverything(user);
@@ -206,6 +208,17 @@ describe("verifying a case", () => {
     expect(body.fields["wniosek.birads"]).toBe("confirmed");
   });
 
+  it("shows a waiting field as text and opens it on a click", async () => {
+    backend();
+    const user = userEvent.setup();
+    renderReview();
+    const value = await screen.findByText("biopsja");
+    expect(screen.queryByLabelText(t("row.recommendation"))).not.toBeInTheDocument();
+
+    await user.click(value);
+    expect(screen.getByLabelText(t("row.recommendation"))).toHaveFocus();
+  });
+
   it("takes the form back when a confirmed lesion waits again", async () => {
     const sent = backend();
     const user = userEvent.setup();
@@ -213,9 +226,81 @@ describe("verifying a case", () => {
     await confirmEverything(user);
     await waitFor(() => expect(paths(sent)).toEqual(["approve-form"]));
 
-    await user.click(await button(t("review.unconfirmLesion")));
+    await user.click(screen.getByTitle(t("review.unconfirmLesionTitle")));
     await waitFor(() => expect(paths(sent)).toEqual(["approve-form", "unapprove-form"]));
     expect(await button(t("review.confirmLesion", { n: 1 }))).toBeInTheDocument();
+  });
+});
+
+describe("folding the form", () => {
+  const band = (title: string) => screen.findByRole("button", { name: new RegExp(`^${title}`) });
+
+  it("folds a section and opens it again", async () => {
+    backend();
+    const user = userEvent.setup();
+    renderReview();
+    const conclusion = await band(t("row.section.conclusion"));
+    expect(screen.getByText(t("row.recommendation"))).toBeInTheDocument();
+
+    await user.click(conclusion);
+    expect(conclusion).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText(t("row.recommendation"))).not.toBeInTheDocument();
+
+    await user.click(conclusion);
+    expect(screen.getByText(t("row.recommendation"))).toBeInTheDocument();
+  });
+
+  it("opens a folded section when the waiting fields are shown", async () => {
+    backend();
+    const user = userEvent.setup();
+    renderReview();
+    const breasts = await band(t("row.section.breasts"));
+    await user.click(breasts);
+    expect(breasts).toHaveAttribute("aria-expanded", "false");
+
+    const many = new RegExp(t("review.missing.manyFields", { n: 999 }).replace("999", "\\d+"));
+    await user.click(screen.getByRole("button", { name: many }));
+    await waitFor(() => expect(breasts).toHaveAttribute("aria-expanded", "true"));
+  });
+
+  it("keeps a part open once it is confirmed", async () => {
+    backend();
+    const user = userEvent.setup();
+    renderReview();
+    await user.click(await button(t("study.confirm")));
+    expect(await band(t("row.section.case"))).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: new RegExp(`^${t("row.section.breasts")}`) })).toBeInTheDocument();
+  });
+
+  it("shows a report without lesions as a part with nothing to check", async () => {
+    backend({ report: caseReport({ ...report(), zmiany: [] }) });
+    renderReview();
+    expect(await band(t("review.lesions"))).toHaveTextContent(t("review.lesions.none"));
+    expect(screen.getByText(t("review.original.noLesions"))).toBeInTheDocument();
+  });
+
+  it("folds the lesion with its confirm button", async () => {
+    backend();
+    const user = userEvent.setup();
+    renderReview();
+    const strip = await band(t("row.section.lesion", { n: 1 }));
+    await user.click(strip);
+    expect(strip).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: t("review.confirmLesion", { n: 1 }) })).not.toBeInTheDocument();
+  });
+
+  it("opens the next lesion from the arrow", async () => {
+    const two = report();
+    two.zmiany.push(lesion({ id: 2, strona: "lewa" }));
+    backend({ report: caseReport(two) });
+    const user = userEvent.setup();
+    renderReview();
+    await user.click(await band(t("review.lesion.of", { n: 1, total: 2 })));
+
+    await user.click(screen.getByRole("button", { name: t("review.lesion.next") }));
+    expect(await band(t("review.lesion.of", { n: 2, total: 2 }))).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: t("review.confirmLesion", { n: 2 }) })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t("review.lesion.next") })).toBeDisabled();
   });
 });
 
@@ -240,7 +325,7 @@ describe("drafts", () => {
     await waitFor(() => expect(saveDraft).toHaveBeenCalled(), { timeout: 2000 });
     const [owner, id, draft] = vi.mocked(saveDraft).mock.lastCall!;
     expect([owner, id]).toEqual([radiologist.login, studyId]);
-    expect(draft.answers?.confirmed).toContain("wniosek.birads");
+    expect(draft.answers?.confirmed).toContain("piersi.lewa.budowa");
   });
 });
 

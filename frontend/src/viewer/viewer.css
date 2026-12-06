@@ -213,10 +213,27 @@
   height: 100%;
 }
 
-.viewer__outline {
-  stroke-width: 1.5;
+/* the mask's line on a dark casing */
+.viewer__outline path {
   stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.viewer__outline-casing {
+  fill: none;
+  stroke: var(--color-image-mask-casing);
+  stroke-width: 4;
+}
+
+.viewer__outline-line {
+  stroke-width: 2.4;
   fill-rule: evenodd;
+}
+
+/* voxel edges meet at right angles */
+.viewer__outline--voxels path {
+  stroke-linejoin: miter;
+  stroke-linecap: square;
 }
 
 .viewer__frame {
@@ -225,8 +242,21 @@
   stroke-width: 1.2;
 }
 
-.viewer__frame--off {
-  opacity: 0.45;
+.viewer__frame-casing {
+  fill: none;
+  stroke: none;
+  stroke-width: 3.4;
+}
+
+/* on a slice that misses its lesion */
+.viewer__frame-group--off .viewer__frame {
+  fill: none;
+  stroke: var(--color-image-frame-off);
+  stroke-width: 1.4;
+}
+
+.viewer__frame-group--off .viewer__frame-casing {
+  stroke: var(--color-image-frame-casing);
 }
 
 .viewer__frames g:is(:hover, .viewer__frame-group--hover) .viewer__frame {

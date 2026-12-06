@@ -33,9 +33,11 @@ import { paintSeg } from "./dicomSeg";
 import { DicomWebError, findSeries, segSourceImageIds, seriesImageIds } from "./dicomweb";
 import type { Layout } from "./layout";
 import MaskView3D from "./MaskView3D";
-import { applyPatch, axisAlong, interpolateMask, maskExtent, maskLesions, maskPatch, restoreSlice, type Box, type Extent, type Lesion, type MaskPatch } from "./maskTools";
-import { layerLoops } from "./outline";
-import { exportSeg, naturalizedHeader, SegExportError } from "./segExport";import SliceStrip from "./SliceStrip";
+import { applyPatch, axisAlong, interpolateMask, labelmapLayers, maskExtent, maskLesions, maskPatch, restoreSlice, type Box, type Extent, type Lesion, type MaskPatch } from "./maskTools";
+import { layerEdges, layerLoops, type VoxelAt } from "./outline";
+import { afterQuiet } from "./quiet";
+import { exportSeg, naturalizedHeader, SegExportError } from "./segExport";
+import SliceStrip from "./SliceStrip";
 import type { BrushShape, MaskState, Plane, Series, SegRef, Tool } from "./types";
 import "./viewer.css";
 
@@ -174,6 +176,13 @@ async function addMask(segmentationId: string, volume: Types.IImageVolume, seg: 
   return seg ? (await paintSeg(labelmap, seg)).center : null;
 }
 
+// the labelmap read through its own slices, so a brush stroke does not copy the whole volume
+function voxelReader(labelmap: Types.IImageVolume): VoxelAt {
+  const width = labelmap.dimensions[0];
+  const layers = labelmapLayers(labelmap);
+  return (i, j, k) => layers[k][j * width + i];
+}
+
 function sameGrid(a: Types.IImageVolume, b: Types.IImageVolume) {
   const close = (x: ArrayLike<number>, y: ArrayLike<number>) => Array.from(x).every((v, i) => Math.abs(v - y[i]) < 1e-3);
   return close(a.dimensions, b.dimensions) && close(a.spacing, b.spacing) && close(a.direction, b.direction) && close(a.origin, b.origin);
@@ -203,7 +212,7 @@ function project(viewport: Types.IViewport, corners: Types.Point3[]): Rect {
 
 function drawFrame(group: SVGGElement, frame: Frame) {
   group.querySelectorAll("rect").forEach((el) => drawRect(el, frame));
-  group.querySelector(".viewer__frame")?.classList.toggle("viewer__frame--off", !frame.on);
+  group.classList.toggle("viewer__frame-group--off", !frame.on);
 }
 
 function drawRect(el: SVGRectElement, rect: Rect) {
@@ -321,14 +330,15 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
   const [extents, setExtents] = useState<Partial<Record<Plane, Extent>>>({});
   const [frames, setFrames] = useState<Partial<Record<Plane, boolean[]>>>({});
   const [grab, setGrab] = useState(false);
-  // the smooth outline of the mask (outline.ts): the labelmap read once per change, the lines of the slice
-  // on screen per plane; drawn straight into the SVG after every render, like the frames
-  const outline = useRef<{ on: boolean; data: ArrayLike<number> | null; lines: Partial<Record<Plane, { key: string; loops: Types.Point3[][] }>> }>({
-    on: false,
-    data: null,
-    lines: {},
-  });
-  const outlineEls = useRef<Partial<Record<Plane, SVGPathElement | null>>>({});
+  // the outline of the mask (outline.ts): smooth off the brush, voxel edges while painting; the lines of the
+  // slice on screen kept per plane and drawn straight into the SVG after every render, like the frames
+  const outline = useRef<{
+    on: boolean;
+    voxels: boolean;
+    at: VoxelAt | null;
+    lines: Partial<Record<Plane, { key: string; lines: Types.Point3[][] }>>;
+  }>({ on: false, voxels: false, at: null, lines: {} });
+  const outlineEls = useRef<Partial<Record<Plane, SVGGElement | null>>>({});
 
   const show3dRef = useRef(show3d);
   show3dRef.current = show3d;
@@ -597,16 +607,15 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
     };
   }, [ids, viewports, loaded, series, studyUid, mask, modelMask]);
 
-  // Off a brush, the mask is drawn as a smooth outline; while drawing, as its voxels, so the doctor sees
-  // exactly what the brush changes
+  // Off a brush, the mask is drawn as a smooth outline; while drawing, as its voxel edges over the labelmap's
+  // own fill, so the doctor sees exactly what the brush changes
   const drawing = editable && (tool === "brush" || tool === "threshold" || tool === "eraser");
-  const smooth = !!shown && showMask && !drawing;
 
   // proposal and corrections in pink, a confirmed model mask in light grey
   useEffect(() => {
     if (!shown || !segmentation.state.getSegmentation(ids.mask)) return;
     for (const id of viewports) {
-      segmentation.config.visibility.setSegmentationRepresentationVisibility(id, { segmentationId: ids.mask, type: Labelmap }, showMask && !smooth);
+      segmentation.config.visibility.setSegmentationRepresentationVisibility(id, { segmentationId: ids.mask, type: Labelmap }, showMask && drawing);
       segmentation.config.color.setSegmentIndexColor(id, ids.mask, 1, maskState === "confirmed" ? LIGHT : PINK);
       segmentation.config.style.setRenderInactiveSegmentations(id, true);
       if (modelMask) {
@@ -617,7 +626,7 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
     const fill = maskFill(maskState);
     segmentation.config.style.setStyle(
       { type: Labelmap, segmentationId: ids.mask },
-      { renderOutline: true, outlineWidth: 1.5, outlineWidthInactive: 1.5, fillAlpha: fill, fillAlphaInactive: fill },
+      { renderOutline: false, renderOutlineInactive: false, fillAlpha: fill, fillAlphaInactive: fill },
     );
     if (modelMask) {
       segmentation.config.style.setStyle(
@@ -625,18 +634,19 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
         { renderFill: false, renderFillInactive: false, outlineWidth: 2, outlineWidthInactive: 2 },
       );
     }
-    outline.current.on = smooth;
+    outline.current.on = showMask;
+    outline.current.voxels = drawing;
     drawOutline();
     engine.current?.render();
     // drawOutline only reads refs
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ids, viewports, modelMask, shown, maskState, showMask, modelOutline, smooth]);
+  }, [ids, viewports, modelMask, shown, maskState, showMask, modelOutline, drawing]);
 
   // the outline follows every change to the mask
   useEffect(() => {
     const onModified = (event: Event) => {
       if ((event as CustomEvent<{ segmentationId: string }>).detail.segmentationId !== ids.mask) return;
-      outline.current.data = null;
+      outline.current.at = null;
       outline.current.lines = {};
       drawOutline();
     };
@@ -671,10 +681,10 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
     toolUtils.segmentation.setBrushSizeForToolGroup(ids.tools, brushRadius);
   }, [ids, brushShape, brushRadius]);
 
-  // where the mask is in every plane and which slices were changed, recounted after every change to it
+  // where the mask is in every plane and which slices were changed, recounted in a quiet moment after every change
   useEffect(() => {
     if (!shown) return;
-    let timer = 0;
+    let cancel = () => {};
     const update = () => {
       const labelmap = cache.getVolume(ids.mask);
       if (!labelmap) return;
@@ -691,13 +701,13 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
     };
     const onModified = (event: Event) => {
       if ((event as CustomEvent<{ segmentationId: string }>).detail.segmentationId !== ids.mask) return;
-      window.clearTimeout(timer);
-      timer = window.setTimeout(update, 200);
+      cancel();
+      cancel = afterQuiet(update, 200);
     };
     update();
     eventTarget.addEventListener(ToolEnums.Events.SEGMENTATION_DATA_MODIFIED, onModified);
     return () => {
-      window.clearTimeout(timer);
+      cancel();
       eventTarget.removeEventListener(ToolEnums.Events.SEGMENTATION_DATA_MODIFIED, onModified);
     };
   }, [ids, main, shown]);
@@ -919,31 +929,35 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
       const el = outlineEls.current[plane];
       if (!el) continue;
       const viewport = engine.current?.getViewport(ids[plane]) as Types.IVolumeViewport | undefined;
-      if (!state.on || !labelmap?.imageData || !viewport) {
-        el.setAttribute("d", "");
-        continue;
+      let d = "";
+      if (state.on && labelmap?.imageData && viewport) {
+        const camera = viewport.getCamera();
+        const axis = axisAlong(labelmap, camera.viewPlaneNormal!);
+        const layer = Math.round(csUtils.transformWorldToIndex(labelmap.imageData, camera.focalPoint!)[axis]);
+        const key = `${state.voxels ? "edges" : "loops"}:${axis}:${layer}`;
+        let traced = state.lines[plane];
+        if (traced?.key !== key) {
+          state.at ??= voxelReader(labelmap);
+          const inside = layer >= 0 && layer < labelmap.dimensions[axis];
+          const trace = state.voxels ? layerEdges : layerLoops;
+          traced = { key, lines: inside ? trace(state.at, labelmap.dimensions, axis, layer) : [] };
+          state.lines[plane] = traced;
+        }
+        // loops close, voxel edges are open runs
+        const close = state.voxels ? "" : "Z";
+        d = traced.lines
+          .map(
+            (line) =>
+              line
+                .map((ijk, n) => {
+                  const [x, y] = viewport.worldToCanvas(csUtils.transformIndexToWorld(labelmap.imageData!, ijk));
+                  return `${n ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+                })
+                .join("") + close,
+          )
+          .join("");
       }
-      const camera = viewport.getCamera();
-      const axis = axisAlong(labelmap, camera.viewPlaneNormal!);
-      const layer = Math.round(csUtils.transformWorldToIndex(labelmap.imageData, camera.focalPoint!)[axis]);
-      const key = `${axis}:${layer}`;
-      let lines = state.lines[plane];
-      if (lines?.key !== key) {
-        state.data ??= labelmap.voxelManager!.getCompleteScalarDataArray!();
-        const inside = layer >= 0 && layer < labelmap.dimensions[axis];
-        lines = { key, loops: inside ? layerLoops(state.data, labelmap.dimensions, axis, layer) : [] };
-        state.lines[plane] = lines;
-      }
-      const path = lines.loops.map(
-        (loop) =>
-          loop
-            .map((ijk, n) => {
-              const [x, y] = viewport.worldToCanvas(csUtils.transformIndexToWorld(labelmap.imageData!, ijk));
-              return `${n ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
-            })
-            .join("") + "Z",
-      );
-      el.setAttribute("d", path.join(""));
+      for (const path of el.children) path.setAttribute("d", d);
     }
   }
 
@@ -1174,13 +1188,15 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
               />
               <div className="viewer__frames">
                 <svg aria-hidden="true">
-                  <path
-                    ref={(el) => (outlineEls.current[plane] = el)}
-                    className="viewer__outline"
-                    stroke={css(maskState === "confirmed" ? LIGHT : PINK)}
-                    fill={css(maskState === "confirmed" ? LIGHT : PINK)}
-                    fillOpacity={maskFill(maskState)}
-                  />
+                  <g ref={(el) => (outlineEls.current[plane] = el)} className={drawing ? "viewer__outline viewer__outline--voxels" : "viewer__outline"}>
+                    <path className="viewer__outline-casing" />
+                    <path
+                      className="viewer__outline-line"
+                      stroke={css(maskState === "confirmed" ? LIGHT : PINK)}
+                      fill={css(maskState === "confirmed" ? LIGHT : PINK)}
+                      fillOpacity={drawing ? 0 : maskFill(maskState)}
+                    />
+                  </g>
                 </svg>
               </div>
               {frames[plane]?.some(Boolean) && (
@@ -1199,6 +1215,7 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
                             onClick={() => openFrame(plane, n)}
                             onDoubleClick={(event) => event.stopPropagation()}
                           >
+                            <rect className="viewer__frame-casing" rx={2} />
                             <rect className="viewer__frame" rx={2} />
                             <rect className="viewer__frame-hit" strokeWidth={FRAME_HIT_PX}>
                               <title>{t("viewer.toMask")}</title>

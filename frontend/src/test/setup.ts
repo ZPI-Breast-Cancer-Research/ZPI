@@ -15,6 +15,8 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
   this.open = false;
   this.dispatchEvent(new Event("close"));
 };
+// nor scrolling
+Element.prototype.scrollIntoView ??= function () {};
 
 // a request the test didn't plan for fails the test, not just the request
 const unhandled: string[] = [];

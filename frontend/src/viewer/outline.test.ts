@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { layerLoops, maskLoops, smoothLoop, type Loop } from "./outline";
+import { flatVoxels, layerEdges, layerLoops, maskLoops, smoothLoop, voxelEdges, type Loop } from "./outline";
 
 // a w × h slice with the given voxels (x, y) filled
 function slice(w: number, h: number, filled: [number, number][]) {
@@ -106,9 +106,10 @@ describe("layerLoops", () => {
   const dims = [6, 5, 4];
   const data = new Uint8Array(6 * 5 * 4);
   data[3 + 2 * 6 + 1 * 30] = 1;
+  const at = flatVoxels(data, dims);
 
   it("traces the layer on screen and gives voxel indices on that layer", () => {
-    const loops = layerLoops(data, dims, 2, 1);
+    const loops = layerLoops(at, dims, 2, 1);
 
     expect(loops).toHaveLength(1);
     expect(loops[0].every(([, , k]) => k === 1)).toBe(true);
@@ -121,8 +122,8 @@ describe("layerLoops", () => {
   });
 
   it("works across the other axes too", () => {
-    const sagittal = layerLoops(data, dims, 0, 3);
-    const coronal = layerLoops(data, dims, 1, 2);
+    const sagittal = layerLoops(at, dims, 0, 3);
+    const coronal = layerLoops(at, dims, 1, 2);
 
     expect(sagittal).toHaveLength(1);
     expect(sagittal[0].every(([i]) => i === 3)).toBe(true);
@@ -131,6 +132,70 @@ describe("layerLoops", () => {
   });
 
   it("a layer without the mask has no lines", () => {
-    expect(layerLoops(data, dims, 2, 0)).toEqual([]);
+    expect(layerLoops(at, dims, 2, 0)).toEqual([]);
+  });
+});
+
+describe("voxelEdges", () => {
+  // edges as sorted strings, so the order of the runs does not matter
+  const edgeSet = (edges: ReturnType<typeof voxelEdges>) => edges.map(([a, b]) => `${a}-${b}`).sort();
+
+  it("an empty slice has no edges", () => {
+    expect(voxelEdges(slice(3, 3, []), 3, 3)).toEqual([]);
+  });
+
+  it("a single voxel has four sides half a voxel from its centre", () => {
+    const edges = voxelEdges(slice(3, 3, [[1, 1]]), 3, 3);
+
+    expect(edgeSet(edges)).toEqual(edgeSet([
+      [[0.5, 0.5], [1.5, 0.5]],
+      [[0.5, 1.5], [1.5, 1.5]],
+      [[0.5, 0.5], [0.5, 1.5]],
+      [[1.5, 0.5], [1.5, 1.5]],
+    ]));
+  });
+
+  it("a straight border is one run, not one edge per voxel", () => {
+    const edges = voxelEdges(slice(5, 3, [[1, 1], [2, 1], [3, 1]]), 5, 3);
+
+    expect(edges).toHaveLength(4);
+    expect(edgeSet(edges)).toContain("0.5,0.5-3.5,0.5");
+  });
+
+  it("a voxel on the slice border still gets its outer side", () => {
+    const edges = voxelEdges(slice(2, 1, [[0, 0]]), 2, 1);
+
+    expect(edgeSet(edges)).toContain("-0.5,-0.5--0.5,0.5");
+  });
+
+  it("a hole gets its own edges inside", () => {
+    const ring: [number, number][] = [];
+    for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) if (x !== 1 || y !== 1) ring.push([x, y]);
+
+    const edges = voxelEdges(slice(3, 3, ring), 3, 3);
+
+    expect(edges).toHaveLength(8);
+    expect(edgeSet(edges)).toContain("0.5,0.5-1.5,0.5");
+  });
+});
+
+describe("layerEdges", () => {
+  const dims = [6, 5, 4];
+  const data = new Uint8Array(6 * 5 * 4);
+  data[3 + 2 * 6 + 1 * 30] = 1;
+  const at = flatVoxels(data, dims);
+
+  it("gives the edges of the layer on screen as voxel indices", () => {
+    const edges = layerEdges(at, dims, 2, 1);
+
+    expect(edges).toHaveLength(4);
+    const points = edges.flat();
+    expect(points.every(([, , k]) => k === 1)).toBe(true);
+    expect(Math.min(...points.map(([i]) => i))).toBe(2.5);
+    expect(Math.max(...points.map(([, j]) => j))).toBe(2.5);
+  });
+
+  it("a layer without the mask has no edges", () => {
+    expect(layerEdges(at, dims, 0, 0)).toEqual([]);
   });
 });

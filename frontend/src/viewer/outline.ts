@@ -1,4 +1,4 @@
-// The mask on one slice as smooth closed lines, for drawing over the image instead of its voxel edges.
+// The mask on one slice as lines over the image: smooth off the brush, its voxel edges while painting.
 // Display only: the labelmap, its SEG and its measurements stay as they are.
 
 export type Point2 = [number, number];
@@ -107,18 +107,32 @@ export function smoothLoop(loop: Loop, passes = 3): Loop {
   return out;
 }
 
-/**
- * The smooth lines of one voxel layer of a volume (x fastest, then y, then z), as voxel indices (i, j, k).
- * Only the box around the filled voxels is traced, so a small lesion costs little on a big volume.
- */
-export function layerLoops(data: ArrayLike<number>, dims: readonly number[], axis: number, layer: number, passes = 3): [number, number, number][][] {
+/** Reads voxel (i, j, k) of a volume; filled when > 0. */
+export type VoxelAt = (i: number, j: number, k: number) => number;
+
+/** A reader over one flat array, x fastest, then y, then z. */
+export const flatVoxels =
+  (data: ArrayLike<number>, dims: readonly number[]): VoxelAt =>
+  (i, j, k) =>
+    data[i + j * dims[0] + k * dims[0] * dims[1]];
+
+/** A line between two points of a volume, as voxel indices (i, j, k). */
+export type Segment = [[number, number, number], [number, number, number]];
+
+// the box around the filled voxels of one layer as a 2D grid, so a small lesion costs little on a big volume
+function layerGrid(at: VoxelAt, dims: readonly number[], axis: number, layer: number) {
   const [u, v] = [0, 1, 2].filter((a) => a !== axis);
-  const stride = [1, dims[0], dims[0] * dims[1]];
-  const base = layer * stride[axis];
+  const ijk = [0, 0, 0];
+  ijk[axis] = layer;
+  const read = (a: number, b: number) => {
+    ijk[u] = a;
+    ijk[v] = b;
+    return at(ijk[0], ijk[1], ijk[2]);
+  };
   let [minU, minV, maxU, maxV] = [Infinity, Infinity, -1, -1];
   for (let b = 0; b < dims[v]; b++) {
     for (let a = 0; a < dims[u]; a++) {
-      if (data[base + a * stride[u] + b * stride[v]] > 0) {
+      if (read(a, b) > 0) {
         if (a < minU) minU = a;
         if (a > maxU) maxU = a;
         if (b < minV) minV = b;
@@ -126,20 +140,68 @@ export function layerLoops(data: ArrayLike<number>, dims: readonly number[], axi
       }
     }
   }
-  if (maxU < 0) return [];
+  if (maxU < 0) return null;
   const w = maxU - minU + 1;
   const h = maxV - minV + 1;
   const grid = new Uint8Array(w * h);
   for (let b = 0; b < h; b++) {
-    for (let a = 0; a < w; a++) grid[b * w + a] = data[base + (a + minU) * stride[u] + (b + minV) * stride[v]] > 0 ? 1 : 0;
+    for (let a = 0; a < w; a++) grid[b * w + a] = read(a + minU, b + minV) > 0 ? 1 : 0;
   }
-  return maskLoops(grid, w, h).map((loop) =>
-    smoothLoop(loop, passes).map(([a, b]) => {
-      const ijk: [number, number, number] = [0, 0, 0];
-      ijk[axis] = layer;
-      ijk[u] = a + minU;
-      ijk[v] = b + minV;
-      return ijk;
-    }),
-  );
+  // a point of the grid back to voxel indices on the layer
+  const toVolume = ([a, b]: Point2): [number, number, number] => {
+    const out: [number, number, number] = [0, 0, 0];
+    out[axis] = layer;
+    out[u] = a + minU;
+    out[v] = b + minV;
+    return out;
+  };
+  return { grid, w, h, toVolume };
+}
+
+/** The smooth lines of one voxel layer, as voxel indices (i, j, k). */
+export function layerLoops(at: VoxelAt, dims: readonly number[], axis: number, layer: number, passes = 3): [number, number, number][][] {
+  const found = layerGrid(at, dims, axis, layer);
+  if (!found) return [];
+  return maskLoops(found.grid, found.w, found.h).map((loop) => smoothLoop(loop, passes).map(found.toVolume));
+}
+
+/**
+ * The edges between filled and empty voxels of a w × h slice, as the brush sees them: straight runs along
+ * the voxel borders, in the same coordinates as maskLoops (a border runs half a voxel from a centre).
+ */
+export function voxelEdges(grid: ArrayLike<number>, w: number, h: number): [Point2, Point2][] {
+  const at = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && grid[y * w + x] > 0;
+  const edges: [Point2, Point2][] = [];
+  // one pass per side of a voxel: rows for top and bottom, columns for left and right
+  for (const [dx, dy] of [
+    [0, -1],
+    [0, 1],
+    [-1, 0],
+    [1, 0],
+  ]) {
+    const rows = dx === 0;
+    const outer = rows ? h : w;
+    const inner = rows ? w : h;
+    for (let o = 0; o < outer; o++) {
+      let start = -1;
+      for (let n = 0; n <= inner; n++) {
+        const [x, y] = rows ? [n, o] : [o, n];
+        const border = n < inner && at(x, y) && !at(x + dx, y + dy);
+        if (border && start < 0) start = n;
+        if (!border && start >= 0) {
+          const side = o + (rows ? dy : dx) / 2;
+          edges.push(rows ? [[start - 0.5, side], [n - 0.5, side]] : [[side, start - 0.5], [side, n - 0.5]]);
+          start = -1;
+        }
+      }
+    }
+  }
+  return edges;
+}
+
+/** The voxel edges of one layer, as voxel indices (i, j, k). */
+export function layerEdges(at: VoxelAt, dims: readonly number[], axis: number, layer: number): Segment[] {
+  const found = layerGrid(at, dims, axis, layer);
+  if (!found) return [];
+  return voxelEdges(found.grid, found.w, found.h).map(([a, b]) => [found.toVolume(a), found.toVolume(b)]);
 }

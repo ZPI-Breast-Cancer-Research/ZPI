@@ -92,6 +92,17 @@ describe("drafts of the mask", () => {
     expect(restored.data()).toEqual(edited.data());
   });
 
+  it("finds changes on layers that do not split into whole words", () => {
+    // 5 × 3 layers are 15 voxels, so most layers start off a four-byte boundary and end with a remainder
+    const model = labelmap([5, 3, 4], [[1, 1, 0]]);
+    const edited = labelmap([5, 3, 4], [[1, 1, 0], [4, 2, 0], [0, 0, 1], [3, 1, 3]]);
+    const patch = maskPatch(edited.volume, model.data())!;
+    expect(patch).toMatchObject({ from: [0, 0, 0], size: [5, 3, 4] });
+    expect(maskExtent(edited.volume, axial, (world) => world[2], model.data()).edited).toEqual([0, 1, 3]);
+    // voxel indices i + 5j + 15k
+    expect(maskLesions(edited.volume).flatMap((lesion) => lesion.voxels).sort((a, b) => a - b)).toEqual([6, 14, 15, 53]);
+  });
+
   it("has nothing to keep for an untouched mask", () => {
     const model = labelmap([4, 4, 2], square(0, 1, 2));
     expect(maskPatch(model.volume, model.data().slice())).toBeNull();

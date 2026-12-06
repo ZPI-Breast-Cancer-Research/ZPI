@@ -1,4 +1,4 @@
-import { useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 
 import Select from "../components/Select";
 import { t } from "../i18n";
@@ -42,6 +42,9 @@ interface Props {
   onAnswer: (row: Row, values: unknown[] | null, confirm: boolean) => void;
   onRestore: (row: Row) => void;
   onAdd: (row: Row) => void;
+  // sections the doctor folded, by group key
+  folded: ReadonlySet<string>;
+  onFold: (key: string, shut: boolean) => void;
 }
 
 const CATEGORIES: LesionType[] = ["mass", "distortion", "calcifications", "cyst", "other"];
@@ -58,63 +61,89 @@ function focusNext(after: string) {
   });
 }
 
-export default function ReportRows({ sections, original, current, answers, side, onAnswer, onRestore, onAdd }: Props) {
-  // a checked row opened again to change it
+// sections in a row that share a set (the lymph nodes) go under one band
+function blocks(sections: Section[]) {
+  const out: { key: string; title: string; band: boolean; groups: Group[] }[] = [];
+  for (const { group, band } of sections) {
+    const last = out[out.length - 1];
+    if (group.set && last?.key === group.set.key) last.groups.push(group);
+    else out.push({ key: group.set?.key ?? group.key, title: group.set?.title ?? group.title, band, groups: [group] });
+  }
+  return out;
+}
+
+export default function ReportRows({ sections, original, current, answers, side, onAnswer, onRestore, onAdd, folded, onFold }: Props) {
+  // the row opened to change it
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
 
   return (
     <div className="rows">
-      {sections.map(({ group, band }) => {
-        const shown = visibleRows(group, original, current, answers.added);
-        const hidden = hiddenRows(group, original, current, answers.added);
-        const done = shown.filter((r) => rowState(r, original, current, answers.confirmed) !== "todo").length;
+      {blocks(sections).map(({ key, title, band, groups }) => {
+        const all = groups.flatMap((group) => visibleRows(group, original, current, answers.added));
+        const done = all.filter((r) => rowState(r, original, current, answers.confirmed) !== "todo").length;
+        const shut = band && folded.has(key);
         return (
-          <section key={group.key} className="rows__group">
+          <section key={key} className="rows__group">
             {band && (
-              <h3 className="rows__band">
-                {group.title}
-                <span>{done === shown.length ? t("rows.checked") : t("rows.checkedOf", { n: done, total: shown.length })}</span>
+              <h3 className="rows__head">
+                <button type="button" className="rows__band" aria-expanded={!shut} onClick={() => onFold(key, !shut)}>
+                  {title}
+                  <span className="rows__band-state">
+                    {done === all.length ? t("rows.checked") : t("rows.checkedOf", { n: done, total: all.length })}
+                    <span className={shut ? "chevron" : "chevron chevron--open"} aria-hidden="true" />
+                  </span>
+                </button>
               </h3>
             )}
-            {shown.map((row) => (
-              <RowView
-                key={row.key}
-                row={row}
-                state={rowState(row, original, current, answers.confirmed)}
-                original={original}
-                current={current}
-                side={side}
-                editing={editing === row.key}
-                onEdit={(open) => setEditing(open ? row.key : null)}
-                onAnswer={(values, confirm) => onAnswer(row, values, confirm)}
-                onRestore={() => onRestore(row)}
-              />
-            ))}
-            {hidden.length > 0 && (
-              <div className="rows__add">
-                {adding === group.key ? (
-                  hidden.map((row) => (
-                    <button
-                      key={row.key}
-                      type="button"
-                      className="link"
-                      onClick={() => {
-                        setAdding(null);
-                        onAdd(row);
-                        requestAnimationFrame(() => document.getElementById(rowId(row))?.querySelector<HTMLElement>("input, button")?.focus());
-                      }}
-                    >
-                      + {row.label}
-                    </button>
-                  ))
-                ) : (
-                  <button type="button" className="link" onClick={() => setAdding(group.key)}>
-                    + {t("rows.other")}
-                  </button>
-                )}
-              </div>
-            )}
+            {!shut &&
+              groups.map((group) => {
+                const shown = visibleRows(group, original, current, answers.added);
+                const hidden = hiddenRows(group, original, current, answers.added);
+                return (
+                  <Fragment key={group.key}>
+                    {group.lead && <div className="rows__lead">{group.lead(current)}</div>}
+                    {shown.map((row) => (
+                      <RowView
+                        key={row.key}
+                        row={row}
+                        state={rowState(row, original, current, answers.confirmed)}
+                        original={original}
+                        current={current}
+                        side={side}
+                        editing={editing === row.key}
+                        onEdit={(open) => setEditing(open ? row.key : null)}
+                        onAnswer={(values, confirm) => onAnswer(row, values, confirm)}
+                        onRestore={() => onRestore(row)}
+                      />
+                    ))}
+                    {hidden.length > 0 && (
+                      <div className="rows__add">
+                        {adding === group.key ? (
+                          hidden.map((row) => (
+                            <button
+                              key={row.key}
+                              type="button"
+                              className="link"
+                              onClick={() => {
+                                setAdding(null);
+                                onAdd(row);
+                                requestAnimationFrame(() => document.getElementById(rowId(row))?.querySelector<HTMLElement>("input, button")?.focus());
+                              }}
+                            >
+                              + {row.label}
+                            </button>
+                          ))
+                        ) : (
+                          <button type="button" className="link" onClick={() => setAdding(group.key)}>
+                            + {t("rows.other")}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </Fragment>
+                );
+              })}
           </section>
         );
       })}
@@ -136,9 +165,8 @@ interface RowProps {
 
 function RowView({ row, state, original, current, side, editing, onEdit, onAnswer, onRestore }: RowProps) {
   const id = rowId(row);
-  // two controls in one row (both breasts, a node's region and side) wait as text and open on a click
-  const pair = row.perSide || row.kind.type === "where";
-  const open = (state === "todo" && !pair) || editing;
+  // every row reads as text and opens its controls on a click
+  const open = editing;
   const values = row.paths.map((p) => getAt(current, p));
   const note = state === "todo" ? (row.note?.(current) ?? null) : null;
 
@@ -154,6 +182,11 @@ function RowView({ row, state, original, current, side, editing, onEdit, onAnswe
             </div>
           ))}
           {model !== null && <div className="rows__model">{t("rows.model", { v: model })}</div>}
+          {note && (
+            <div className="rows__note">
+              {note.text} · <em>{note.emphasis}</em>
+            </div>
+          )}
         </div>
         <div className="rows__act">
           {state === "todo" ? (
@@ -207,7 +240,6 @@ function RowView({ row, state, original, current, side, editing, onEdit, onAnswe
       values={values}
       side={side}
       note={note}
-      state={state}
       onAnswer={(next, confirm) => {
         onAnswer(next, confirm);
         if (confirm) close();
@@ -235,7 +267,6 @@ interface EditorProps {
   values: unknown[];
   side: WireSide | null;
   note: { text: string; emphasis: string } | null;
-  state: RowState;
   onAnswer: (values: unknown[] | null, confirm: boolean) => void;
   onLeave: () => void;
   onCancel: () => void;
@@ -286,8 +317,14 @@ function errorOf(row: Row, draft: string[]): string | null {
   return numbers.every(validNumber) ? null : t("rows.badNumber");
 }
 
-function Editor({ id, row, values, side, note, state, onAnswer, onLeave, onCancel }: EditorProps) {
+function Editor({ id, row, values, side, note, onAnswer, onLeave, onCancel }: EditorProps) {
   const [draft, setDraft] = useState(() => draftOf(row, values));
+  const box = useRef<HTMLDivElement>(null);
+  // opened from its text: typing goes straight in, unless a list already took the focus
+  useEffect(() => {
+    const el = box.current;
+    if (el && !el.contains(document.activeElement)) el.querySelector<HTMLElement>("input, button")?.focus();
+  }, []);
   const typed = draft.length > 0;
   const error = typed ? errorOf(row, draft) : null;
   const set = (i: number, value: string) => setDraft((d) => d.map((x, j) => (j === i ? value : x)));
@@ -314,13 +351,13 @@ function Editor({ id, row, values, side, note, state, onAnswer, onLeave, onCance
   };
 
   return (
-    <div id={id} className={`rows__row rows__row--todo rows__row--open${state !== "todo" ? " rows__row--again" : ""}`} onKeyDown={onKeyDown} onBlur={onBlur}>
+    <div id={id} ref={box} className="rows__row rows__row--todo rows__row--open" onKeyDown={onKeyDown} onBlur={onBlur}>
       <label className="rows__label" htmlFor={`${id}-${row.kind.type === "size" ? "q" : 0}`}>
         {row.label}
       </label>
       <div className="rows__value">
         <div className="rows__controls">
-          <Controls id={id} row={row} values={values} draft={draft} set={set} side={side} error={!!error} again={state !== "todo"} onPick={(v) => onAnswer(v, true)} />
+          <Controls id={id} row={row} values={values} draft={draft} set={set} side={side} error={!!error} onPick={(v) => onAnswer(v, true)} />
         </div>
         {error && <div className="rows__error">{error}</div>}
         {!error && note && (
@@ -346,13 +383,11 @@ interface ControlsProps {
   set: (i: number, value: string) => void;
   side: WireSide | null;
   error: boolean;
-  // opened again from its text: a list opens at once
-  again: boolean;
   // a picked option answers the row at once
   onPick: (values: unknown[]) => void;
 }
 
-function Controls({ id, row, values, draft, set, side, error, again, onPick }: ControlsProps): ReactNode {
+function Controls({ id, row, values, draft, set, side, error, onPick }: ControlsProps): ReactNode {
   const kind = row.kind;
   const input = (i: number, width: number, label: string) => (
     <input
@@ -375,7 +410,8 @@ function Controls({ id, row, values, draft, set, side, error, again, onPick }: C
       label={(v) => (v ? label(v) : t("row.empty"))}
       placeholder={t("row.empty")}
       ariaLabel={row.label}
-      startOpen={again && i === 0 && !row.perSide}
+      // opened from its text, a single list opens at once
+      startOpen={i === 0 && !row.perSide}
       onChange={pick}
     />
   );

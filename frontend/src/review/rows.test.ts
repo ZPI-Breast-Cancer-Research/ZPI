@@ -6,6 +6,7 @@ import type { Extraction } from "./extraction";
 import {
   applyAnswers,
   caseGroups,
+  conclusionGroup,
   fieldChecks,
   getAt,
   lesionGroup,
@@ -202,8 +203,7 @@ describe("observation groups", () => {
 
 describe("case groups", () => {
   const conclusionNote = (data: Extraction) => {
-    const conclusion = caseGroups(data).find((group) => group.key === "conclusion")!;
-    return rowOf(conclusion, "wniosek.birads").note!(data);
+    return rowOf(conclusionGroup(), "wniosek.birads").note!(data);
   };
 
   it("notes when the conclusion's BI-RADS is not the highest of the lesions", () => {
@@ -214,7 +214,19 @@ describe("case groups", () => {
 
   it("adds one group for each lymph node", () => {
     const data = extraction({ wezly: [{ modalnosc: "usg", strona: "lewa", okolica: "pacha", liczba: null, wymiary: null, patologiczne: true, uwagi: null, cytat: "" }] });
-    expect(caseGroups(data).map((group) => group.key)).toEqual(["breasts", "node.0", "conclusion"]);
+    expect(caseGroups(data).map((group) => group.key)).toEqual(["breasts", "node.0"]);
+  });
+
+  it("puts every lymph node under one band, each named by its place, side and modality", () => {
+    const usg = { modalnosc: "usg", strona: "lewa", okolica: "dół pachowy", liczba: null, wymiary: null, patologiczne: true, uwagi: null, cytat: "" } as const;
+    const data = extraction({ wezly: [usg, { ...usg, modalnosc: "mammografia", strona: "obustronnie" }] });
+    const nodes = caseGroups(data).filter((group) => group.set);
+
+    expect(nodes.map((group) => group.set!.key)).toEqual(["nodes", "nodes"]);
+    expect(nodes.map((group) => group.lead!(data))).toEqual([
+      `Dół pachowy · ${t("field.side.left").toLowerCase()} · ${t("row.section.ultrasound")}`,
+      `Dół pachowy · ${t("field.side.both").toLowerCase()} · ${t("row.section.mammography")}`,
+    ]);
   });
 
   it("writes a breast field once when both breasts agree", () => {

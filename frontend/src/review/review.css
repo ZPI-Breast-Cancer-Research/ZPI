@@ -259,17 +259,46 @@
   flex: none;
 }
 
-.review__section {
-  padding: 12px 14px 16px;
+/* while the form scrolls, the report's header, the form's and the part's strip stay stacked at the top */
+.review__form-body {
+  --report-head: calc(var(--strip-height) + 1px);
 }
 
-.review__foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 10px 14px;
-  background: var(--color-island);
-  border-top: 1px solid var(--color-rule);
+.review__report-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  border-bottom: 1px solid var(--color-rule);
+}
+
+.review__report-head .panel__header {
+  width: 100%;
+  border: 0;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.review__report-head .panel__header:hover {
+  background: var(--color-selected);
+}
+
+.review__form-panel > .panel__header {
+  position: sticky;
+  top: var(--report-head);
+  z-index: 2;
+}
+
+.review__form-panel .part__head {
+  top: calc(var(--report-head) + var(--strip-height));
+}
+
+.review__form .panel__body {
+  overflow: visible;
+}
+
+.review__section {
+  padding: 12px 14px 16px;
 }
 
 .report-text {
@@ -665,22 +694,47 @@
 
 /* report rows: a field waits with its control, a checked one reads as text */
 .rows__group + .rows__group {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
-.rows__band {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0 -14px 2px;
-  padding: 8px 14px;
-  background: var(--color-hover);
+.rows__head {
+  margin: 10px -14px 4px;
   font-size: 14px;
   font-weight: 600;
 }
 
-.rows__band span {
+/* a band folds its section */
+.rows__band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 14px;
+  background: var(--color-hover);
+  border: 0;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rows__band:hover {
+  background: var(--color-selected);
+}
+
+/* names one finding of a set under its band, e.g. one lymph node */
+.rows__lead {
+  padding: 10px 0 0;
+  color: var(--color-ink-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.rows__band-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   color: var(--color-ink-faint);
   font-size: 12.5px;
   font-weight: 400;
@@ -903,32 +957,104 @@
   font-size: 13px;
 }
 
-/* the whole study: breasts, lymph nodes and the conclusion, above the lesions */
-.study {
-  border-bottom: 1px solid var(--color-rule);
-}
-
-.study__head {
+/* the parts of the form: the study, a lesion and the conclusion, each under a strip that folds it */
+/* the strip of the part in view stays at the top while its rows scroll */
+.part__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 11px 14px;
+  background: var(--color-strip);
+  box-shadow: var(--shadow-strip);
+}
+
+.part__head:has(.part__toggle:hover) {
+  background: var(--color-selected);
+}
+
+.part__toggle {
+  display: grid;
+  flex: 1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  padding: 9px 14px;
   background: none;
   border: 0;
   color: var(--color-ink);
   font: inherit;
-  font-size: 14px;
-  font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
 
-.study__head:hover {
-  background: var(--color-hover);
+.part__title {
+  font-size: 15px;
+  font-weight: 600;
 }
 
-.study__chevron {
+.part__summary {
+  display: block;
+  color: var(--color-ink-faint);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.part__state {
+  color: var(--color-ink-faint);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.part__arrows {
+  display: flex;
+  gap: 4px;
+  padding-right: 14px;
+}
+
+.part__arrow {
+  width: 30px;
+  height: 30px;
+  background: var(--color-strip-button);
+  border: 0;
+  border-radius: var(--radius);
+  box-shadow: inset 0 1px 0 var(--edge-light);
+  color: var(--color-accent-text);
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.part__arrow:hover:not(:disabled) {
+  background: var(--color-strip-button-hover);
+}
+
+.part__arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.part__body {
+  padding: 6px 14px 14px;
+}
+
+/* a part with nothing to check, e.g. a report without lesions */
+.part__empty {
+  margin: 0;
+  padding: 4px 0 2px;
+  color: var(--color-ink-faint);
+  font-size: 13.5px;
+}
+
+.part__foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+}
+
+.chevron {
+  flex: none;
   width: 7px;
   height: 7px;
   border-right: 1.5px solid var(--color-ink-muted);
@@ -936,23 +1062,6 @@
   transform: rotate(-45deg);
 }
 
-.study__chevron--open {
+.chevron--open {
   transform: rotate(45deg) translate(-2px, -2px);
-}
-
-.study__state {
-  margin-left: auto;
-  color: var(--color-ink-faint);
-  font-size: 12.5px;
-  font-weight: 400;
-}
-
-.study__body {
-  padding: 0 14px 12px;
-}
-
-.study__foot {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: 10px;
 }
