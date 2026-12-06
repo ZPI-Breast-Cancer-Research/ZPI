@@ -21,14 +21,106 @@
 .models__two {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
-
-.models__two > * + * {
-  border-left: 1px solid var(--color-rule);
+  column-gap: 28px;
 }
 
 .models__pad {
   padding: 8px 18px 12px;
+}
+
+/* a note under a block's table: in line with it and a little apart */
+.models__pad .note {
+  padding: 14px 0 0;
+  line-height: 1.45;
+}
+
+/* block headings: a band like the report form's sections, its text in line with the block */
+.models__sub {
+  margin: 20px -14px 6px;
+  padding: 8px 14px;
+  background: var(--color-hover);
+  color: var(--color-ink);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.models__sub:first-child {
+  margin-top: 10px;
+}
+
+.models__text {
+  color: var(--color-ink);
+}
+
+/* "Propozycja" in a strip, pink as in the versions table */
+.models__tone {
+  color: var(--color-corrected);
+}
+
+/* the version in use next to the proposed one, as wide as the band above so the names line up with its text */
+.models__versions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  margin: 0 -14px;
+}
+
+.models__version {
+  padding: 0 14px 10px;
+}
+
+.models__version--proposal {
+  background: var(--color-hover);
+}
+
+.models__version-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 10px 0 7px;
+  border-bottom: 3px solid var(--color-confirmed);
+}
+
+.models__version--proposal .models__version-name {
+  border-bottom-color: var(--color-corrected);
+}
+
+.models__version-name b {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.models__version-name span {
+  color: var(--color-ink-faint);
+  font-size: var(--text-sm);
+}
+
+.models__metric {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-rule);
+}
+
+.models__metric dt {
+  color: var(--color-ink-muted);
+}
+
+.models__metric dd {
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.models__metric small {
+  margin-left: 8px;
+  color: var(--color-ink-faint);
+  font-size: 12.5px;
+  font-weight: 400;
+  white-space: nowrap;
 }
 
 .models .panel {

@@ -13,12 +13,21 @@ const GATE_RULES: Record<string, { label: MessageKey; result: MessageKey; whole?
   failed_not_more: { label: "models.gate.failed_not_more", result: "models.gate.failed_not_more.result", whole: true },
 };
 
-export default function GateList({ gate }: { gate: GateCheck[] | null }) {
-  if (!gate) return <p className="models__empty">{t("models.gate.pending")}</p>;
+// in a panel the title is a block heading, in a dialog a small label
+export default function GateList({ gate, heading = false }: { gate: GateCheck[] | null; heading?: boolean }) {
+  if (!gate) {
+    return (
+      <>
+        {heading && <h3 className="models__sub">{t("models.gate")}</h3>}
+        <p className="models__empty">{t("models.gate.pending")}</p>
+      </>
+    );
+  }
   const passed = gate.filter((check) => check.passed).length;
+  const title = t("models.gate.title", { passed, n: gate.length });
   return (
     <>
-      <p className="models__label">{t("models.gate.title", { passed, n: gate.length })}</p>
+      {heading ? <h3 className="models__sub">{title}</h3> : <p className="models__label">{title}</p>}
       <ul className="gate">
         {gate.map((check) => {
           const rule = GATE_RULES[check.rule];
