@@ -22,7 +22,7 @@ jobs:
       - name: Compile PDF with latexmk
         uses: xu-cheng/latex-action@v3
         with:
-          root_file: docs/ZPI_doc/main.tex
+          root_file: main.tex
           working_directory: docs/ZPI_doc
           args: -pdf -cd -interaction=nonstopmode -file-line-error -outdir=build
 
