@@ -34,7 +34,10 @@
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcommand{\system}{\textsc{MARIA}}
-\newcommand{\todo}[1]{\textcolor{red}{\textbf{[DO UZUPEŁNIENIA: #1]}}}
+\newcommand{\TODO}[1]{\textcolor{red}{\textbf{[DO UZUPEŁNIENIA: #1]}}}
+\newcommand{\todo}[1]{\TODO{#1}}
+% \code{...}: nazwy plików, zmiennych i ścieżek; \detokenize pozwala pisać _ bez ucieczki
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
 \newcommand{\implemented}{\textit{Stan zaimplementowany}}
 \newcommand{\planned}{\textit{Założenie docelowe}}
 \newcommand{\sm}[4]{%
