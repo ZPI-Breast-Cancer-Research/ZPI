@@ -1,0 +1,39 @@
+name: Compile LaTeX to PDF
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "docs/ZPI_doc/**.tex"
+      - "docs/ZPI_doc/**.bib"
+      - "docs/ZPI_doc/images/**"
+      - ".github/workflows/compile-pdf.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile PDF with latexmk
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: docs/ZPI_doc/main.tex
+          working_directory: docs/ZPI_doc
+          args: -pdf -cd -interaction=nonstopmode -file-line-error -outdir=build
+
+      - name: Commit and push updated PDF
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f docs/ZPI_doc/build/main.pdf
+          if git diff --staged --quiet; then
+            echo "No changes to PDF"
+          else
+            git commit -m "chore: update compiled PDF [skip ci]"
+            git push
+          fi
