@@ -278,24 +278,44 @@ Z perspektywy radiologa główny scenariusz (P1) obejmuje dodanie badania, przet
 % =================================================================
 \chapter{Słownik pojęć}
 % =================================================================
-\begin{longtable}{p{0.24\textwidth}p{0.68\textwidth}}
+\begin{longtable}{L{0.24\textwidth}p{0.68\textwidth}}
 \toprule
 \textbf{Pojęcie} & \textbf{Znaczenie}\\
 \midrule
 Active learning & Strategia wyboru do weryfikacji przypadków, dla których model wykazuje większą niepewność lub które dostarczą wartościowych danych uczących. W MARII niepewność steruje kolejnością kolejki weryfikacji. \\
+Bootstrap parowany & Metoda oceny istotności różnicy między modelami: wielokrotne losowanie ze zwracaniem tych samych opisów dla obu modeli i porównanie ich wyników. \\
 Bramka jakości & Warunki, które musi spełnić nowa wersja modelu, by mogła zostać przedstawiona do promocji: lepsza od obecnej na danych szpitala, nie gorsza na MAMA-MIA, bez drastycznego pogorszenia na pojedynczych badaniach. \\
 DICOM SEG & Obiekt DICOM przechowujący maskę segmentacji powiązaną z obrazami źródłowymi. \\
+Dokładność pól & Odsetek pól formularza weryfikacji zgodnych ze wzorcem; pola błędne, pominięte i nadmiarowe liczą się jako niezgodne. \\
+Dotrenowanie & Dalszy trening bieżącego modelu produkcyjnego na poprawkach zatwierdzonych przez radiologów. \\
+Faza badania & Seria obrazów DCE wykonana przed podaniem środka kontrastowego (\emph{pre}) albo w określonym czasie po nim (\emph{post}). \\
 Few-shot & Dołączanie do promptu LLM kilku przykładów (opis i oczekiwany wynik); w MARII przykłady mogą pochodzić ze zweryfikowanych opisów. \\
+Fold & Jeden z podziałów danych na część uczącą i walidacyjną w walidacji krzyżowej; także model wytrenowany na tym podziale. \\
 Human-in-the-loop & Podejście, w którym człowiek weryfikuje i poprawia wynik modelu, a zatwierdzona korekta może być wykorzystana w dalszym rozwoju systemu. \\
+Inferencja & Uruchomienie wytrenowanego modelu na nowych danych w celu uzyskania predykcji. \\
+Kwantyzacja & Zapis wag modelu z mniejszą precyzją liczb, dzięki czemu model zajmuje mniej pamięci GPU. \\
 Labelmapa & Wolumen etykiet maski edytowany w przeglądarce (Cornerstone3D); w MARII leży nad fazą \emph{pre}, na siatce maski modelu. \\
 MAMA-MIA & Publiczny zbiór MRI piersi z maskami ekspertów, użyty do treningu i oceny modelu bazowego zgodnie z przyjętym podziałem danych. \\
+Maska & Wolumen wskazujący, które woksele obrazu należą do zmiany; wynik segmentacji. \\
 MLflow & Narzędzie do śledzenia eksperymentów i artefaktów modeli; w MARII usługa pomocnicza, a rejestr wersji modeli jest prowadzony w bazie danych aplikacji. \\
+Model bazowy & Model segmentacji wytrenowany offline przez zespół na zbiorze MAMA-MIA; punkt wyjścia do dotrenowania w szpitalu. \\
+Niepewność & Liczbowa ocena tego, jak bardzo model jest niepewny swojego wyniku; steruje kolejnością badań w kolejce weryfikacji. \\
 nnU-Net v2 & Framework do automatycznej segmentacji obrazów medycznych; podstawa modułu segmentacji. \\
 Orthanc & Serwer DICOM używany jako archiwum robocze obrazów i DICOM SEG. \\
+Postprocessing & Reguły w kodzie stosowane do odpowiedzi modelu językowego, które sprawdzają ją i poprawiają powtarzalne błędy. \\
+Precision, recall, F1 & Precyzja (jaka część wskazań modelu jest poprawna), czułość (jaka część oczekiwanych elementów została znaleziona) i ich średnia harmoniczna. \\
 Preprocessing & Przygotowanie danych wejściowych modelu: konwersja DICOM do NIfTI, kolejność kanałów (faz), normalizacja, subtrakcja; musi być identyczny w treningu i inferencji (Q2). \\
+Promocja & Ustawienie wersji kandydującej jako produkcyjnej na podstawie decyzji administratora. \\
+Prompt & Instrukcja przekazywana modelowi językowemu razem z tekstem do przetworzenia. \\
+Rejestr modeli & Spis wersji modułów z ich statusami, metrykami i okresami użycia, prowadzony w bazie danych aplikacji. \\
 Rollback & Przywrócenie poprzedniej wersji modelu przez zmianę wskazania wersji w użyciu. \\
+Segmentacja & Wyznaczenie w obrazie obszaru zajmowanego przez zmianę; wynikiem jest maska. \\
+Subtrakcja & Różnica obrazu po podaniu kontrastu i obrazu przed jego podaniem; uwidacznia obszary, które uległy wzmocnieniu. \\
+Szpitalny zbiór testowy & Zweryfikowane badania szpitala wydzielone na stałe do oceny modeli; nigdy nie są używane w treningu. \\
 Wersja produkcyjna & Wersja modelu aktywna w systemie (status \code{production} w rejestrze wersji w bazie danych); w danej chwili dla każdego modułu jest co najwyżej jedna. \\
 Wersja kandydująca & Wersja, która przeszła bramkę jakości, została zaproponowana i czeka na decyzję administratora (status \code{candidate}). \\
+Woksel & Najmniejszy element obrazu trójwymiarowego, odpowiednik piksela w obrazie płaskim. \\
+Worker & Osobny proces wykonujący w tle zadania pobrane z kolejki, np.\ segmentację lub ekstrakcję. \\
 Złoty standard & Zbiór opisów z ręcznie przygotowanymi poprawnymi wynikami, na którym ocenia się moduł ekstrakcji. \\
 \bottomrule
 \end{longtable}
