@@ -1285,7 +1285,7 @@ a pakiet ,,Dane i usługi'' grupuje usługi przechowujące dane i udostępniają
 \end{figure}
 
 System ma postać monolitu modułowego uzupełnionego o workery przetwarzania w tle. Backend jest
-jedną aplikacją Django podzieloną na moduły (\texttt{users}, \texttt{patients},
+jedną aplikacją Django podzieloną na moduły (\texttt{users}, \texttt{patients}, \texttt{review},
 \texttt{segmentation}, \texttt{extraction}, \texttt{mlops}, \texttt{audit}, \texttt{common}).
 Workery Celery korzystają z tego samego kodu i tej samej bazy danych, więc nie są niezależnymi
 mikroserwisami. Komponenty pogrupowano na diagramie według odpowiedzialności, a nie w warstwy:
@@ -1475,9 +1475,9 @@ rysunek~\ref{fig:seq-p1}.
 \sm{API}{WE}{-5.1}{zleca ekstrakcję (kolejka)}
 \draw[densely dashed,gray] (5.8,-5.5) rectangle (15.2,-10.0);
 \node[font=\tiny\itshape,anchor=north west] at (5.8,-5.5) {równolegle};
-\sm{OR}{WS}{-6.3}{pobiera serie\\\textit{[WADO-RS]}}
-\sm{WS}{OR}{-7.6}{zapisuje maskę jako\\DICOM SEG \textit{[STOW-RS]}}
-\sm{WE}{LLM}{-8.7}{ekstrakcja pól\\\textit{[LLM Studio]}}
+\sm{WS}{OR}{-6.3}{pobiera badanie\\(archiwum ZIP) \textit{[REST]}}
+\sm{WS}{OR}{-7.6}{zapisuje maskę jako\\DICOM SEG \textit{[REST]}}
+\sm{WE}{LLM}{-8.7}{ekstrakcja pól\\\textit{[llama.cpp]}}
 \smr{LLM}{WE}{-9.5}{JSON z polami}
 \node[seqnote,text width=8cm] at (8.4,-10.7) {Oba etapy gotowe (zapis wyniku w PostgreSQL i MinIO) $\Rightarrow$ status „Do weryfikacji”};
 \sm{R}{UI}{-11.8}{otwiera badanie\\z kolejki}
@@ -2032,13 +2032,190 @@ workerowi konwersję do formatu modelu; uzasadnienie tej kolejności opisuje
 sekcja~\ref{sec:zapis-maski}. Po zatwierdzeniu szkic zachowuje już tylko niezatwierdzoną
 część formularza, a po zatwierdzeniu całego badania jest usuwany.
 
-\section{Projekt API}\label{sec:api}
+\section{Projekt backendu}\label{sec:backend}
+Backend jest aplikacją Django~5.2 z Django REST Framework, uruchamianą na serwerze gunicorn
+(sekcja~\ref{sec:arch-wdrozenie}). Długotrwałe operacje wykonują workery Celery~5.6. Backend
+i workery tworzą jedną bazę kodu: korzystają z tych samych modeli danych, ustawień i bazy
+PostgreSQL, ale działają w osobnych kontenerach i komunikują się wyłącznie przez kolejki zadań.
+
+\subsection{Moduły i zależności}\label{sec:backend-moduly}
+Podział backendu na moduły i zależności między nimi przedstawia
+rysunek~\ref{fig:komponenty-backend}. Moduły odpowiadają aplikacjom Django; ich
+odpowiedzialność i tabele bazy danych (sekcja~\ref{sec:baza}) zestawia
+tabela~\ref{tab:moduly-backend}.
+
+\begin{figure}[H]
+  \centering
+  \IfFileExists{images/komponenty-backend.drawio.pdf}{\includegraphics[width=\textwidth,height=0.8\textheight,keepaspectratio]{images/komponenty-backend.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/komponenty-backend.drawio.pdf}.}}}
+  \caption{Diagram komponentów backendu i workerów.}
+  \label{fig:komponenty-backend}
+\end{figure}
+
+\begin{longtable}{L{3.25cm}L{7.05cm}L{4.3cm}}
+\caption{Moduły backendu}\label{tab:moduly-backend}\\
+\toprule
+\textbf{Moduł} & \textbf{Odpowiedzialność} & \textbf{Tabele}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Moduł} & \textbf{Odpowiedzialność} & \textbf{Tabele}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\code{users} & Konta, role i uprawnienia, logowanie, blokada konta po nieudanych próbach, czas życia sesji. & \code{users_user}\\
+\code{patients} & Badania: import archiwum ZIP, dodawanie i przypisywanie opisów, usuwanie badań, klient API Orthanc. & \code{studies}\\
+\code{segmentation} & Wynik segmentacji: zatwierdzanie i cofanie zatwierdzenia maski, zapis poprawionej maski. & \code{segmentation_results}\\
+\code{extraction} & Wynik ekstrakcji danych z opisu: zlecanie przetwarzania i jego ponawianie. & \code{reports}\\
+\code{review} & Kolejka weryfikacji, dane badania do weryfikacji, zatwierdzanie maski i formularza, podsumowania zweryfikowanych wyników. & brak własnych\\
+\code{mlops} & Rejestr wersji modułów, decyzje o wersjach, dotrenowanie i wybór danych treningowych. & \code{module_version}, \code{module_usage_period}, \code{training_run}, \code{training_case}\\
+\code{audit} & Dziennik zdarzeń i jego udostępnianie administratorowi. & \code{audit_auditlog}\\
+\code{common} & Magazyn S3 (MinIO), wspólne błędy i ich zamiana na odpowiedzi API, uwierzytelnianie sesją, filtr danych osobowych w logach, limity przesyłanych plików, dane demonstracyjne. & brak\\
+\code{config} & Ustawienia, trasy URL, aplikacja Celery, stan usług, autoryzacja odczytu obrazów dla gatewaya. & brak\\
+\end{longtable}
+
+Moduły aplikacji dzielą się na dwie grupy. Moduły \code{segmentation} i \code{extraction}
+przechowują wyniki przetwarzania i reguły ich zmiany, a moduły \code{patients}, \code{review}
+i \code{mlops} udostępniają API, które łączy te wyniki z badaniami i wersjami modeli. Moduł
+\code{review} nie ma własnych tabel: weryfikacja zmienia rekordy wyników segmentacji
+i ekstrakcji. Wszystkie moduły aplikacji korzystają z modułów przekrojowych: sprawdzają
+uprawnienia (\code{users}), zapisują zdarzenia w dzienniku (\code{audit}) i odczytują pliki
+z magazynu S3 (\code{common}).
+
+Diagram pokazuje również zależności niezgodne z tym podziałem. Moduły \code{patients}
+i \code{segmentation} oraz \code{patients} i \code{review} zależą od siebie nawzajem, podobnie
+\code{users} i \code{audit}, a \code{mlops} korzysta z funkcji pomocniczych zdefiniowanych
+w widokach modułu \code{review}. Cykle nie utrudniają działania systemu, ponieważ Django ładuje
+wszystkie moduły razem, ale sprawiają, że modułu nie da się zmienić ani przetestować
+w oderwaniu od pozostałych. Kandydatem do uporządkowania jest przeniesienie wspólnych funkcji
+(podsumowania wyników, pól formularza opisu) do osobnego modułu, od którego zależałyby
+\code{patients}, \code{review} i \code{mlops}.
+
+Kod workerów znajduje się w osobnym katalogu \code{workers/}, a obraz każdego workera zawiera
+również kod backendu. Workery korzystają z modeli danych Django, klienta Orthanc i magazynu S3
+z modułów backendu i zapisują wyniki bezpośrednio w bazie. Zależność jest jednokierunkowa:
+backend nie importuje kodu workerów, a zadania zleca po nazwie. Umową między nimi są więc
+nazwa zadania i jego argumenty (tabela~\ref{tab:zadania}) oraz modele danych. Poza diagramem
+pozostaje jedno połączenie z usługą zewnętrzną: przy tworzeniu wersji modułu ekstrakcji moduł
+\code{mlops} pobiera z serwera LLM listę dostępnych modeli.
+
+\subsection{Zadania w tle}\label{sec:backend-zadania}
+Tabela~\ref{tab:zadania} zestawia zadania Celery. Każde z nich ma własną kolejkę i własnego
+workera (sekcja~\ref{sec:async}), więc długi trening nie blokuje segmentacji nowych badań,
+a krótka konwersja poprawionej maski nie czeka za inferencją na GPU.
+
+{\small
+\begin{longtable}{L{4.3cm}L{2.6cm}L{3.3cm}L{4.4cm}}
+\caption{Zadania wykonywane w tle}\label{tab:zadania}\\
+\toprule
+\textbf{Zadanie i kolejka} & \textbf{Worker} & \textbf{Zleca} & \textbf{Wynik}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Zadanie i kolejka} & \textbf{Worker} & \textbf{Zleca} & \textbf{Wynik}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\code{segmentation.run}\newline kolejka \code{segmentation} & segmentacji, jedno zadanie naraz & \code{patients}: import badania & Maska NIfTI w MinIO, maska jako DICOM SEG w Orthanc, pomiary i niepewność w bazie.\\
+\code{segmentation.}\newline\code{correction_from_}\newline\code{dicom_seg}\newline kolejka \code{segmentation-convert} & konwersji, dwa zadania naraz & \code{segmentation}: zatwierdzenie poprawionej maski & Poprawiona maska NIfTI na siatce modelu w MinIO, pomiary w bazie.\\
+\code{extraction.run}\newline kolejka \code{extraction} & ekstrakcji, jedno zadanie naraz & \code{extraction}: przypisanie opisu do badania lub zlecenie przetwarzania & Tekst z OCR, pola formularza z ich kontrolą i niepewność w bazie.\\
+\code{training.run}\newline kolejka \code{training} & treningu, jedno zadanie naraz & \code{mlops}: uruchomienie dotrenowania & Wagi i nowa wersja modelu, metryki i wynik bramki jakości.\\
+\end{longtable}
+}
+
+Zadania przestrzegają wspólnych zasad:
+\begin{itemize}
+  \item \textbf{Tylko identyfikatory w kolejce.} Argumentami zadań są identyfikatory rekordów
+  i kluczy w magazynie S3; w Redis nie trafiają dane pacjentek ani treść opisów.
+  \item \textbf{Zlecenie po zatwierdzeniu transakcji.} Backend wysyła zadanie dopiero po
+  zatwierdzeniu transakcji, która zmieniła status (\code{transaction.on_commit}), więc worker
+  nigdy nie dostaje zadania dla rekordu, którego jeszcze nie ma w bazie.
+  \item \textbf{Potwierdzenie po wykonaniu.} Worker potwierdza zadanie dopiero po jego
+  zakończeniu i pobiera z kolejki jedno zadanie naraz. Zadanie przerwane awarią workera wraca
+  do kolejki, a zadania nie gromadzą się w jednym, zajętym workerze.
+  \item \textbf{Ochrona zweryfikowanych wyników.} Worker blokuje rekord wyniku na czas zmiany
+  statusu i pomija wyniki już zatwierdzone przez radiologa. Wynik zapisuje tylko wtedy, gdy
+  rekord jest nadal w stanie, w którym worker go przejął, więc ponowione lub spóźnione zadanie
+  nie nadpisze weryfikacji.
+  \item \textbf{Nadzór nad treningiem.} W danym module może trwać tylko jeden trening. Backend
+  odmawia uruchomienia kolejnego, gdy trening już trwa, gdy poprzednia wersja czeka na decyzję
+  albo gdy zebrano mniej poprawek niż próg (domyślnie 50). Worker treningu okresowo zapisuje
+  sygnał życia; przebieg bez sygnału przez ponad 60 minut jest oznaczany jako nieudany przy
+  następnym sprawdzeniu, a zatrzymanie treningu przez użytkownika przerywa zadanie w workerze.
+\end{itemize}
+
+Dotrenowanie jest obecnie uruchamiane przez użytkownika z ekranu modeli. Konfiguracja zawiera
+godzinę nocnego okna treningowego, ale aplikacja tylko ją wyświetla: harmonogram zadań (Celery
+beat) nie jest skonfigurowany.
+
+\subsection{Statusy wyników i wersji modeli}\label{sec:backend-statusy}
+Diagram stanów badania z sekcji~\ref{sec:stany} opisuje proces z punktu widzenia użytkownika.
+Rysunek~\ref{fig:statusy} przedstawia ten sam proces na poziomie danych: statusy zapisywane
+w rekordach wyniku segmentacji, wyniku ekstrakcji i wersji modelu oraz operacje, które je
+zmieniają. Nazwy statusów podano tak, jak są zapisywane w bazie.
+
+\begin{figure}[H]
+  \centering
+  \IfFileExists{images/statusy-backend.drawio.pdf}{\includegraphics[width=\textwidth]{images/statusy-backend.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/statusy-backend.drawio.pdf}.}}}
+  \caption{Maszyny stanów wyniku segmentacji, wyniku ekstrakcji i wersji modelu.}
+  \label{fig:statusy}
+\end{figure}
+
+Wyniki segmentacji i ekstrakcji mają ten sam przebieg: oczekiwanie w kolejce, przetwarzanie
+przez worker, wynik gotowy do weryfikacji albo błąd, a następnie zatwierdzenie bez zmian lub
+z poprawkami. Zatwierdzenie można cofnąć, co przywraca wynik do weryfikacji; kto zatwierdził
+wcześniej, pozostaje w dzienniku audytu. Wynik segmentacji powstaje przy imporcie badania
+i nie jest ponawiany automatycznie: po błędzie badanie usuwa się i dodaje ponownie. Wynik
+ekstrakcji można przetworzyć ponownie -- po błędzie może to zrobić każdy uprawniony
+użytkownik, a wynik gotowy do weryfikacji tylko badacz lub administrator. Opis wpisany
+ręcznie w formularzu, bez pliku, od razu jest zatwierdzony.
+
+Wersja modelu segmentacji powstaje po treningu, gdy worker opublikuje jej wagi, i od razu
+czeka na decyzję administratora. Jeżeli nie spełni bramki jakości (sekcja~\ref{sec:ml}),
+worker sam ją odrzuca. Wersję modułu ekstrakcji tworzy badacz i zgłasza ją do decyzji.
+Wdrożenie nowej wersji archiwizuje poprzednią, a zarchiwizowaną wersję można przywrócić. Baza
+danych gwarantuje, że w każdym module produkcyjna jest najwyżej jedna wersja: dwie
+jednoczesne decyzje nie mogą wdrożyć dwóch wersji.
+
+Modele danych definiują również statusy, których kod nie ustawia: odrzucenie wyniku
+(\code{REJECTED}) i trening wersji (\code{TRAINING}); przebieg treningu opisuje osobny rekord
+\code{training_run} ze statusami: w kolejce, w toku, zakończony, nieudany i anulowany.
+
+\subsection{Obsługa żądań API}\label{sec:backend-api}
+Każde żądanie API przechodzi przez te same mechanizmy:
+\begin{itemize}
+  \item \textbf{Uwierzytelnianie.} Domyślnie każdy widok wymaga zalogowanej sesji (ciasteczko
+  \code{HttpOnly} i token CSRF). Brak sesji daje odpowiedź 401, którą aplikacja webowa
+  i gateway odczytują jako wylogowanie. Sesja wygasa po 60 minutach bezczynności i najpóźniej
+  12 godzin po zalogowaniu; aktywna sesja jest przedłużana najwyżej raz na minutę, ponieważ
+  przeglądarka obrazów pyta o autoryzację przy każdej klatce obrazu.
+  \item \textbf{Uprawnienia.} Każdy widok deklaruje wymagane uprawnienie, na przykład
+  \code{review} lub \code{manageModels}, a moduł \code{users} przypisuje uprawnienia do ról. Aplikacja webowa
+  korzysta z tej samej listy, ale o dostępie decyduje backend.
+  \item \textbf{Błędy.} Przewidziane błędy, na przykład niedostępność Orthanc lub zła
+  kolejność operacji, są zgłaszane jako nazwane wyjątki i zamieniane na odpowiedź JSON
+  \texttt{\{"code", "detail"\}}: stały kod dla aplikacji i komunikat po polsku dla użytkownika.
+  Nieprzewidziany błąd wycofuje transakcję, trafia do logu i daje ogólną odpowiedź 500.
+  \item \textbf{Spójność.} Operacje zmieniające status, takie jak zatwierdzenie lub cofnięcie
+  weryfikacji, blokują rekordy wyników na czas transakcji, więc dwie osoby nie zatwierdzą tego
+  samego wyniku jednocześnie.
+  \item \textbf{Logi.} Filtr w backendzie i workerach zastępuje w logach numery PESEL
+  znacznikiem; treści opisów i danych pacjentek kod celowo nie loguje.
+\end{itemize}
+
+Ustawienia produkcyjne są sprawdzane przy starcie: backend i workery nie uruchomią się
+z włączonym trybem debugowania, domyślnym kluczem lub domyślnymi hasłami do usług. Stan usług
+udostępnia ścieżka \code{/api/health}, sprawdzająca bazę danych, Orthanc, magazyn S3
+i MLflow; korzysta z niej ekran stanu systemu w ustawieniach.
+
+\subsection{Interfejs REST API}\label{sec:api}
 API jest podzielone na obszary odpowiadające modułom backendu. Wszystkie
 ścieżki zaczynają się od \texttt{/api/} i, poza logowaniem i stanem usług,
 wymagają zalogowanej sesji. Tabela~\ref{tab:api} przedstawia najważniejsze
 ścieżki w uproszczeniu.
 
-\begin{longtable}{L{3.0cm}L{6.4cm}L{5.3cm}}
+\begin{longtable}{L{2.9cm}L{7.25cm}L{4.55cm}}
 \caption{Główne obszary API (wybrane ścieżki)}\label{tab:api}\\
 \toprule
 \textbf{Obszar} & \textbf{Przykładowe ścieżki} & \textbf{Zastosowanie}\\
