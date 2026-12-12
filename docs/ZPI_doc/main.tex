@@ -136,16 +136,22 @@
 \toprule
 \textbf{Symbol / akronim} & \textbf{Znaczenie}\\
 \midrule
+ADR & Zapis decyzji architektonicznej (\textit{Architecture Decision Record}).\\
 AI & Sztuczna inteligencja (\textit{Artificial Intelligence}).\\
 API & Interfejs programistyczny aplikacji (\textit{Application Programming Interface}).\\
 BI-RADS & System standaryzacji opisu i oceny zmian w badaniach piersi.\\
+C4 & Model opisu architektury oprogramowania na poziomach kontekstu, kontenerów, komponentów i kodu.\\
+CPU / GPU & Procesor główny / procesor graficzny, wykorzystywany do inferencji i treningu modeli.\\
+CSRF & Atak polegający na wymuszeniu żądania w imieniu zalogowanego użytkownika (\textit{Cross-Site Request Forgery}).\\
 DCE & Dynamic Contrast-Enhanced MRI; badanie MRI z podaniem środka kontrastowego i wieloma fazami czasowymi.\\
 DICOM & Standard przechowywania i wymiany obrazów oraz danych medycznych.\\
 DICOM SEG & Obiekt DICOM reprezentujący segmentację obrazu.\\
 DICOMweb & Zestaw usług sieciowych umożliwiających dostęp do obiektów DICOM.\\
 E2E & Test kompleksowy (\textit{end-to-end}).\\
+ERD & Diagram związków encji (\textit{Entity Relationship Diagram}).\\
 HD95 & 95. percentyl odległości Hausdorffa, metryka oceny segmentacji.\\
 HIS/RIS & Szpitalny system informacyjny / system informacji radiologicznej.\\
+IoU & Iloraz części wspólnej i sumy masek (\textit{Intersection over Union}), metryka oceny segmentacji.\\
 LLM & Duży model językowy (\textit{Large Language Model}).\\
 MLOps & Praktyki zarządzania cyklem życia modeli uczenia maszynowego.\\
 MRI & Obrazowanie metodą rezonansu magnetycznego.\\
@@ -153,6 +159,8 @@ NIfTI & Format plików wolumetrycznych wykorzystywany w przetwarzaniu obrazów m
 OCR & Optyczne rozpoznawanie znaków (\textit{Optical Character Recognition}).\\
 PACS & System archiwizacji i komunikacji obrazów medycznych.\\
 REST & Styl komunikacji usług sieciowych oparty na zasobach i standardowych metodach HTTP.\\
+RODO & Ogólne rozporządzenie o ochronie danych (UE 2016/679).\\
+SOP & Obiekt DICOM (\textit{Service-Object Pair}); SOP Instance UID jednoznacznie identyfikuje pojedynczy obraz.\\
 \bottomrule
 \end{longtable}
 
@@ -177,8 +185,8 @@ proces ewaluacji, bramkę jakości i decyzję uprawnionego administratora.
 Niniejszy dokument opisuje cel i zakres przedsięwzięcia, założenia,
 wymagania, projekt architektury i danych, sposób realizacji wybranych
 modułów, a także wyniki testowania i demonstrację produktu programowego.
-Opis rozróżnia elementy zaprojektowane docelowo od tych, których
-zaimplementowanie znajduje potwierdzenie w dostępnej dokumentacji projektu.
+Tam, gdzie zakres implementacji jest węższy niż projekt, dokument
+wyraźnie to zaznacza, tak aby opis odpowiadał stanowi kodu źródłowego.
 
 \section{Przeznaczenie i ograniczenia kliniczne}
 \system{} jest rozwiązaniem badawczym (\textit{research use only}). Nie jest
@@ -207,8 +215,9 @@ Zakres funkcjonalny obejmuje następujące obszary:
   zachować ich wzajemne powiązanie;
   \item rejestrowanie wybranych operacji i decyzji związanych z wynikami
   oraz wersjami modeli;
-  \item projekt procesu rozwoju modeli obejmującego przygotowanie danych,
-  ewaluację i kontrolowaną promocję kolejnych wersji.
+  \item dotrenowanie modelu segmentacji na zatwierdzonych poprawkach,
+  obejmujące przygotowanie danych, ewaluację, bramkę jakości
+  i kontrolowaną promocję kolejnych wersji.
 \end{itemize}
 
 \section{Zakres poza przedsięwzięciem}
@@ -234,9 +243,9 @@ Radiolog & Dodaje badania i opisy, przegląda kolejkę weryfikacji, analizuje
 obrazy i maski, poprawia segmentację oraz dane wyodrębnione z opisu,
 a następnie zatwierdza wynik.\\
 Administrator & Zarządza kontami i rolami, przegląda dziennik audytowy i stan
-systemu oraz zarządza wersjami modeli w zakresie udostępnionych funkcji.
-W docelowym procesie analizuje wyniki ewaluacji i podejmuje decyzję
-promocyjną lub odrzucającą.\\
+systemu oraz zarządza wersjami modeli: uruchamia dotrenowanie, analizuje
+wyniki ewaluacji i bramki jakości, podejmuje decyzję o promocji lub
+odrzuceniu wersji i w razie potrzeby przywraca poprzednią.\\
 Badacz & Ma dostęp do przeglądania wyników i metryk modeli w zakresie
 przyznanych uprawnień.\\
 System & Wykonuje walidację, zadania asynchroniczne, inferencję, ekstrakcję
@@ -261,13 +270,13 @@ Few-shot & Dołączanie do promptu LLM kilku przykładów (opis i oczekiwany wyn
 Human-in-the-loop & Podejście, w którym człowiek weryfikuje i poprawia wynik modelu, a zatwierdzona korekta może być wykorzystana w dalszym rozwoju systemu. \\
 Labelmapa & Wolumen etykiet maski edytowany w przeglądarce (Cornerstone3D); w MARII leży nad fazą \emph{pre}, na siatce maski modelu. \\
 MAMA-MIA & Publiczny zbiór MRI piersi z maskami ekspertów, użyty do treningu i oceny modelu bazowego zgodnie z przyjętym podziałem danych. \\
-MLflow & Narzędzie do śledzenia eksperymentów, rejestrowania wersji modeli i artefaktów. \\
+MLflow & Narzędzie do śledzenia eksperymentów i artefaktów modeli; w MARII usługa pomocnicza, a rejestr wersji modeli jest prowadzony w bazie danych aplikacji. \\
 nnU-Net v2 & Framework do automatycznej segmentacji obrazów medycznych; podstawa modułu segmentacji. \\
 Orthanc & Serwer DICOM używany jako archiwum robocze obrazów i DICOM SEG. \\
 Preprocessing & Przygotowanie danych wejściowych modelu: konwersja DICOM do NIfTI, kolejność kanałów (faz), normalizacja, subtrakcja; musi być identyczny w treningu i inferencji (Q2). \\
 Rollback & Przywrócenie poprzedniej wersji modelu przez zmianę wskazania wersji w użyciu. \\
-Wersja produkcyjna & Wersja modelu aktywna w systemie; w pierwotnym projekcie rejestru oznaczana aliasem \code{@champion}. \\
-Wersja kandydująca & Wersja, która przeszła bramkę jakości i czeka na decyzję uprawnionej osoby (alias \code{@challenger}). \\
+Wersja produkcyjna & Wersja modelu aktywna w systemie (status \code{production} w rejestrze wersji w bazie danych); w danej chwili dla każdego modułu jest co najwyżej jedna. \\
+Wersja kandydująca & Wersja, która przeszła bramkę jakości, została zaproponowana i czeka na decyzję administratora (status \code{candidate}). \\
 Złoty standard & Zbiór opisów z ręcznie przygotowanymi poprawnymi wynikami, na którym ocenia się moduł ekstrakcji. \\
 \bottomrule
 \end{longtable}
@@ -365,9 +374,9 @@ Frontend & React, Cornerstone3D, Vite.\\
 Backend & Python, Django, Django REST Framework.\\
 Zadania asynchroniczne & Celery, Redis.\\
 Segmentacja & nnU-Net v2; możliwość wymiany lub porównywania modeli w pipeline'ie.\\
-Ekstrakcja tekstu & OCR, lokalny model językowy (np. Bielik) oraz reguły walidacji i postprocessingu.\\
-Serwer LLM & Lokalny serwer zgodny z konfiguracją wdrożenia, np. \texttt{llama.cpp} lub LM Studio.\\
-MLOps & MLflow Tracking i Model Registry.\\
+Ekstrakcja tekstu & OCR, lokalny model językowy (Qwen3-4B, wybrany w badaniach opisanych w sekcji~\ref{sec:badania-ekstrakcji}) oraz reguły walidacji i postprocessingu.\\
+Serwer LLM & Lokalny serwer z API zgodnym z OpenAI: \texttt{llama.cpp} w kontenerze lub inny serwer na hoście (np.\ LM Studio).\\
+MLOps & Rejestr wersji modeli, okresów ich użycia i przebiegów treningu w PostgreSQL; MLflow jako usługa pomocnicza.\\
 Baza danych & PostgreSQL.\\
 Archiwum DICOM & Orthanc i DICOMweb.\\
 Magazyn plików & MinIO lub kompatybilny magazyn S3.\\
@@ -400,18 +409,18 @@ zapewnić pierwszeństwo obsługi bieżących badań przed zadaniami treningowym
   \item System ma charakter wyłącznie badawczy (\emph{research use only});
   nie jest wyrobem medycznym i nie służy do diagnozowania ani
   podejmowania decyzji klinicznych.
-  \item Wymagania jakościowe i wydajnościowe określone w rozdziale 6
+  \item Wymagania jakościowe i wydajnościowe określone w rozdziale~\ref{ch:wymagania}
   są wartościami projektowymi, dopóki nie zostaną potwierdzone testami
   akceptacyjnymi.
 \end{itemize}
 
 % =================================================================
-\chapter{Specyfikacja wymagań na produkt programowy}
+\chapter{Specyfikacja wymagań na produkt programowy}\label{ch:wymagania}
 % =================================================================
 Wymagania w tym rozdziale opisują oczekiwane zachowanie produktu
 programowego. Ich umieszczenie w specyfikacji nie oznacza automatycznie,
 że dana funkcja jest już w pełni zaimplementowana. Rzeczywisty stan
-realizacji i ograniczenia opisano w rozdziałach 8 i 9.
+realizacji i ograniczenia opisano w rozdziałach~\ref{ch:impl} i~\ref{ch:wyniki}.
 
 \section{Aktorzy i przypadki użycia}
 
@@ -441,8 +450,8 @@ RF-09 & Podgląd badania & System umożliwia przeglądanie obrazów MRI wraz z n
 RF-10 & Korekta maski & System umożliwia radiologowi zaakceptowanie maski lub jej ręczną korektę, a następnie zapis poprawionej maski jako DICOM SEG i zweryfikowanej etykiety. & Wysoki\\
 RF-11 & Weryfikacja formularza & System umożliwia zaakceptowanie lub skorygowanie ustrukturyzowanych pól dotyczących zmiany oraz zapis różnic między wynikiem automatycznym a wersją zatwierdzoną. & Wysoki\\
 RF-12 & Przegląd zmiany & System prezentuje w jednym widoku obraz z maską, pomiary ilościowe, dane z opisu, status weryfikacji i wersje modeli odpowiedzialne za wynik. & Wysoki\\
-RF-13 & Dotrenowanie modelu & Docelowo system udostępnia proces dotrenowania modelu segmentacji na zatwierdzonych poprawkach, z możliwością uruchomienia ręcznego lub po spełnieniu określonego warunku. & Średni\\
-RF-14 & Ewaluacja modelu & Docelowo system ocenia model kandydujący na wydzielonym zbiorze testowym i zapisuje metryki, z zachowaniem rozdziału danych treningowych i testowych. & Średni\\
+RF-13 & Dotrenowanie modelu & System udostępnia proces dotrenowania modelu segmentacji na zatwierdzonych poprawkach, uruchamiany przez administratora po zebraniu wymaganej liczby nowych poprawek. & Średni\\
+RF-14 & Ewaluacja modelu & System ocenia model kandydujący na wydzielonym zbiorze testowym i zapisuje metryki, z zachowaniem rozdziału danych treningowych i testowych. & Średni\\
 RF-15 & Promocja i odrzucenie & Uprawniony administrator może zatwierdzić wersję, która przeszła bramkę jakości, albo odrzucić ją z podaniem powodu. & Średni\\
 RF-16 & Przywracanie wersji & System umożliwia przywrócenie poprzedniej wersji modelu przez zmianę wskazania aktywnej wersji w rejestrze. & Średni\\
 RF-17 & Rejestr audytowy & System rejestruje istotne operacje, w szczególności zatwierdzenia wyników, usuwanie zasobów, nieudane logowania, blokowanie kont i decyzje dotyczące wersji modeli. & Wysoki\\
@@ -550,7 +559,7 @@ akceptacyjnych i wykonać odpowiednie pomiary.
   \item[2a.] Brak połączenia z archiwum obrazów: błąd i możliwość ponowienia; badanie nie zostaje zapisane częściowo.
   \item[2b.] Badanie niekompletne lub niejednoznaczne (brak wymaganej fazy albo kilka serii pasujących do jednej fazy): status „Błąd” z powodem; przetwarzanie nie startuje.
   \item[3a.] Błąd na jednym z etapów: badanie w sekcji „Wymaga uwagi” z nazwą etapu i powodem; po usunięciu przyczyny przetwarzanie można ponowić od tego etapu.
-  \item[6a.] Użytkownik pomija badanie („Pomiń”): badanie wraca do kolejki bez zmian.
+  \item[7a.] Użytkownik cofa zatwierdzenie maski lub formularza: badanie wraca do kolejki weryfikacji, a cofnięcie jest odnotowane w dzienniku audytowym.
 \end{itemize}
 
 \medskip
@@ -621,7 +630,7 @@ opuszczać tej infrastruktury.
 
 \begin{figure}[H]
   \centering
-  \IfFileExists{images/c6-context.png}{\includegraphics[width=0.8\textwidth]{images/c6-context.png}}{\fbox{\parbox{0.75\textwidth}{\centering Brak pliku \texttt{images/c4-context.png}. Należy dodać diagram kontekstu do katalogu \texttt{images}.}}}
+  \IfFileExists{images/c6-context.png}{\includegraphics[width=0.8\textwidth]{images/c6-context.png}}{\fbox{\parbox{0.75\textwidth}{\centering Brak pliku \texttt{images/c6-context.png}. Należy dodać diagram kontekstu do katalogu \texttt{images}.}}}
   \caption{Diagram kontekstu systemu (C4 Context) dla systemu \system{}.}
   \label{fig:c4-context}
 \end{figure}
@@ -639,21 +648,22 @@ Architektura logiczna obejmuje następujące kontenery i usługi:
   inferencja i konwersja poprawionych masek.
   \item \textbf{Worker ekstrakcji:} OCR, komunikacja z lokalnym modelem
   językowym i walidacja danych strukturalnych.
-  \item \textbf{Worker treningu:} docelowo dotrenowanie, ewaluacja i
-  przygotowanie kandydującej wersji modelu.
+  \item \textbf{Worker treningu:} eksport poprawek do zbioru nnU-Net,
+  dotrenowanie, ewaluacja z bramką jakości i publikacja nowej wersji modelu.
   \item \textbf{Redis:} broker zadań asynchronicznych.
   \item \textbf{PostgreSQL:} metadane badań, wyniki, statusy, użytkownicy
   i audyt.
   \item \textbf{Orthanc:} archiwum DICOM i źródło obrazów dla przeglądarki.
   \item \textbf{MinIO:} magazyn plików NIfTI, masek, opisów, próbek i artefaktów.
-  \item \textbf{MLflow:} śledzenie eksperymentów i rejestr wersji modeli.
+  \item \textbf{MLflow:} usługa pomocnicza do śledzenia eksperymentów;
+  rejestr wersji modeli jest prowadzony w PostgreSQL.
   \item \textbf{Serwer LLM:} lokalny serwer modelu językowego.
 \end{itemize}
 
 \begin{figure}[H]
   \centering
-  \IfFileExists{images/c6-container-view.png}{\includegraphics[width=0.95\textwidth]{images/c6-container-view3.png}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/c4-container-view.png}. Należy dodać diagram kontenerów do katalogu \texttt{images}.}}}
-  \caption{Diagram kontenerów i głównych zależności systemu \system{} (środowisko Docker). przepływy danych opisuje tabela w 7.3}
+  \IfFileExists{images/c6-container-view3.png}{\includegraphics[width=0.95\textwidth]{images/c6-container-view3.png}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/c6-container-view3.png}. Należy dodać diagram kontenerów do katalogu \texttt{images}.}}}
+  \caption{Diagram kontenerów i głównych zależności systemu \system{} (środowisko Docker). Przepływy danych opisuje tabela~\ref{tab:przeplywy}.}
   \label{fig:c4-containers}
 \end{figure}
 
@@ -674,6 +684,7 @@ Ustrukturyzowane pola, wynik automatyczny, wynik zaakceptowany i status
 weryfikacji są przechowywane w bazie danych.
 
 \begin{longtable}{p{0.19\textwidth}p{0.28\textwidth}p{0.43\textwidth}}
+\caption{Przepływy danych między komponentami}\label{tab:przeplywy}\\
 \toprule
 \textbf{Źródło} & \textbf{Dane przekazywane} & \textbf{Odbiorca i cel}\\
 \midrule
@@ -812,18 +823,20 @@ DICOM SEG obejmuje sprawdzenie jego typu oraz powiązania z właściwym
 badaniem. Usuwanie zasobów z różnych magazynów powinno obsługiwać błędy
 bez pozostawiania niespójnego stanu.
 
-\section{Projekt modułów uczenia maszynowego i MLOps}
+\section{Projekt modułów uczenia maszynowego i MLOps}\label{sec:ml}
 \subsection{Segmentacja}
-Do segmentacji wolumetrycznej wykorzystywany jest nnU-Net v2. Docelowa
-konfiguracja może obejmować wariant \texttt{3d\_fullres} lub
-\texttt{3d\_cascade\_fullres} oraz zespół pięciu foldów. Wejściem są
-odpowiednio przygotowane fazy badania DCE. Preprocessing, kolejność kanałów,
-normalizacja i subtrakcja muszą być zgodne pomiędzy treningiem i inferencją.
+Do segmentacji wolumetrycznej wykorzystywany jest nnU-Net v2
+w konfiguracji \texttt{3d\_fullres}; inferencja domyślnie używa jednego
+foldu (fold~0), a lista foldów jest częścią opisu wersji modelu
+(\code{model.json}). Wejściem są fazy badania DCE przypisane do kanałów
+według kolejności akwizycji. Preprocessing, kolejność kanałów,
+normalizacja i subtrakcja są wspólne dla treningu i inferencji.
 
-Worker segmentacji zapisuje maskę i metadane wyniku. Niepewność może być
-wyznaczana na podstawie rozbieżności predykcji foldów oraz entropii map
-prawdopodobieństwa w obszarze zmiany. Konkretna metoda i jej dostępność
-w bieżącej konfiguracji powinny być zgodne z kodem modułu.
+Worker segmentacji zapisuje maskę, pomiary i niepewność wyniku. Niepewność
+to średnia entropia binarna (w bitach) wokseli, którym model przypisuje
+prawdopodobieństwo zmiany większe niż 0{,}05. Badania, dla których
+niepewności nie udało się wyznaczyć, trafiają na początek kolejki
+weryfikacji, aby nie zostały przeoczone.
 
 \subsection{Ekstrakcja danych z opisu}
 Moduł ekstrakcji przetwarza opis radiologiczny w dwóch etapach:
@@ -856,27 +869,31 @@ dla poszczególnych pól. Jako możliwy kierunek rozwoju wskazano
 wykorzystanie zatwierdzonych korekt jako przykładów few-shot.
 
 \subsection{Rejestr modeli}
-MLflow Tracking może przechowywać parametry, metryki, wersje danych
-i artefakty. Model Registry wskazuje aktywną wersję segmentacji.
-W docelowym mechanizmie wykorzystywane są aliasy:
+Rejestr wersji modeli jest prowadzony w bazie danych aplikacji
+(tabele \texttt{module\_version} i \texttt{module\_usage\_period}).
+Każda wersja modułu (\texttt{seg}, \texttt{ocr}, \texttt{ext}) ma status:
 \begin{itemize}
-  \item \texttt{@challenger} -- wersja, która przeszła bramkę jakości
-  i oczekuje na decyzję człowieka;
-  \item \texttt{@champion} -- wersja produkcyjna wykorzystywana przez
-  worker segmentacji.
+  \item \texttt{new} -- wersja opublikowana lub szkic, jeszcze niezaproponowana;
+  \item \texttt{candidate} -- wersja zaproponowana, oczekująca na decyzję administratora;
+  \item \texttt{production} -- wersja używana przez worker; dla modułu jest co najwyżej jedna;
+  \item \texttt{archived} i \texttt{rejected} -- wersje wycofane z użycia lub odrzucone.
 \end{itemize}
-Promocja polega na zmianie aliasu po zatwierdzeniu przez administratora.
-Rollback polega na ponownym wskazaniu wcześniejszej wersji. Poprzednia
-wersja powinna pozostać w rejestrze, a wyniki historyczne zachowywać
-informację o modelu, który je wygenerował. Pełna realizacja tego cyklu
-jest opisana jako rozwiązanie docelowe.
+Promocja zmienia status kandydata na \texttt{production}, archiwizuje
+poprzednią wersję i otwiera nowy okres użycia. Rollback przywraca
+wcześniejszą wersję i otwiera dla niej kolejny okres użycia, więc ta sama
+wersja może mieć ich kilka. Worker segmentacji odczytuje wersję produkcyjną
+z bazy na początku każdego zadania, dzięki czemu promocja i rollback nie
+wymagają restartu, a badanie rozpoczęte na jednej wersji kończy się na niej.
+Wyniki zachowują wskazanie wersji, która je wygenerowała. Wagi modelu są
+przechowywane w MinIO; MLflow jest usługą pomocniczą, a wersja może
+przechowywać identyfikator powiązanego przebiegu MLflow.
 
 \subsection{Cykl human-in-the-loop}
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.95\textwidth]{images/c5-human-in-loop.png}
-  \caption{Docelowy cykl human-in-the-loop: weryfikacja wyników
+  \caption{Cykl human-in-the-loop: weryfikacja wyników
   przez radiologa, gromadzenie korekt i kontrolowana aktualizacja
   modeli w systemie \system{}.}
   \label{fig:hitl-cycle}
@@ -889,12 +906,14 @@ przypadków w kolejce weryfikacji. Radiolog akceptuje lub poprawia
 maskę, a zatwierdzone korekty mogą zostać wykorzystane jako
 etykiety w kolejnych eksperymentach treningowych.
 
-Nowa wersja modelu nie jest automatycznie wdrażana po zakończeniu
-treningu. Najpierw podlega ewaluacji i sprawdzeniu kryteriów jakości,
-a następnie decyzji administratora. W przypadku regresji możliwe
-jest przywrócenie wcześniejszej wersji. Diagram przedstawia
-docelowy przepływ procesu; jego pełna realizacja wymaga
-ukończenia modułu dotrenowania i ewaluacji modeli.
+Dotrenowanie uruchamia administrator, gdy zebrano wymaganą liczbę nowych
+poprawek. Worker treningu eksportuje zatwierdzone maski do zbioru nnU-Net,
+dotrenowuje bieżącą wersję produkcyjną w osobnym procesie, a następnie
+ocenia nową wersję i wersję bazową na tych samych przypadkach (bramka
+jakości). Wersja, która nie przejdzie bramki, jest od razu oznaczana jako
+odrzucona; pozostałe są publikowane w rejestrze i czekają na propozycję
+oraz decyzję administratora. Nowa wersja nigdy nie trafia do produkcji
+automatycznie, a w przypadku regresji można przywrócić wcześniejszą.
 
 \section{Projekt interfejsu i API}
 \subsection{Główne widoki aplikacji}
@@ -916,52 +935,80 @@ przechodzi przez nginx. Dostęp do obrazów jest kontrolowany przez mechanizm
 autoryzacji powiązany z sesją użytkownika; przeglądarka nie otrzymuje
 bezpośrednio danych uwierzytelniających do Orthanc. Zadania asynchroniczne
 są zlecane przez backend do Redis/Celery, a interfejs odświeża statusy
-przez odpytywanie API lub mechanizm powiadomień zależny od konfiguracji.
+przez cykliczne odpytywanie API.
 
 \subsection{Główne obszary API}
-API obejmuje logicznie następujące obszary odpowiedzialności:
-\begin{itemize}
-  \item użytkownicy, logowanie, profile i role;
-  \item badania, import DICOM, opisy i usuwanie zasobów;
-  \item wyniki segmentacji i zatwierdzanie lub poprawianie masek;
-  \item kolejka weryfikacji i formularz ekstrakcji;
-  \item wersje modeli i operacje związane z ewaluacją oraz decyzjami;
-  \item dziennik audytowy i stan usług.
-\end{itemize}
-Szczegółowy, aktualny katalog ścieżek i schematów żądań należy
-weryfikować na podstawie kodu źródłowego API. W niniejszym dokumencie
-celowo pominięto niezweryfikowane sygnatury wszystkich endpointów.
+API jest podzielone na obszary odpowiadające modułom backendu. Wszystkie
+ścieżki zaczynają się od \texttt{/api/} i, poza logowaniem i stanem usług,
+wymagają zalogowanej sesji. Tabela~\ref{tab:api} przedstawia najważniejsze
+ścieżki w uproszczeniu.
 
-\section{Bezpieczeństwo, prywatność i niezawodność}
+\begin{longtable}{L{3.0cm}L{6.4cm}L{5.3cm}}
+\caption{Główne obszary API (wybrane ścieżki)}\label{tab:api}\\
+\toprule
+\textbf{Obszar} & \textbf{Przykładowe ścieżki} & \textbf{Zastosowanie}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Obszar} & \textbf{Przykładowe ścieżki} & \textbf{Zastosowanie}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Uwierzytelnianie & \code{auth/signin/}, \code{auth/signout/}, \code{auth/change-password/} & Logowanie, wylogowanie, zmiana hasła.\\
+Użytkownicy & \code{users/}, \code{users/<id>/block/}, \code{users/<id>/reset-password/} & Zarządzanie kontami i rolami (administrator).\\
+Badania i opisy & \code{studies/import/}, \code{studies/<id>/attach-report/}, \code{reports/<id>/process/} & Import ZIP DICOM, dołączanie i przetwarzanie opisów.\\
+Weryfikacja & \code{review/queue/}, \code{review/cases/<id>/}, \code{review/cases/<id>/approve-mask/} & Kolejka, widok badania, zatwierdzanie maski i formularza.\\
+Modele & \code{models/segmentation/}, \code{models/training/start/}, \code{models/<wersja>/promote/}, \code{models/<wersja>/rollback/} & Rejestr wersji, dotrenowanie, bramka jakości, decyzje.\\
+Audyt i stan & \code{logs/}, \code{health} & Dziennik audytowy, stan usług.\\
+Obrazy & \code{auth/orthanc} & Autoryzacja odczytu obrazów przez bramkę nginx (DICOMweb).\\
+\end{longtable}
+
+\section{Bezpieczeństwo, prywatność i niezawodność}\label{ch:sec}
 \subsection{Prywatność danych}
-Założeniem architektonicznym jest przetwarzanie danych pacjentek
-w infrastrukturze szpitala. Obrazy, opisy, tekst po OCR i maski nie powinny
-opuszczać tej granicy. Wywołania modelu językowego powinny być kierowane
-wyłącznie do dozwolonego, lokalnego lub zatwierdzonego hosta. Logi,
-komunikaty błędów i metadane eksperymentów nie powinny zawierać danych
-bezpośrednio identyfikujących pacjentkę.
+Dane pacjentek są przetwarzane wyłącznie w infrastrukturze szpitala.
+Obrazy, opisy, tekst po OCR i maski nie opuszczają tej granicy, a model
+językowy działa lokalnie. Worker ekstrakcji wysyła tekst opisu tylko do
+hosta z listy dozwolonych (\texttt{LLM\_ALLOWED\_HOSTS}); adres spoza listy
+powoduje błąd jeszcze przed wysłaniem jakichkolwiek danych. Filtr logowania
+w backendzie i workerach zastępuje numery PESEL znacznikiem
+\texttt{[PESEL]}, a interfejs pokazuje tylko identyfikator i wiek pacjentki.
 
 \subsection{Kontrola dostępu}
-System rozróżnia role użytkowników. Operacje administracyjne, zarządzanie
-kontami, decyzje dotyczące wersji modeli i dostęp do audytu powinny być
-ograniczone do odpowiednich uprawnień. Dostęp do obrazów przez DICOMweb
-jest kontrolowany przez proxy i backend.
+System rozróżnia trzy role: radiologa, badacza i administratora. Operacje
+administracyjne, zarządzanie kontami, decyzje dotyczące wersji modeli
+i dostęp do dziennika audytowego są ograniczone do administratora.
+Sesja jest przechowywana w ciasteczku \texttt{HttpOnly} i chroniona tokenem
+CSRF. Zgadywanie haseł ogranicza limit prób z jednego adresu oraz blokada
+konta po serii nieudanych logowań. Na zewnątrz wystawiona jest wyłącznie
+bramka nginx: Orthanc jest dostępny przez nią tylko do odczytu (metody
+GET/HEAD), a każde żądanie obrazu jest autoryzowane sesją użytkownika.
+Bramka i backend ograniczają rozmiar przesyłanych plików, a import archiwum
+ZIP sprawdza liczbę i łączny rozmiar rozpakowanych plików (ochrona przed
+„bombą ZIP”).
 
 \subsection{Audyt}
-Dziennik audytowy przechowuje informacje o wybranych działaniach, takich
-jak zatwierdzenie lub korekta wyniku, usunięcie zasobu oraz decyzje
-dotyczące wersji modelu. Udokumentowano również zdarzenia związane
-z nieudanymi logowaniami i blokowaniem kont. Wpis wskazuje użytkownika,
-rodzaj zdarzenia, czas i obiekt operacji, w zakresie przewidzianym przez
-implementację. Nie należy zapisywać w nim haseł ani niepotrzebnych danych
-identyfikujących pacjentkę.
+Dziennik audytowy obejmuje 26 rodzajów zdarzeń w czterech grupach:
+\begin{itemize}
+  \item \textbf{weryfikacja wyników} -- zatwierdzenie i cofnięcie zatwierdzenia maski oraz formularza;
+  \item \textbf{dane} -- import i usunięcie badania, dołączenie, przetworzenie i usunięcie opisu, wyłączenie badania z treningu;
+  \item \textbf{modele} -- utworzenie, zmiana szkicu, propozycja i jej wycofanie, publikacja, promocja, odrzucenie i rollback wersji, uruchomienie i zatrzymanie treningu;
+  \item \textbf{konta} -- utworzenie, zmiana, blokada i odblokowanie konta, reset hasła, nieudane logowanie.
+\end{itemize}
+Każdy wpis zawiera czas, użytkownika, rodzaj zdarzenia, obiekt, szczegóły
+i adres IP. Wpisów nie można edytować ani usuwać z poziomu aplikacji ani
+panelu administracyjnego; dziennik nie przechowuje haseł.
 
 \subsection{Obsługa awarii}
-Błędy usług i workerów powinny być mapowane na czytelne statusy etapów.
-Zadania powinny być odporne na ponowienie, a zapis zatwierdzonych wyników
-trwały. Awaria pojedynczego workera nie powinna blokować przetwarzania
-pozostałych badań. Zakres faktycznego pokrycia tych zachowań testami
-przedstawiono w rozdziale 9.
+Błędy usług zewnętrznych (Orthanc, MinIO, serwer LLM) są mapowane na
+nazwane błędy i czytelne statusy etapów z podaniem przyczyny. Zadania
+asynchroniczne są zlecane dopiero po zatwierdzeniu transakcji, a ponowienie
+etapu nadpisuje niezweryfikowany wynik zamiast tworzyć nowy. Zatwierdzona
+maska jest najpierw zapisywana w Orthanc, a dopiero potem w bazie, więc
+awaria w trakcie zapisu nie powoduje utraty pracy radiologa. Każdy rodzaj
+zadań działa w osobnym workerze, dlatego awaria jednego z nich nie blokuje
+pozostałych etapów. Pokrycie tych zachowań testami przedstawiono
+w sekcji~\ref{sec:testy}.
 
 \section{Najważniejsze decyzje architektoniczne}
 \begin{longtable}{p{0.25\textwidth}p{0.65\textwidth}}
@@ -1197,6 +1244,8 @@ Bielik 4.5B modelem zapasowym & lepiej wskazuje swoje błędy niepewnością (wa
 \bottomrule
 \end{longtable}
 
+Model językowy nie jest zapisany na stałe w kodzie: jest częścią konfiguracji wersji modułu ekstrakcji i zmienia się go na ekranie modeli, tak jak każdą inną wersję (propozycja, decyzja administratora, rollback). Pierwsza wersja ekstrakcji, utworzona przy migracji bazy z ustawień środowiska (\texttt{LLM\_MODEL}), przy domyślnej konfiguracji wskazuje Bielika 4.5B; aby używać Qwen3-4B, administrator tworzy kolejną wersję modułu wskazującą ten model, a Bielik pozostaje dostępny do przywrócenia.
+
 \subsection{Możliwe przyszłe decyzje}
 
 \begin{longtable}{L{6.2cm}L{8.5cm}}
@@ -1361,7 +1410,7 @@ Opisane testy dają częściowe pokrycie wymagań związanych z uwierzytelnianie
   \item \textbf{Q6} wymaga pomiarów wydajnościowych w określonym środowisku.
 \end{itemize}
 
-\section{Znane ograniczenia i obszary niezweryfikowane}
+\section{Znane ograniczenia i obszary niezweryfikowane}\label{sec:ograniczenia-stanu}
 
 \begin{itemize}
   \item brak pełnego testu E2E przepływu od importu do zatwierdzenia w przeglądarce;
