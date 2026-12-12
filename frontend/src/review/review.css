@@ -348,6 +348,10 @@
   margin-top: 12px;
 }
 
+.empty-box .btn + .btn {
+  margin-left: 8px;
+}
+
 /* the worker failed to read the report */
 .review__error {
   margin-top: 5px;
@@ -1050,7 +1054,20 @@
 .part__foot {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
   padding-top: 10px;
+}
+
+/* a manual form: lesions are added by hand */
+.part__add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding-top: 12px;
+}
+
+.part__add .link {
+  font-size: 13.5px;
 }
 
 .chevron {

@@ -1,7 +1,8 @@
 // 1:1 with workers/extraction/schema.py (v3). The Polish names are the worker's, so they stay here;
 // report.ts translates them for the rest of the app.
 
-export type WireModality = "mammografia" | "usg";
+// "mri": only in a form filled in by the radiologist (manual.ts), the worker reads MG and USG reports
+export type WireModality = "mammografia" | "usg" | "mri";
 export type WireSide = "lewa" | "prawa" | "obustronnie";
 export type WireBiRads = "0" | "1" | "2" | "3" | "4" | "4a" | "4b" | "4c" | "5" | "6";
 export type WireUnit = "mm" | "cm";

@@ -82,7 +82,8 @@ const never = () => false;
 
 const SIDE_CODE: Record<WireSide, "left" | "right" | "both"> = FROM_WIRE.side;
 const sideLabel = (wire: string) => t(`field.side.${SIDE_CODE[wire as WireSide]}`).toLowerCase();
-const modalityTitle = (m: WireModality) => t(m === "usg" ? "row.section.ultrasound" : "row.section.mammography");
+const MODALITY_CODE: Record<WireModality, "mammography" | "ultrasound" | "mri"> = { mammografia: "mammography", usg: "ultrasound", mri: "mri" };
+const modalityTitle = (m: WireModality) => t(`row.section.${MODALITY_CODE[m]}`);
 
 // the lesion: side and its BI-RADS category
 export function lesionGroup(i: number): Group {
@@ -104,7 +105,7 @@ function expects(category: LesionType | null, field: "place" | "shape" | "margin
   return mass;
 }
 
-// one group for each observation (MG, USG) of the lesion
+// one group for each observation (MG, USG, or MRI in a manual form) of the lesion
 export function observationGroups(data: Extraction, i: number): Group[] {
   const obs = data.zmiany[i].obserwacje;
   return obs.map((o, j) => {
@@ -360,7 +361,7 @@ export function lesionSummary(data: Extraction, i: number): string {
     .filter(Boolean)
     .join(" · ");
 }
-const modalityShort = (m: WireModality) => t(m === "usg" ? "modality.ultrasound" : "modality.mammography");
+const modalityShort = (m: WireModality) => t(`modality.${MODALITY_CODE[m]}`);
 
 function sizeNote(report: Extraction, i: number, j: number): Note | null {
   const obs = report.zmiany[i].obserwacje;

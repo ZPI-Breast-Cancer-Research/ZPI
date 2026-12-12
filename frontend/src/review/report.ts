@@ -3,7 +3,7 @@ import type { Extraction, WireBiRads, WireEcho, WireLesion, WireMargin, WireModa
 // The report as the app sees it: English codes, labels come from i18n.
 
 export type Side = "left" | "right" | "both";
-export type Modality = "mammography" | "ultrasound";
+export type Modality = "mammography" | "ultrasound" | "mri";
 export type BiRads = "0" | "1" | "2" | "3" | "4" | "4A" | "4B" | "4C" | "5" | "6";
 export type Shape = "oval" | "round" | "irregular";
 export type Margin = "circumscribed" | "indistinct" | "obscured" | "microlobulated" | "angular" | "spiculated";
@@ -60,7 +60,7 @@ export interface Report {
 }
 
 const SIDES: Record<WireSide, Side> = { lewa: "left", prawa: "right", obustronnie: "both" };
-const MODALITIES: Record<WireModality, Modality> = { mammografia: "mammography", usg: "ultrasound" };
+const MODALITIES: Record<WireModality, Modality> = { mammografia: "mammography", usg: "ultrasound", mri: "mri" };
 const SHAPES: Record<WireShape, Shape> = { owalny: "oval", okrągły: "round", nieregularny: "irregular" };
 const MARGINS: Record<WireMargin, Margin> = {
   obwiedziony: "circumscribed",

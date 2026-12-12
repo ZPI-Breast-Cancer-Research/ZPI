@@ -16,6 +16,7 @@ import { queryKeys } from "../queryKeys";
 import "../review/review.css";
 import { fromExtraction } from "../review/report";
 import ReportOriginal, { scanOf } from "../review/ReportOriginal";
+import { isManual } from "../review/manual";
 import LesionSwitcher from "../review/LesionSwitcher";
 import ReportPreview from "../review/ReportPreview";
 import { lesionGroup, lesionSummary, observationGroups, rowLines, rowState, visibleRows } from "../review/rows";
@@ -216,7 +217,7 @@ export default function LesionOverviewPage() {
               {report ? (
                 <>
                   <div style={{ margin: "8px 0 10px" }}>
-                    <ReportPreview report={report.source} onOpen={() => setShowOriginal(true)} />
+                    {isManual(report.source) ? <span className="muted">{t("manual.saved")}</span> : <ReportPreview report={report.source} onOpen={() => setShowOriginal(true)} />}
                   </div>
                   {lesion && (
                     <LesionSwitcher
