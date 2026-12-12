@@ -19,7 +19,7 @@
 \usepackage{listings}
 \usepackage{tikz}
 \usepackage{float}
-\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.multipart,fit,calc}
 \usepackage{hyperref}
 
 \hypersetup{
@@ -299,7 +299,7 @@ oraz rejestrację zdarzeń w zakresie zaimplementowanych modułów.\\
 \end{longtable}
 
 \section{Główne scenariusze użycia}
-Z perspektywy radiologa główny scenariusz (P1) obejmuje dodanie badania, przetworzenie danych w tle, sprawdzenie wyniku automatycznego i jego weryfikację. Administrator wykonuje odrębne zadania: zarządza kontami, przegląda zdarzenia i zarządza wersjami modeli (P2). Pełne opisy obu scenariuszy w formie historyjek użytkownika ze ścieżkami alternatywnymi zawiera sekcja~\ref{sec:historyjki}, diagram przypadków użycia -- rysunek~\ref{fig:uc}, a scenariusz demonstracyjny z podziałem na aktorów -- sekcja~\ref{sec:demo}.
+Z perspektywy radiologa główny scenariusz (P1) obejmuje dodanie badania, przetworzenie danych w tle, sprawdzenie wyniku automatycznego i jego weryfikację. Administrator wykonuje odrębne zadania: zarządza kontami, przegląda zdarzenia i zarządza wersjami modeli (P2). Pełne opisy obu scenariuszy ze ścieżkami alternatywnymi zawiera sekcja~\ref{sec:historyjki}, diagram przypadków użycia -- rysunek~\ref{fig:uc}, a scenariusz demonstracyjny z podziałem na aktorów -- sekcja~\ref{sec:demo}.
 
 % =================================================================
 \chapter{Słownik pojęć}
@@ -310,7 +310,7 @@ Z perspektywy radiologa główny scenariusz (P1) obejmuje dodanie badania, przet
 \midrule
 Active learning & Strategia wyboru do weryfikacji przypadków, dla których model wykazuje większą niepewność lub które dostarczą wartościowych danych uczących. W MARII niepewność steruje kolejnością kolejki weryfikacji. \\
 Bootstrap parowany & Metoda oceny istotności różnicy między modelami: wielokrotne losowanie ze zwracaniem tych samych opisów dla obu modeli i porównanie ich wyników. \\
-Bramka jakości & Warunki, które musi spełnić nowa wersja modelu, by mogła zostać przedstawiona do promocji: lepsza od obecnej na danych szpitala, nie gorsza na MAMA-MIA, bez drastycznego pogorszenia na pojedynczych badaniach. \\
+Bramka jakości & Warunki, które musi spełnić nowa wersja modelu, by można ją było wdrożyć: nie gorsza od obecnej na badaniach testowych szpitala i na zbiorze MAMA-MIA (z dopuszczalną tolerancją), bez dużego pogorszenia na pojedynczym badaniu. \\
 DICOM SEG & Obiekt DICOM przechowujący maskę segmentacji powiązaną z obrazami źródłowymi. \\
 Dokładność pól & Odsetek pól formularza weryfikacji zgodnych ze wzorcem; pola błędne, pominięte i nadmiarowe liczą się jako niezgodne. \\
 Dotrenowanie & Dalszy trening bieżącego modelu produkcyjnego na poprawkach zatwierdzonych przez radiologów. \\
@@ -588,72 +588,176 @@ programowego. Ich umieszczenie w specyfikacji nie oznacza automatycznie,
 że dana funkcja jest już w pełni zaimplementowana. Rzeczywisty stan
 realizacji i ograniczenia opisano w rozdziałach~\ref{ch:impl} i~\ref{ch:wyniki}.
 
-\section{Aktorzy i przypadki użycia}
+\section{Model przypadków użycia}
 
-Rysunek~\ref{fig:uc} przedstawia diagram przypadków użycia dla trzech ról użytkowników. Administrator dziedziczy uprawnienia radiologa i badacza, co pokazują strzałki uogólnienia. Logowanie i zmianę hasła, wspólne dla wszystkich ról, pominięto dla czytelności. Zadania wykonywane przez system (przetwarzanie w tle) są opisane w przepływach P1 i P2.
+Model przypadków użycia składa się z diagramów UML i tabeli~\ref{tab:uc}, która podaje aktora, cel i wymagania realizujące każdy przypadek. Numery PU na diagramach odpowiadają wierszom tabeli.
+
+Z systemu korzystają trzy role: radiolog, badacz i administrator. Rysunek~\ref{fig:uc-aktorzy} pokazuje zależności między nimi i przypadki użycia wspólne dla wszystkich. Administrator dziedziczy uprawnienia radiologa i badacza, więc może wykonać także ich zadania.
 
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[
-  uc/.style={ellipse, draw, thick, fill=blue!6, align=flush center, font=\scriptsize, text width=2.8cm, minimum height=0.8cm, inner sep=1pt},
-  ext/.style={densely dashed, -{Straight Barb[length=1.2mm]}},
+  uc/.style={ellipse, draw, thick, fill=blue!6, align=flush center, font=\footnotesize, text width=3.2cm, minimum height=0.95cm, inner sep=1pt},
+  ext/.style={densely dashed, -{Straight Barb[length=1.6mm]}},
   gen/.style={thick, -{Triangle[open, length=3mm, width=3mm]}},
+  st/.style={font=\scriptsize, fill=white, inner sep=1pt},
+  who/.style={font=\footnotesize, inner sep=2pt},
   actor/.pic={
     \draw[thick] (0,0.62) circle (0.17);
     \draw[thick] (0,0.45) -- (0,-0.1) (-0.3,0.27) -- (0.3,0.27) (0,-0.1) -- (-0.25,-0.5) (0,-0.1) -- (0.25,-0.5);
   }]
-\node[uc] (add) at (0,0.00) {Dodaj badanie};
-\node[uc] (att) at (0,-1.45) {Dołącz opis};
-\node[uc] (del) at (0,-2.90) {Usuń badanie lub opis};
-\node[uc] (que) at (0,-4.35) {Przeglądaj kolejkę weryfikacji};
-\node[uc] (vm) at (0,-5.80) {Zweryfikuj maskę};
-\node[uc] (cm) at (0,-7.25) {Popraw maskę};
-\node[uc] (vf) at (0,-8.70) {Zweryfikuj dane z opisu};
-\node[uc] (cf) at (0,-10.15) {Popraw dane z opisu};
-\node[uc] (undo) at (0,-11.60) {Cofnij zatwierdzenie};
-\node[uc] (his) at (0,-13.05) {Przeglądaj zmianę i historię badań};
-\node[uc] (met) at (4.7,-0.72) {Przeglądaj wersje i metryki modeli};
-\node[uc] (tr) at (4.7,-2.17) {Uruchom lub zatrzymaj dotrenowanie};
-\node[uc] (ex) at (4.7,-3.62) {Wyłącz badanie z treningu};
-\node[uc] (ext) at (4.7,-5.07) {Przygotuj i zaproponuj wersję ekstrakcji};
-\node[uc] (pro) at (4.7,-6.52) {Promuj lub odrzuć wersję modelu};
-\node[uc] (rb) at (4.7,-7.97) {Przywróć poprzednią wersję modelu};
-\node[uc] (acc) at (4.7,-9.42) {Zarządzaj kontami i rolami};
-\node[uc] (log) at (4.7,-10.88) {Przeglądaj dziennik zdarzeń};
-\node[uc] (st) at (4.7,-12.32) {Sprawdź stan systemu};
-\draw[thick, rounded corners=2pt] (-2.35,1.25) rectangle (7.05,-13.90);
-\node[font=\small\bfseries] at (2.35,0.95) {System MARIA};
-\pic at (-4.6,-6.52) {actor};
-\node[font=\small, fill=white, inner sep=2pt] (Rl) at (-4.6,-7.27) {Radiolog};
-\pic at (8.9,-2.90) {actor};
-\node[font=\small, fill=white, inner sep=2pt] (Bl) at (8.9,-3.65) {Badacz};
-\pic at (8.9,-12.32) {actor};
-\node[font=\small, fill=white, inner sep=2pt] (Al) at (8.9,-13.07) {Administrator};
-\draw (-3.9,-6.32) -- (add.west);
-\draw (-3.9,-6.32) -- (att.west);
-\draw (-3.9,-6.32) -- (del.west);
-\draw (-3.9,-6.32) -- (que.west);
-\draw (-3.9,-6.32) -- (vm.west);
-\draw (-3.9,-6.32) -- (vf.west);
-\draw (-3.9,-6.32) -- (undo.west);
-\draw (-3.9,-6.32) -- (his.west);
-\draw (8.5,-2.70) -- (met.east);
-\draw (8.5,-2.70) -- (tr.east);
-\draw (8.5,-2.70) -- (ex.east);
-\draw (8.5,-2.70) -- (ext.east);
-\draw (8.5,-12.12) -- (pro.east);
-\draw (8.5,-12.12) -- (rb.east);
-\draw (8.5,-12.12) -- (acc.east);
-\draw (8.5,-12.12) -- (log.east);
-\draw (8.5,-12.12) -- (st.east);
-\draw[ext] (att) -- node[right=2pt, font=\tiny] {«extend»} (add);
-\draw[ext] (cm) -- node[right=2pt, font=\tiny] {«extend»} (vm);
-\draw[ext] (cf) -- node[right=2pt, font=\tiny] {«extend»} (vf);
-\draw[gen] (8.9,-11.42) -- (Bl.south);
-\draw[gen] (Al.south) -- (8.9,-14.35) -- (-4.6,-14.35) -- (Rl.south);
+\pic at (4,0) {actor};
+\node[who] (U) at (4,-0.75) {Użytkownik};
+\pic at (1.8,-2.9) {actor};
+\node[who] (R) at (1.8,-3.65) {Radiolog};
+\pic at (6.2,-2.9) {actor};
+\node[who] (B) at (6.2,-3.65) {Badacz};
+\pic at (4,-5.6) {actor};
+\node[who] (A) at (4,-6.35) {Administrator};
+\node[uc] (lo) at (10.2,0.55) {\textbf{PU-01} Zaloguj się};
+\node[uc] (pw) at (10.2,-0.85) {\textbf{PU-02} Zmień hasło};
+\draw[thick] (7.6,1.9) rectangle (12.8,-1.75);
+\node[font=\small\bfseries] at (10.20,1.55) {System MARIA};
+\draw (4.45,0.15) -- (lo.west);
+\draw (4.45,0.15) -- (pw.west);
+\draw[gen] (1.8,-2.0) -- (U.south west);
+\draw[gen] (6.2,-2.0) -- (U.south east);
+\draw[gen] (4,-4.75) -- (R.south);
+\draw[gen] (4,-4.75) -- (B.south);
 \end{tikzpicture}
-\caption{Diagram przypadków użycia systemu MARIA}\label{fig:uc}
+\caption{Aktorzy systemu MARIA i wspólne przypadki użycia}\label{fig:uc-aktorzy}
 \end{figure}
+
+Rysunek~\ref{fig:uc} przedstawia przypadki użycia radiologa, a rysunek~\ref{fig:uc-modele} przypadki użycia badacza i administratora. Relacja «extend» oznacza krok opcjonalny, na przykład maskę można poprawić podczas weryfikacji. Zadania wykonywane przez system (przetwarzanie w tle) są opisane w przepływach P1 i P2.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  uc/.style={ellipse, draw, thick, fill=blue!6, align=flush center, font=\footnotesize, text width=3.2cm, minimum height=0.95cm, inner sep=1pt},
+  ext/.style={densely dashed, -{Straight Barb[length=1.6mm]}},
+  gen/.style={thick, -{Triangle[open, length=3mm, width=3mm]}},
+  st/.style={font=\scriptsize, fill=white, inner sep=1pt},
+  who/.style={font=\footnotesize, inner sep=2pt},
+  actor/.pic={
+    \draw[thick] (0,0.62) circle (0.17);
+    \draw[thick] (0,0.45) -- (0,-0.1) (-0.3,0.27) -- (0.3,0.27) (0,-0.1) -- (-0.25,-0.5) (0,-0.1) -- (0.25,-0.5);
+  }]
+\node[uc] (add) at (4.75,-0.00) {\textbf{PU-03} Dodaj badanie};
+\node[uc] (att) at (4.75,-1.50) {\textbf{PU-04} Dołącz opis};
+\node[uc] (del) at (4.75,-3.00) {\textbf{PU-05} Usuń badanie lub opis};
+\node[uc] (que) at (4.75,-4.50) {\textbf{PU-06} Przeglądaj kolejkę weryfikacji};
+\node[uc] (find) at (4.75,-6.00) {\textbf{PU-07} Wyszukaj badanie};
+\node[uc] (vm) at (4.75,-7.50) {\textbf{PU-08} Zweryfikuj maskę};
+\node[uc] (vf) at (4.75,-9.00) {\textbf{PU-10} Zweryfikuj dane z opisu};
+\node[uc] (undo) at (4.75,-10.50) {\textbf{PU-12} Cofnij zatwierdzenie};
+\node[uc] (cmp) at (4.75,-12.00) {\textbf{PU-13} Porównaj obraz z opisem};
+\node[uc] (his) at (4.75,-13.50) {\textbf{PU-14} Przeglądaj wcześniejsze badania};
+\node[uc] (cm) at (10.7,-7.50) {\textbf{PU-09} Popraw maskę};
+\node[uc] (cf) at (10.7,-9.00) {\textbf{PU-11} Popraw dane z opisu};
+\draw[thick] (2.2,1.4) rectangle (13.25,-14.4);
+\node[font=\small\bfseries] at (7.72,1.05) {System MARIA};
+\pic at (-0.5,-6.9) {actor};
+\node[who] (R) at (-0.5,-7.65) {Radiolog};
+\draw (0,-6.75) -- (add.west);
+\draw (0,-6.75) -- (att.west);
+\draw (0,-6.75) -- (del.west);
+\draw (0,-6.75) -- (que.west);
+\draw (0,-6.75) -- (find.west);
+\draw (0,-6.75) -- (vm.west);
+\draw (0,-6.75) -- (vf.west);
+\draw (0,-6.75) -- (undo.west);
+\draw (0,-6.75) -- (cmp.west);
+\draw (0,-6.75) -- (his.west);
+\draw[ext] (att) -- node[st, right=2pt] {«extend»} (add);
+\draw[ext] (cm) -- node[st, above=1pt] {«extend»} (vm);
+\draw[ext] (cf) -- node[st, above=1pt] {«extend»} (vf);
+\end{tikzpicture}
+\caption{Diagram przypadków użycia radiologa}\label{fig:uc}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  uc/.style={ellipse, draw, thick, fill=blue!6, align=flush center, font=\footnotesize, text width=3.2cm, minimum height=0.95cm, inner sep=1pt},
+  ext/.style={densely dashed, -{Straight Barb[length=1.6mm]}},
+  gen/.style={thick, -{Triangle[open, length=3mm, width=3mm]}},
+  st/.style={font=\scriptsize, fill=white, inner sep=1pt},
+  who/.style={font=\footnotesize, inner sep=2pt},
+  actor/.pic={
+    \draw[thick] (0,0.62) circle (0.17);
+    \draw[thick] (0,0.45) -- (0,-0.1) (-0.3,0.27) -- (0.3,0.27) (0,-0.1) -- (-0.25,-0.5) (0,-0.1) -- (0.25,-0.5);
+  }]
+\node[uc] (met) at (3.8,-0.00) {\textbf{PU-15} Przeglądaj wersje i metryki modeli};
+\node[uc] (tr) at (3.8,-1.70) {\textbf{PU-16} Dotrenuj model};
+\node[uc] (stop) at (3.8,-3.40) {\textbf{PU-17} Zatrzymaj dotrenowanie};
+\node[uc] (ex) at (3.8,-5.10) {\textbf{PU-18} Wyłącz badanie z treningu};
+\node[uc] (pr) at (3.8,-6.80) {\textbf{PU-19} Zaproponuj wersję modułu ekstrakcji};
+\node[uc] (re) at (3.8,-8.50) {\textbf{PU-20} Ponownie odczytaj opis};
+\node[uc] (dec) at (8.75,-0.85) {\textbf{PU-21} Zdecyduj o wdrożeniu wersji};
+\node[uc] (rb) at (8.75,-2.55) {\textbf{PU-22} Przywróć poprzednią wersję};
+\node[uc] (acc) at (8.75,-4.25) {\textbf{PU-23} Zarządzaj kontami};
+\node[uc] (log) at (8.75,-5.95) {\textbf{PU-24} Przeglądaj dziennik zdarzeń};
+\node[uc] (sys) at (8.75,-7.65) {\textbf{PU-25} Sprawdź stan systemu};
+\draw[thick] (1.3,1.5) rectangle (11.25,-9.4);
+\node[font=\small\bfseries] at (6.28,1.15) {System MARIA};
+\pic at (-0.65,-4.2) {actor};
+\node[who] (B) at (-0.65,-4.95) {Badacz};
+\pic at (13.45,-4.2) {actor};
+\node[who] (A) at (13.45,-4.95) {Administrator};
+\draw (-0.2,-3.95) -- (met.west);
+\draw (-0.2,-3.95) -- (tr.west);
+\draw (-0.2,-3.95) -- (stop.west);
+\draw (-0.2,-3.95) -- (ex.west);
+\draw (-0.2,-3.95) -- (pr.west);
+\draw (-0.2,-3.95) -- (re.west);
+\draw (13.0,-3.95) -- (dec.east);
+\draw (13.0,-3.95) -- (rb.east);
+\draw (13.0,-3.95) -- (acc.east);
+\draw (13.0,-3.95) -- (log.east);
+\draw (13.0,-3.95) -- (sys.east);
+\draw[ext] (stop) -- node[st, right=2pt] {«extend»} (tr);
+\end{tikzpicture}
+\caption{Diagram przypadków użycia badacza i administratora}\label{fig:uc-modele}
+\end{figure}
+
+\begin{longtable}{L{1.3cm}L{3.3cm}L{2.55cm}L{4.05cm}L{2.4cm}}
+\caption{Przypadki użycia i powiązane wymagania}\label{tab:uc}\\
+\toprule
+\textbf{ID} & \textbf{Przypadek użycia} & \textbf{Aktor} & \textbf{Cel} & \textbf{Wymagania} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Przypadek użycia} & \textbf{Aktor} & \textbf{Cel} & \textbf{Wymagania} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+PU-01 & Zaloguj się & Użytkownik & Dostęp do funkcji zgodnych z rolą & RF-01 \\
+PU-02 & Zmień hasło & Użytkownik & Ochrona konta & RF-01 \\
+PU-03 & Dodaj badanie & Radiolog & Przesłanie obrazów MRI do analizy & RF-02, RF-03 \\
+PU-04 & Dołącz opis & Radiolog & Połączenie opisu z badaniem, od razu lub później & RF-04 \\
+PU-05 & Usuń badanie lub opis & Radiolog & Usunięcie błędnie dodanych danych & RF-19 \\
+PU-06 & Przeglądaj kolejkę weryfikacji & Radiolog & Wybór badania do sprawdzenia, od najmniej pewnych wyników & RF-08, RF-26 \\
+PU-07 & Wyszukaj badanie & Radiolog & Znalezienie badania po numerze, ID pacjentki lub statusie & RF-27 \\
+PU-08 & Zweryfikuj maskę & Radiolog & Sprawdzenie i zatwierdzenie maski zmiany & RF-05, RF-06, RF-09, RF-10 \\
+PU-09 & Popraw maskę & Radiolog & Ręczna korekta maski przed zatwierdzeniem & RF-10, RF-28 \\
+PU-10 & Zweryfikuj dane z opisu & Radiolog & Sprawdzenie i zatwierdzenie pól formularza & RF-07, RF-11 \\
+PU-11 & Popraw dane z opisu & Radiolog & Zmiana pól lub ręczne wypełnienie formularza & RF-04, RF-11, RF-28 \\
+PU-12 & Cofnij zatwierdzenie & Radiolog & Powrót badania do weryfikacji po zauważeniu błędu & RF-20 \\
+PU-13 & Porównaj obraz z opisem & Radiolog & Wykrycie rozbieżności między wymiarem z maski i z opisu & RF-12 \\
+PU-14 & Przeglądaj wcześniejsze badania & Radiolog & Ocena zmiany u pacjentki w czasie & RF-21 \\
+PU-15 & Przeglądaj wersje i metryki modeli & Badacz & Ocena, czy nowa wersja jest lepsza od obecnej & RF-14, RF-18 \\
+PU-16 & Dotrenuj model & Badacz & Trening modelu segmentacji na zatwierdzonych poprawkach & RF-13 \\
+PU-17 & Zatrzymaj dotrenowanie & Badacz & Przerwanie trwającego treningu & RF-13 \\
+PU-18 & Wyłącz badanie z treningu & Badacz & Pominięcie złych danych w kolejnych treningach & RF-22 \\
+PU-19 & Zaproponuj wersję modułu ekstrakcji & Badacz & Poprawa odczytu opisów: przygotowanie wersji i przekazanie jej do decyzji administratora & RF-23 \\
+PU-20 & Ponownie odczytaj opis & Badacz & Odczyt opisu nowszą wersją modułu; radiolog może to zrobić tylko po nieudanym odczycie & RF-29 \\
+PU-21 & Zdecyduj o wdrożeniu wersji & Administrator & Promocja nowej wersji albo odrzucenie jej z podaniem powodu & RF-15 \\
+PU-22 & Przywróć poprzednią wersję & Administrator & Wycofanie wersji, która działa gorzej & RF-16 \\
+PU-23 & Zarządzaj kontami & Administrator & Tworzenie i blokowanie kont, nadawanie ról, reset haseł & RF-24 \\
+PU-24 & Przeglądaj dziennik zdarzeń & Administrator & Ustalenie, kto i kiedy wykonał operację & RF-17, RF-25 \\
+PU-25 & Sprawdź stan systemu & Administrator & Wykrycie składnika, który nie działa & RF-30 \\
+\end{longtable}
 
 \section{Historyjki użytkownika}\label{sec:epiki}
 
@@ -709,9 +813,92 @@ H-26 & Jako administrator chcę przywrócić poprzednią wersję, żeby szybko w
 H-27 & Jako użytkownik chcę zalogować się i zmienić hasło, żeby chronić dostęp do danych. & RF-01 \\
 H-28 & Jako administrator chcę tworzyć konta, nadawać role, blokować konta i resetować hasła, żeby dostęp miały tylko uprawnione osoby. & RF-24 \\
 H-29 & Jako administrator chcę przeglądać dziennik zdarzeń, żeby ustalić, kto i kiedy wykonał operację. & RF-17, RF-25 \\
+H-30 & Jako administrator chcę widzieć stan składników systemu, żeby szybko zauważyć awarię. & RF-30 \\
 \end{longtable}
 
-\newpage
+\section{Model domenowy}\label{sec:domena}
+
+Model domenowy (rysunek~\ref{fig:domena}) pokazuje główne pojęcia, którymi posługuje się system, i relacje między nimi. Znaczenie pojęć wyjaśnia tabela~\ref{tab:domena}. Model nie opisuje tabel bazy danych, ich schemat przedstawia rysunek~\ref{fig:c7-erd}. Pacjentka nie ma osobnej tabeli, bo system odczytuje jej identyfikator i wiek z plików DICOM w archiwum obrazów.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  cls/.style={rectangle split, rectangle split parts=2, draw, thick, rectangle split part fill={blue!12,white}, font=\scriptsize, text width=2.9cm, align=left, inner sep=3pt},
+  lab/.style={font=\scriptsize\itshape, fill=white, inner sep=1pt},
+  m/.style={font=\scriptsize, inner sep=2pt},
+  comp/.style={{Diamond[length=3mm, width=1.8mm]}-}]
+\node[cls] (pac) at (0,0) {\textbf{Pacjentka}\nodepart{two}ID pacjentki\\wiek};
+\node[cls] (bad) at (5.4,0) {\textbf{Badanie}\nodepart{two}data\\rola w treningu};
+\node[cls] (faz) at (10.8,0) {\textbf{Faza badania}\nodepart{two}przed/po kontraście};
+\node[cls] (opi) at (0,-4) {\textbf{Opis}\nodepart{two}źródło\\treść\\status};
+\node[cls] (seg) at (5.4,-4) {\textbf{Wynik segmentacji}\nodepart{two}maska modelu\\maska zatwierdzona\\pomiary\\niepewność};
+\node[cls] (wer) at (10.8,-4) {\textbf{Wersja modułu}\nodepart{two}rodzaj modułu\\status\\metryki};
+\node[cls] (form) at (0,-7.6) {\textbf{Formularz}\nodepart{two}pola z modelu\\pola zatwierdzone};
+\node[cls] (uz) at (5.4,-7.6) {\textbf{Użytkownik}\nodepart{two}login\\rola};
+\node[cls] (tre) at (10.8,-7.6) {\textbf{Trening}\nodepart{two}status\\postęp};
+\node[cls] (zm) at (0,-10.8) {\textbf{Zmiana}\nodepart{two}położenie\\wymiary\\cechy};
+\node[cls] (zd) at (5.4,-10.8) {\textbf{Wpis w dzienniku}\nodepart{two}rodzaj\\czas};
+\draw (pac.east) -- node[lab, above=1pt] {ma} (bad.west);
+\node[m, above right] at (pac.east) {1}; \node[m, above left] at (bad.west) {1..*};
+\draw[comp] (bad.east) -- node[lab, above=1pt] {składa się z} (faz.west);
+\node[m, below right=1pt and 4pt] at (bad.east) {1}; \node[m, below left] at (faz.west) {1..*};
+\draw ([xshift=-0.8cm]bad.south) -- ++(0,-0.75) coordinate (k1) -- node[lab] {jest opisane w} ([xshift=-0.8cm]opi.north |- k1) -- ([xshift=-0.8cm]opi.north);
+\node[m, below left] at ([xshift=-0.8cm]bad.south) {0..1}; \node[m, above left] at ([xshift=-0.8cm]opi.north) {0..*};
+\draw (bad.south) -- node[lab, pos=0.4] {ma} (seg.north);
+\node[m, below right] at (bad.south) {1}; \node[m, above right] at (seg.north) {0..1};
+\draw ([xshift=0.8cm]opi.north) -- ++(0,0.55) coordinate (k2) -- node[lab, pos=0.25] {odczytany przez} (k2 -| wer.north) -- (wer.north);
+\node[m, above right] at ([xshift=0.8cm]opi.north) {0..*}; \node[m, above right] at (wer.north) {0..2};
+\draw (seg.east) -- node[lab, above=1pt] {utworzony przez} (wer.west);
+\node[m, below right] at (seg.east) {0..*}; \node[m, below left] at (wer.west) {0..1};
+\draw[comp] (opi.south) -- node[lab] {zawiera dane w} (form.north);
+\node[m, below right=4pt and 1pt] at (opi.south) {1}; \node[m, above right] at (form.north) {0..1};
+\draw[comp] (form.south) -- node[lab] {opisuje} (zm.north);
+\node[m, below right=4pt and 1pt] at (form.south) {1}; \node[m, above right] at (zm.north) {0..*};
+\draw (seg.south) -- node[lab] {zatwierdza} (uz.north);
+\node[m, below left] at (seg.south) {0..*}; \node[m, above left] at (uz.north) {0..1};
+\draw (form.east) -- node[lab, above=1pt] {zatwierdza} (uz.west);
+\node[m, below right] at (form.east) {0..*}; \node[m, below left] at (uz.west) {0..1};
+\draw (uz.east) -- node[lab, above=1pt] {uruchamia} (tre.west);
+\node[m, below right] at (uz.east) {0..1}; \node[m, below left] at (tre.west) {0..*};
+\draw ([xshift=0.9cm]uz.north) -- ++(0,0.55) coordinate (k3) -- node[lab, pos=0.55] {decyduje o} ([xshift=-1.1cm]wer.south |- k3) -- ([xshift=-1.1cm]wer.south);
+\node[m, above right] at ([xshift=0.9cm]uz.north) {0..1}; \node[m, below left] at ([xshift=-1.1cm]wer.south) {0..*};
+\draw ([xshift=-0.3cm]tre.north) -- node[lab, pos=0.3] {ulepsza} ([xshift=-0.3cm]wer.south);
+\node[m, above left] at ([xshift=-0.3cm]tre.north) {0..*}; \node[m, below left] at ([xshift=-0.3cm]wer.south) {0..1};
+\draw ([xshift=1.1cm]tre.north) -- node[lab, pos=0.55] {tworzy} ([xshift=1.1cm]wer.south);
+\node[m, above right] at ([xshift=1.1cm]tre.north) {0..1}; \node[m, below right] at ([xshift=1.1cm]wer.south) {0..1};
+\draw (bad.north) -- ++(0,0.6) coordinate (k4) -- node[lab] {jest używane w} (12.95,0 |- k4) -- (12.95,0 |- tre.east) -- (tre.east);
+\node[m, above right] at (bad.north) {0..*}; \node[m, below right] at (tre.east) {0..*};
+\draw (uz.south) -- node[lab] {wywołuje} (zd.north);
+\node[m, below right] at (uz.south) {0..1}; \node[m, above right] at (zd.north) {0..*};
+\end{tikzpicture}
+\caption{Model domenowy systemu MARIA}\label{fig:domena}
+\end{figure}
+
+\begin{longtable}{L{3.4cm}L{11.4cm}}
+\caption{Pojęcia modelu domenowego}\label{tab:domena}\\
+\toprule
+\textbf{Pojęcie} & \textbf{Znaczenie} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Pojęcie} & \textbf{Znaczenie} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Pacjentka & Osoba, której dotyczą badania. W systemie widoczne są tylko jej identyfikator i wiek. \\
+Badanie & Badanie MRI piersi z kontrastem. Po weryfikacji trafia na stałe do treningu albo do szpitalnego zbioru testowego, można je też wyłączyć z treningu. \\
+Faza badania & Seria obrazów wykonana przed podaniem kontrastu albo po nim. \\
+Opis & Opis radiologiczny: skan, plik tekstowy lub formularz wypełniony ręcznie. Może istnieć bez badania i zostać przypisany później. \\
+Wynik segmentacji & Maska zmiany wraz z pomiarami i oceną niepewności. Maska modelu i maska zatwierdzona przez radiologa są przechowywane osobno. \\
+Formularz & Dane odczytane z opisu. Pola odczytane przez model i pola zatwierdzone przez radiologa są przechowywane osobno. \\
+Zmiana & Pojedyncza zmiana w piersi opisana w formularzu. \\
+Wersja modułu & Wersja modułu segmentacji, OCR lub ekstrakcji. Dla każdego modułu w użyciu jest najwyżej jedna. \\
+Trening & Jedno dotrenowanie modelu segmentacji. Zaczyna się od wersji będącej w użyciu, a udane kończy się utworzeniem nowej. \\
+Użytkownik & Osoba z kontem w systemie: radiolog, badacz lub administrator. \\
+Wpis w dzienniku & Zapis istotnej operacji, na przykład zatwierdzenia maski lub nieudanego logowania. \\
+\end{longtable}
+
 \section{Wymagania funkcjonalne}
 
 \begin{longtable}{p{0.09\textwidth}p{0.21\textwidth}p{0.51\textwidth}p{0.10\textwidth}}
@@ -747,6 +934,7 @@ RF-26 & Status przetwarzania & System pokazuje bieżący etap i status przetwarz
 RF-27 & Wyszukiwanie badań & System umożliwia wyszukanie badania po numerze lub ID pacjentki oraz filtrowanie listy po statusie. & Średni\\
 RF-28 & Wersja robocza weryfikacji & System zachowuje w przeglądarce niezatwierdzone zmiany maski i formularza do czasu wylogowania, aby można było wrócić do przerwanej pracy. & Średni\\
 RF-29 & Ponowny odczyt opisu & Badacz lub administrator może ponownie zlecić odczyt opisu, który nie został zweryfikowany. Radiolog może to zrobić po nieudanym odczycie. & Średni\\
+RF-30 & Stan systemu & System pokazuje administratorowi stan swoich składników, między innymi archiwum obrazów i rejestru MLflow. Składnik, którego system nie sprawdza, ma stan „nieznany”. & Średni\\
 \bottomrule
 \end{longtable}
 
@@ -817,94 +1005,166 @@ akceptacyjnych i wykonać odpowiednie pomiary.
 
 
 
+\section{Stany badania}\label{sec:stany}
+
+Rysunek~\ref{fig:stany} przedstawia diagram stanów badania. Maska i opis są przetwarzane i zatwierdzane niezależnie, dlatego diagram ma dwa równoległe regiony. Badanie jest w pełni zweryfikowane, gdy zatwierdzono maskę i formularz z opisu, a jeśli opisu nie ma, samą maskę. Opis odczytany przed przypisaniem do badania trafia od razu do weryfikacji. Po błędzie segmentacji badanie trzeba usunąć i dodać ponownie.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  st/.style={rectangle, rounded corners=6pt, draw, thick, fill=blue!6, font=\scriptsize, align=center, text width=1.95cm, minimum height=0.75cm, inner sep=2pt},
+  tr/.style={-{Straight Barb[length=1.4mm]}, rounded corners=3pt},
+  lb/.style={font=\tiny, align=center, fill=white, inner sep=1pt},
+  ini/.style={circle, fill=black, minimum size=2.6mm, inner sep=0pt}]
+% region: maska
+\node[font=\scriptsize\bfseries] at (1.5,0.55) {Maska};
+\node[ini] (mi) at (0,0) {};
+\node[st] (mq) at (0,-1.2) {W kolejce};
+\node[st] (mp) at (0,-3.1) {Przetwarzanie};
+\node[st] (mr) at (0,-5.0) {Do weryfikacji};
+\node[st] (mv) at (0,-7.1) {Zweryfikowana};
+\node[st] (me) at (3.1,-3.1) {Błąd};
+\draw[tr] (mi) -- (mq);
+\draw[tr] (mq) -- node[lb] {rozpoczęcie segmentacji} (mp);
+\draw[tr] (mp) -- node[lb] {maska gotowa} (mr);
+\draw[tr] (mp) -- node[lb, above=1pt] {błąd} (me);
+\draw[tr] ([xshift=-0.55cm]mr.south) -- node[lb, pos=0.35] {zatwierdzenie} ([xshift=-0.55cm]mv.north);
+\draw[tr] ([xshift=0.55cm]mv.north) -- node[lb, pos=0.35] {cofnięcie} ([xshift=0.55cm]mr.south);
+% region: opis
+\node[font=\scriptsize\bfseries] at (8.9,0.55) {Opis};
+\node[ini] (oi) at (7.4,0) {};
+\node[st] (ob) at (7.4,-1.2) {Brak opisu};
+\node[st] (oq) at (7.4,-3.1) {W kolejce};
+\node[st] (op) at (7.4,-5.0) {Odczyt opisu};
+\node[st] (or) at (7.4,-6.9) {Do weryfikacji};
+\node[st] (ov) at (7.4,-9.0) {Zweryfikowany};
+\node[st] (oe) at (10.6,-5.0) {Błąd};
+\draw[tr] (oi) -- (ob);
+\draw[tr] (ob) -- node[lb] {dołączenie opisu} (oq);
+\draw[tr] (oq) -- node[lb] {rozpoczęcie odczytu} (op);
+\draw[tr] (op) -- node[lb] {dane odczytane} (or);
+\draw[tr] (op) -- node[lb, above=1pt] {błąd} (oe);
+\draw[tr] (oe.north) -- node[lb] {ponowny odczyt\\lub nowy opis} (10.6,-3.1) -- (oq.east);
+\draw[tr] ([xshift=-0.55cm]or.south) -- node[lb, pos=0.35] {zatwierdzenie} ([xshift=-0.55cm]ov.north);
+\draw[tr] ([xshift=0.55cm]ov.north) -- node[lb, pos=0.35] {cofnięcie} ([xshift=0.55cm]or.south);
+\draw[tr] (or.west) -- (5.45,-6.9) -- node[lb, pos=0.265] {ponowny odczyt\\lub nowy opis} (5.45,-3.1) -- (oq.west);
+\draw[tr] (ob.east) -- (12.2,-1.2) -- node[lb, pos=0.75] {zatwierdzenie\\formularza\\wypełnionego\\ręcznie} (12.2,-9.0) -- (ov.east);
+% stan zlozony
+\draw[thick, rounded corners=8pt] (-1.5,1.5) rectangle (13.2,-9.8);
+\draw[thick] (-1.5,0.9) -- (13.2,0.9);
+\node[font=\small\bfseries] at (5.75,1.2) {Badanie w systemie};
+\draw[dashed] (4.35,0.9) -- (4.35,-9.8);
+\node[ini] (s) at (5.75,2.5) {};
+\draw[tr] (s) -- node[lb, right=2pt] {dodanie badania} (5.75,1.5);
+\node[circle, draw, thick, minimum size=3.6mm, inner sep=0pt] (f) at (5.75,-11.0) {};
+\fill (f) circle (1.1mm);
+\draw[tr] (5.75,-9.8) -- node[lb, align=left, right=2pt] {usunięcie [nic nie czeka w kolejce,\\nie jest przetwarzane ani zweryfikowane]} (f);
+\end{tikzpicture}
+\caption{Diagram stanów badania}\label{fig:stany}
+\end{figure}
+
 \section{Kluczowe przepływy P1 i P2}\label{sec:historyjki}
+
+Sekcja opisuje krok po kroku dwa najważniejsze przepływy w systemie. Każdy z nich łączy kilka historyjek z tabeli~\ref{tab:epiki}.
 
 \subsection{P1. Badanie od dodania do weryfikacji}
 
 \medskip
-\noindent\textbf{Historyjka.} Jako radiolog chcę dodać badanie MRI piersi wraz z opisem i dostać do sprawdzenia maskę zmiany, jej objętość i wymiary oraz dane wyciągnięte z opisu, żeby nie obrysowywać i nie mierzyć zmian ręcznie, skrócić czas oceny i uzyskać powtarzalne pomiary.
+\noindent\textbf{Cel.} Radiolog otrzymuje gotową maskę zmiany, jej pomiary i dane z opisu, które tylko sprawdza i w razie potrzeby poprawia, zamiast przygotowywać je ręcznie.
 
 \medskip
-\noindent\textbf{Warunek wstępny.} Użytkownik jest zalogowany i ma uprawnienie do dodawania i weryfikacji badań; w systemie są aktywne (produkcyjne) modele segmentacji i ekstrakcji.
+\noindent\textbf{Powiązane historyjki.} H-01, H-02, H-05, H-06, H-07, H-08, H-10, H-12, H-13, H-15, H-16.
+
+\medskip
+\noindent\textbf{Warunek wstępny.} Użytkownik jest zalogowany jako radiolog lub administrator. W systemie są modele segmentacji i ekstrakcji.
 
 \medskip
 \noindent\textbf{Ścieżka główna.}
 \begin{enumerate}
-  \item Użytkownik dodaje badanie: pliki DICOM serii DCE (archiwum ZIP) oraz/lub treść opisu radiologicznego i wysyła je do analizy.
-  \item System zapisuje obrazy w archiwum obrazów (PACS), sprawdza, czy badanie ma wymagane fazy (przed i po kontraście), i potwierdza przyjęcie. Badanie pojawia się na liście ze statusem „W kolejce”.
-  \item System przetwarza badanie w tle, etapami: przygotowanie obrazów, segmentacja zmiany, ekstrakcja danych z opisu. Na liście badań widać bieżący etap i jego status.
-  \item Po przetworzeniu badanie trafia do kolejki weryfikacji, uporządkowanej według niepewności modelu: najmniej pewne wyniki są na górze.
-  \item Użytkownik otwiera badanie i widzi serie (przed kontrastem, dwie fazy po kontraście oraz subtrakcję, jeżeli jest w badaniu) z nałożoną maską, objętość i wymiary zmiany oraz formularz z polami z opisu. Pola, w których model i reguły dają różne wyniki, są oznaczone do sprawdzenia.
-  \item Użytkownik poprawia maskę (pędzel, gumka) i pola formularza albo potwierdza je bez zmian, po czym zatwierdza badanie.
-  \item System zapisuje wynik zatwierdzony obok wyniku modelu, przelicza pomiary z zatwierdzonej maski, porównuje je z danymi z opisu i zapamiętuje, kto i kiedy zweryfikował badanie oraz które wersje modeli zostały użyte. Badanie otrzymuje status „Zweryfikowane”, a poprawki są liczone jako dane do dotrenowania modeli (P2).
+  \item Użytkownik dodaje badanie: archiwum ZIP z plikami DICOM i opcjonalnie plik z opisem radiologicznym.
+  \item System sprawdza pliki, zapisuje obrazy w archiwum obrazów (Orthanc) i potwierdza przyjęcie. Badanie pojawia się na liście ze statusem „W kolejce”.
+  \item System przetwarza badanie w tle. Z obrazów wybiera trzy fazy (przed kontrastem i dwie po kontraście), wyznacza maskę, pomiary i niepewność. Niezależnie odczytuje dane z opisu. Na liście badań widać status maski i opisu.
+  \item Gdy maska lub dane z opisu są gotowe, badanie trafia do kolejki weryfikacji. Najmniej pewne wyniki są na górze.
+  \item Użytkownik otwiera badanie i widzi serie (przed kontrastem, dwie fazy po kontraście oraz subtrakcję, jeżeli jest w badaniu) z nałożoną maską, pomiary zmiany oraz formularz z danymi z opisu.
+  \item Użytkownik poprawia maskę i pola formularza albo pozostawia je bez zmian, po czym zatwierdza badanie. Maskę i formularz można też zatwierdzić osobno.
+  \item System zapisuje zatwierdzony wynik obok wyniku modelu i zapamiętuje, kto i kiedy zatwierdził badanie oraz której wersji modelu użyto. Jeżeli maska została poprawiona, przelicza pomiary. Badanie otrzymuje status „Zweryfikowane”, a poprawiona maska może posłużyć do dotrenowania modelu (P2).
 \end{enumerate}
 
 \medskip
-\noindent\textbf{Wynik.} Zweryfikowane badanie z maską, pomiarami, danymi z opisu i porównaniem obraz--opis, dostępne do przeglądu i do wykorzystania w treningu.
+\noindent\textbf{Wynik.} Zweryfikowane badanie z maską, pomiarami i danymi z opisu. W przeglądzie zmiany można porównać wymiar z maski z wymiarem z opisu.
 
 \medskip
 \noindent\textbf{Ścieżki alternatywne i błędy.}
 \begin{itemize}
-  \item[1a.] Badanie bez opisu: przetwarzanie obejmuje tylko przygotowanie obrazów i segmentację; formularz jest pusty i można go uzupełnić ręcznie albo dołączyć opis później.
-  \item[1b.] Sam opis bez obrazów: system wykonuje tylko ekstrakcję; weryfikacja obejmuje wyłącznie formularz.
-  \item[2a.] Brak połączenia z archiwum obrazów: błąd i możliwość ponowienia; badanie nie zostaje zapisane częściowo.
-  \item[2b.] Badanie niekompletne lub niejednoznaczne (brak wymaganej fazy albo kilka serii pasujących do jednej fazy): status „Błąd” z powodem; przetwarzanie nie startuje.
-  \item[3a.] Błąd na jednym z etapów: badanie w sekcji „Wymaga uwagi” z nazwą etapu i powodem; po usunięciu przyczyny przetwarzanie można ponowić od tego etapu.
-  \item[7a.] Użytkownik cofa zatwierdzenie maski lub formularza: badanie wraca do kolejki weryfikacji, a cofnięcie jest odnotowane w dzienniku audytowym.
+  \item[1a.] Badanie bez opisu: system wyznacza tylko maskę. Opis można dołączyć później albo wypełnić formularz ręcznie.
+  \item[1b.] Sam opis bez obrazów: opis czeka na przypisanie do badania. Można go odczytać wcześniej, a weryfikacja jest możliwa po przypisaniu.
+  \item[2a.] Niepoprawny plik lub badanie, które już jest w systemie: system odrzuca je i podaje powód.
+  \item[2b.] Brak połączenia z archiwum obrazów: system zgłasza błąd, a badanie nie zostaje dodane. Można je wysłać ponownie.
+  \item[3a.] Błąd segmentacji, na przykład brak wymaganej fazy albo kilka serii pasujących do jednej fazy: maska ma status „Błąd”, a badanie trafia do sekcji „Wymaga uwagi”. Żeby powtórzyć segmentację, trzeba usunąć badanie i dodać je ponownie.
+  \item[3b.] Błąd odczytu opisu: system pokazuje powód. W aplikacji można ponowić odczyt opisu, który nie jest jeszcze przypisany do badania.
+  \item[7a.] Użytkownik cofa zatwierdzenie maski lub formularza: badanie wraca do kolejki weryfikacji, a cofnięcie jest odnotowane w dzienniku zdarzeń.
 \end{itemize}
 
 \medskip
 \noindent\textbf{Dlaczego istotny architektonicznie.}
 \begin{itemize}
-  \item Obejmuje niemal cały system (przeglądarka, API, przetwarzanie w tle, PACS, baza, oba modele) i wymaga trwałego stanu etapów z obsługą ponawiania błędów.
-  \item Angażuje system zewnętrzny (PACS) oraz dane wrażliwe (w interfejsie widoczne są tylko identyfikator i wiek).
-  \item Poprawiona maska wraca zarówno do przeliczenia pomiarów, jak i do puli danych treningowych; pomiary są liczone tym samym kodem co w treningu.
-  \item Niepewność wyznaczana podczas inferencji steruje kolejnością weryfikacji.
+  \item Obejmuje niemal cały system (przeglądarka, API, przetwarzanie w tle, archiwum obrazów, baza, oba modele) i wymaga trwałego zapisu stanu maski i opisu.
+  \item Dotyczy danych wrażliwych, dlatego w interfejsie widoczne są tylko identyfikator i wiek pacjentki.
+  \item Poprawiona maska trafia do puli danych treningowych, a pomiary maski modelu i maski poprawionej liczy ten sam kod.
+  \item Niepewność wyznaczana podczas przetwarzania steruje kolejnością weryfikacji.
 \end{itemize}
 \noindent\textbf{Powiązane atrybuty jakości:} Q1, Q2, Q3, Q5, Q6.
 
 \subsection{P2. Dotrenowanie modelu z poprawek i promocja nowej wersji}
 
 \medskip
-\noindent\textbf{Historyjka.} Jako administrator modeli chcę, żeby system dotrenowywał model na poprawkach lekarzy i pokazywał mi porównanie nowej wersji z obecną, żeby wdrażać tylko wersje, które działają lepiej na danych szpitala, i nie dopuścić do pogorszenia wyników.
+\noindent\textbf{Cel.} Szpital ulepsza model segmentacji na poprawkach radiologów i wdraża tylko wersje, które nie działają gorzej od obecnej.
 
 \medskip
-\noindent\textbf{Warunek wstępny.} Dotrenowanie jest włączone w konfiguracji wdrożenia (dostępny GPU, zgoda szpitala na użycie danych); istnieje model produkcyjny; część zweryfikowanych badań jest na stałe wydzielona jako szpitalny zbiór testowy i nigdy nie trafia do treningu.
+\noindent\textbf{Powiązane historyjki.} H-18, H-19, H-20, H-21, H-25, H-26.
+
+\medskip
+\noindent\textbf{Warunek wstępny.} Użytkownik jest zalogowany jako badacz lub administrator. Dostępna jest karta GPU, a w użyciu jest wersja modelu zapisana w rejestrze.
 
 \medskip
 \noindent\textbf{Ścieżka główna.}
 \begin{enumerate}
-  \item Gdy liczba nowych zweryfikowanych badań przekroczy próg ustalony przez administratora, system uruchamia dotrenowanie w najbliższym oknie, w którym nie jest używany (np.\ w nocy). Badacz lub administrator może też uruchomić trening ręcznie.
-  \item System dotrenowuje obecny model produkcyjny na poprawkach z domieszką danych MAMA-MIA; na ekranie modeli widać status i szacowany pozostały czas.
-  \item Po treningu system ocenia nową wersję na stałym zbiorze testowym szpitala i na zbiorze testowym MAMA-MIA, a następnie sprawdza bramkę jakości: lepsza od obecnej na danych szpitala, nie gorsza na MAMA-MIA, bez drastycznego pogorszenia na pojedynczych badaniach.
-  \item Administrator widzi porównanie metryk (Dice, IoU, HD95), wynik bramki oraz kilka badań testowych, w których wersje różnią się najbardziej, z maskami: obecnego modelu, nowej wersji i zatwierdzoną przez lekarza.
-  \item Administrator promuje nową wersję albo ją odrzuca, podając powód.
-  \item Po promocji nowe badania są przetwarzane nową wersją; badania już przetwarzane kończą się na poprzedniej. Wyniki zachowują informację, którą wersją powstały. Poprzednia wersja trafia do archiwum i można do niej wrócić.
+  \item Radiolodzy weryfikują badania (P1), a ekran modeli pokazuje liczbę nowych poprawek i wymagany próg (domyślnie 50).
+  \item Po osiągnięciu progu badacz lub administrator uruchamia trening.
+  \item System dzieli zweryfikowane badania na treningowe i testowe. Wszystkie badania jednej pacjentki trafiają do tej samej grupy, a raz wybrana grupa się nie zmienia.
+  \item System dotrenowuje model będący w użyciu na badaniach treningowych z dodatkiem danych MAMA-MIA. Ekran modeli pokazuje postęp i szacowany pozostały czas.
+  \item System ocenia nową i obecną wersję na tych samych przypadkach i sprawdza bramkę jakości: średni Dice nie niższy niż obecnie na zbiorze testowym MAMA-MIA i na badaniach testowych szpitala (z dopuszczalną tolerancją) oraz brak dużego pogorszenia na pojedynczym badaniu.
+  \item Nowa wersja trafia do rejestru. Administrator porównuje metryki obu wersji (Dice, HD95) i wynik bramki, po czym wdraża nową wersję, podając powód.
+  \item Nowe badania są przetwarzane nową wersją, a rozpoczęte kończą się na poprzedniej. Każdy wynik zachowuje informację, która wersja go utworzyła. Poprzednia wersja trafia do archiwum.
 \end{enumerate}
 
 \medskip
-\noindent\textbf{Wynik.} W produkcji działa wersja, która przeszła bramkę jakości i została zatwierdzona przez człowieka; wszystkie wersje (także odrzucone) pozostają w rejestrze z metrykami, danymi treningowymi i powodem decyzji.
+\noindent\textbf{Wynik.} W użyciu jest wersja, która przeszła bramkę jakości i została zatwierdzona przez administratora. Wszystkie wersje, także odrzucone, pozostają w rejestrze.
 
 \medskip
 \noindent\textbf{Ścieżki alternatywne i błędy.}
 \begin{itemize}
-  \item[1a.] Dotrenowanie wyłączone (brak GPU, brak zgody szpitala albo brak administratora modeli): licznik poprawek i przycisk treningu są niedostępne; nowe wersje dostarcza zespół.
-  \item[2a.] Trening kończy się błędem: status „Błąd” z powodem; model produkcyjny działa bez zmian; można ponowić trening.
-  \item[2b.] W trakcie treningu przychodzi badanie do analizy (P1): przetwarzanie badań ma pierwszeństwo.
-  \item[3a.] Nowa wersja nie przechodzi bramki: administrator widzi niespełnione warunki; promocja jest niedostępna, a wersja jest automatycznie oznaczona jako odrzucona.
-  \item[5a.] Administrator odrzuca wersję: trafia do archiwum z powodem; nic nie jest usuwane.
-  \item[6a.] Po promocji okazuje się, że nowa wersja działa gorzej: administrator przywraca poprzednią (rollback).
+  \item[1a.] Badacz wyłącza badanie z treningu, podając powód: badanie nie trafi do kolejnych treningów.
+  \item[2a.] Trwa inny trening, inna wersja czeka na decyzję albo poprawek jest za mało: treningu nie można uruchomić.
+  \item[4a.] Badacz lub administrator zatrzymuje trening: nowa wersja nie powstaje, a poprawki można wykorzystać w kolejnym treningu.
+  \item[4b.] Trening kończy się błędem, na przykład z braku wolnej pamięci GPU: model w użyciu działa bez zmian, a trening można uruchomić ponownie.
+  \item[5a.] Nowa wersja nie przechodzi bramki: system oznacza ją jako odrzuconą, zapisuje powód i nie pozwala jej wdrożyć.
+  \item[5b.] Nie ma jeszcze badań testowych szpitala: system sprawdza tylko warunek dotyczący zbioru MAMA-MIA.
+  \item[6a.] Administrator nie wdraża nowej wersji: pozostaje ona w rejestrze, a w użyciu jest nadal obecna.
+  \item[7a.] Nowa wersja działa gorzej w codziennej pracy: administrator przywraca poprzednią.
 \end{itemize}
 
 \medskip
 \noindent\textbf{Dlaczego istotny architektonicznie.}
 \begin{itemize}
-  \item Trening trwa godziny, działa w osobnym kontenerze i przy jednym GPU konkuruje z inferencją o zasoby (priorytety, okno czasowe, limit współbieżności).
-  \item Inferencja pobiera aktualny model produkcyjny z rejestru, a promocja oraz rollback działają bez restartu i bez przerywania trwających zadań.
-  \item Zapisywane są metryki i maski nowej wersji dla każdego badania testowego; podział na pulę treningową i zbiór testowy zapada raz, przy zatwierdzeniu.
-  \item Trening odbywa się na infrastrukturze szpitala tym samym kodem co trening bazowy, trening może uruchomić badacz lub administrator, a promocja wersji należy wyłącznie do administratora.
+  \item Trening jest długi i działa w osobnym kontenerze. Przy jednej karcie GPU dzieli pamięć z segmentacją, dlatego nie rozpoczyna się, gdy wolnej pamięci jest za mało.
+  \item Segmentacja pobiera wersję będącą w użyciu z rejestru, więc wdrożenie i przywrócenie wersji działają bez restartu i bez przerywania trwających zadań.
+  \item Lista badań użytych w treningu i w teście jest zapisywana przy jego uruchomieniu, więc wiadomo, na czym powstała każda wersja.
+  \item Trening odbywa się w infrastrukturze szpitala. Uruchomić może go badacz lub administrator, a o wdrożeniu decyduje wyłącznie administrator.
 \end{itemize}
-\noindent\textbf{Powiązane atrybuty jakości:} Q1, Q2, Q3, Q4, Q5. Mechanizm „dotrenowania” modelu ekstrakcji (LLM) jest do ustalenia.
+\noindent\textbf{Powiązane atrybuty jakości:} Q1, Q2, Q3, Q4, Q5.
+
+Przepływ dotyczy modelu segmentacji. Moduł ekstrakcji nie jest dotrenowywany, badacz przygotowuje jego nowe wersje ręcznie (H-22, H-23).
 
 
 % =================================================================
