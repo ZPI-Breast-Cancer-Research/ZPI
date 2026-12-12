@@ -330,7 +330,7 @@ nnU-Net v2 & Framework do automatycznej segmentacji obrazów medycznych; podstaw
 Orthanc & Serwer DICOM używany jako archiwum robocze obrazów i DICOM SEG. \\
 Postprocessing & Reguły w kodzie stosowane do odpowiedzi modelu językowego, które sprawdzają ją i poprawiają powtarzalne błędy. \\
 Precision, recall, F1 & Precyzja (jaka część wskazań modelu jest poprawna), czułość (jaka część oczekiwanych elementów została znaleziona) i ich średnia harmoniczna. \\
-Preprocessing & Przygotowanie danych wejściowych modelu: konwersja DICOM do NIfTI, kolejność kanałów (faz), normalizacja, subtrakcja; musi być identyczny w treningu i inferencji (Q2). \\
+Preprocessing & Przygotowanie danych wejściowych modelu: konwersja DICOM do NIfTI, kolejność kanałów (faz), normalizacja; musi być identyczny w treningu i inferencji (Q2). \\
 Promocja & Ustawienie wersji kandydującej jako produkcyjnej na podstawie decyzji administratora. \\
 Prompt & Instrukcja przekazywana modelowi językowemu razem z tekstem do przetworzenia. \\
 Rejestr modeli & Spis wersji modułów z ich statusami, metrykami i okresami użycia, prowadzony w bazie danych aplikacji. \\
@@ -364,7 +364,16 @@ Wynik badania radiolog przedstawia w opisie, w którym ocenia zmiany w skali BI-
 
 \section{Metody automatycznej segmentacji}
 
-Segmentacja obrazów medycznych polega na przypisaniu wokselom obrazu etykiet opisujących strukturę zainteresowania. Jako podstawę modułu segmentacji przyjęto nnU-Net \cite{nnunet}: framework, który automatyzuje większość decyzji konfiguracyjnych (architektura, preprocessing, harmonogram uczenia) dla nowego zbioru danych medycznych. Dzięki temu nie trzeba budować od podstaw całego potoku segmentacji, a wynik jest silnym punktem odniesienia. Konfiguracja wejścia, preprocessingu i modelu musi być jednak utrzymywana identycznie w treningu i inferencji (wymaganie Q2). Model bazowy (Dataset502) to nnU-Net~2.9 z checkpointami w formacie safetensors; spójność kolejności kanałów pilnuje walidacja \code{model_spec} (ADR~0005).
+Segmentacja obrazów medycznych polega na przypisaniu wokselom obrazu etykiet opisujących strukturę zainteresowania. Punktem wyjścia dla większości współczesnych metod jest sieć U-Net \cite{unet}: część kodująca wydobywa z obrazu coraz ogólniejsze cechy, część dekodująca odtwarza z nich maskę w pełnej rozdzielczości, a połączenia między nimi pozwalają zachować dokładny przebieg granic.
+
+Przy wyborze metody znaczenie miały trzy grupy rozwiązań:
+\begin{itemize}
+  \item \textbf{metody samokonfigurujące się}, przede wszystkim nnU-Net \cite{nnunet}: framework, który na podstawie właściwości zbioru danych dobiera preprocessing, wariant sieci U-Net i przebieg uczenia;
+  \item \textbf{sieci z transformerami}, np.\ UNETR \cite{unetr}, w których mechanizm uwagi zastępuje splotową część kodującą, aby lepiej uchwycić zależności między odległymi fragmentami obrazu;
+  \item \textbf{modele ogólnego przeznaczenia}, np.\ MedSAM \cite{medsam}, uczone na obrazach wielu modalności; obszar do segmentacji wskazuje użytkownik, a obraz trójwymiarowy jest przetwarzany przekrój po przekroju.
+\end{itemize}
+
+Jako podstawę modułu segmentacji przyjęto nnU-Net z trzech powodów. Po pierwsze, działa w pełni automatycznie i na całym wolumenie, podczas gdy modele wymagające wskazania zmiany nie pozwoliłyby przygotować maski, zanim radiolog otworzy badanie. Po drugie, w porównaniu prowadzonym w jednakowych warunkach dobrze skonfigurowane sieci splotowe typu U-Net nadal osiągają wyniki na poziomie najlepszych metod, a przewaga wielu nowszych architektur się nie potwierdza \cite{nnunetrevisited}. Po trzecie, nnU-Net jest modelem odniesienia opublikowanym przez autorów zbioru MAMA-MIA \cite{mamamia}, na którym uczony jest model bazowy. Wybór ten wymaga jednak, aby konfiguracja wejścia, preprocessingu i modelu była identyczna w treningu i inferencji (wymaganie Q2).
 
 \section{Zbiory danych i ewaluacja}
 
@@ -376,7 +385,32 @@ DICOM \cite{dicom} jest standardem przechowywania i wymiany obrazów medycznych,
 
 Dla przeglądarki obrazów rozważano gotowe rozwiązanie i własne. Pierwotnie użyto OHIF \cite{ohif}, który wyświetla DICOM SEG bez dodatkowego kodu. Ekran weryfikacji wymagał jednak narzędzi edycji maski (pędzel, pędzel kulisty, próg, uzupełnianie luk, cofanie) działających na trzech zsynchronizowanych płaszczyznach, więc zastąpiono go własną przeglądarką opartą na bibliotece Cornerstone3D \cite{cornerstone} (ADR~0001, 0002). Maskę wyświetla ona z obiektu DICOM SEG przez DICOMweb (ADR~0003), a poprawioną maskę zapisuje z powrotem jako DICOM SEG (ADR~0004).
 
-\TODO{dopisz porównanie z istniejącymi narzędziami do adnotacji obrazów medycznych (np.\ 3D Slicer, MONAI Label) wraz ze źródłami -- w plikach dokumentacji repozytorium nie ma tej analizy}
+Maski w badaniach trójwymiarowych można też poprawiać w istniejących narzędziach do adnotacji. 3D Slicer \cite{slicer} to bezpłatna aplikacja instalowana na komputerze, z rozbudowanymi narzędziami segmentacji i analizy obrazów, przeznaczona do badań naukowych \cite{slicerdocs}. MONAI Label \cite{monailabel} to otwarty system, który dodaje do 3D Slicera lub przeglądarki OHIF maski proponowane przez model i wybiera do opisania przypadki o największej niepewności. Porównanie tych narzędzi z systemem \system{} zawiera tabela~\ref{tab:narzedzia}.
+
+\begin{table}[H]
+\centering
+\caption{Porównanie z istniejącymi narzędziami do adnotacji}\label{tab:narzedzia}
+\small
+\begin{tabular}{L{4.0cm}L{3.6cm}L{3.8cm}L{3.2cm}}
+\toprule
+\textbf{Cecha} & \textbf{3D Slicer} & \textbf{MONAI Label} & \textbf{MARIA} \\
+\midrule
+Główny cel & wizualizacja i analiza obrazów & adnotacja obrazów wspomagana przez AI & weryfikacja badań przez radiologa \\
+Sposób pracy & aplikacja na komputerze & serwer współpracujący z 3D Slicerem, MITK lub OHIF & aplikacja w przeglądarce \\
+Maska proponowana przez model & przez rozszerzenia & tak & tak \\
+Kolejność według niepewności & nie opisano & tak & tak \\
+Role i zatwierdzanie maski & nie opisano & tak, opcjonalnie & tak \\
+Dane z opisu radiologicznego & nie opisano & nie opisano & tak \\
+Dziennik działań użytkowników & nie opisano & nie opisano & tak \\
+Bramka jakości i decyzja o wersji modelu & nie opisano & nie opisano & tak \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\footnotesize „Nie opisano” oznacza, że funkcji nie znaleziono w przejrzanej dokumentacji narzędzia \cite{slicerdocs,monailabeldocs}.
+\end{table}
+
+MONAI Label jest najbliższy założeniom projektu: proponuje maski, porządkuje przypadki według niepewności i pozwala je zatwierdzać. W jego dokumentacji nie znaleziono jednak obsługi opisów radiologicznych, dziennika działań ani kontrolowanego wdrażania wersji modelu, które są kluczowe dla MARII. Dlatego zbudowano własną aplikację, a z istniejących rozwiązań wykorzystano gotowe elementy: Orthanc, Cornerstone3D i nnU-Net.
 
 \section{Weryfikacja ekspercka i podejście human-in-the-loop}
 
@@ -388,7 +422,7 @@ Opisy radiologiczne występują jako tekst elektroniczny lub skan; skan wymaga w
 
 \section{Porównywane rozwiązania i podjęte wybory}
 
-\begin{longtable}{L{2.6cm}L{4.6cm}L{3.2cm}L{4.2cm}}
+\begin{longtable}{L{2.9cm}L{4.2cm}L{3.1cm}L{4.1cm}}
 \caption{Rozważane rozwiązania i wybór zespołu}\label{tab:porownania}\\
 \toprule
 \textbf{Obszar} & \textbf{Rozważane opcje} & \textbf{Wybór} & \textbf{Główny powód} \\
@@ -403,7 +437,7 @@ Opisy radiologiczne występują jako tekst elektroniczny lub skan; skan wymaga w
 Przeglądarka obrazów & OHIF; własna przeglądarka na Cornerstone3D & własna (Cornerstone3D 4.22.13) & edycja maski na trzech płaszczyznach (ADR 0001, 0002) \\
 Płaszczyzny widoku & 2 płaszczyzny; siatka 2$\times$2 z 3D; trzy równe; główny + dwa mniejsze & główny + dwa mniejsze & duży obraz do pracy, dwa do kontroli (ADR 0001) \\
 Wersja Cornerstone3D & 2.x (martwa); 3.x; 4.x; 5.x (młoda) & 4.22.13 & dojrzała, bez przepisywania metadanych (ADR 0002) \\
-Odczyt maski w przeglądarce & DICOM SEG (adapters); własny parser SEG; NIfTI przez API & DICOM SEG przez \code{@cornerstonejs/adapters} & jedna reprezentacja, jedna droga dostępu, jedno miejsce z geometrią (ADR 0003) \\
+Odczyt maski w przeglądarce & DICOM SEG (adapters); własny parser SEG; NIfTI przez API & DICOM SEG przez adaptery Cornerstone3D & jedna reprezentacja, jedna droga dostępu, jedno miejsce z geometrią (ADR 0003) \\
 Zapis poprawki maski & SEG do API i konwersja w workerze; NIfTI z przeglądarki; łatka zmian; SEG prosto do Orthanca & SEG do API, konwersja SEG $\to$ NIfTI w workerze & transakcja, audyt, walidacja, brak logiki geometrii w przeglądarce (ADR 0004) \\
 Rejestr wersji modelu & wagi w MinIO i wersja w bazie; MLflow z aliasami; folder na dysku & wagi w MinIO, wersja w bazie (propozycja) & jedno źródło prawdy o wersji w użyciu (ADR 0005) \\
 Model językowy do ekstrakcji & Bielik 4.5B; Qwen3-4B; Gemma 3 4B & Qwen3-4B (zapasowy: Bielik) & dokładność pól, wierność cytatów, szybkość (sekcja~\ref{sec:badania-ekstrakcji}) \\
@@ -412,9 +446,11 @@ Naprawa błędów modelu & reguły w prompcie; reguły w kodzie po modelu & regu
 
 \section{Uzasadnienie przyjętego podejścia}
 
-Połączenie archiwum DICOM, przetwarzania wolumetrycznego, segmentacji nnU-Net, ekstrakcji danych z opisu i weryfikacji przez radiologa odpowiada na potrzebę zestawienia danych obrazowych i tekstowych w jednym procesie. Rozdzielenie API i workerów pozwala wykonywać kosztowne operacje poza żądaniem HTTP, rozdzielenie wyniku modelu i korekty eksperta zachowuje ślad procesu, a rejestr wersji z bramką jakości kontroluje zmiany modelu. Pełny cykl dotrenowania i promocji jest kierunkiem docelowym; stan jego realizacji opisano w sekcji~\ref{sec:ograniczenia-stanu}.
+Połączenie archiwum DICOM, segmentacji nnU-Net, ekstrakcji danych z opisu i weryfikacji przez radiologa pozwala zestawić dane obrazowe i tekstowe w jednym procesie. Rozdzielenie API i workerów sprawia, że kosztowne operacje nie blokują pracy użytkownika, a osobne przechowywanie wyniku modelu i korekty eksperta zachowuje ślad procesu.
 
-\TODO{dodaj 2--3 źródła naukowe do tego rozdziału (np.\ o active learning i human-in-the-loop w segmentacji obrazów medycznych); w plikach repozytorium ich nie ma}
+Udział eksperta ma uzasadnienie w literaturze. Przegląd metod \emph{active learning} i \emph{human-in-the-loop} w analizie obrazów medycznych \cite{budd2021} wskazuje, że rola człowieka jest szczególnie ważna w medycynie ze względu na bezpieczeństwo, a odpowiedni wybór przypadków do opisania pozwala lepiej wykorzystać jego czas. Podobny cykl, w którym ekspert poprawia wyniki nnU-Net, a model jest ponownie uczony na poprawkach, oceniono na ponad 1900 badaniach CT i MRI. W porównaniu z ręcznym obrysowywaniem skrócił on czas pracy ekspertów maksymalnie o 48\% przy segmentacji guzów \cite{jaiswal2026}. Porządkowanie przypadków według niepewności stosuje też MONAI Label \cite{monailabel}.
+
+MARIA przenosi to podejście do codziennej weryfikacji badań: poprawki powstają przy okazji pracy radiologa, a nie w osobnym procesie adnotacji. Dotrenowany model może jednak działać gorzej od poprzedniego, dlatego każda nowa wersja przechodzi bramkę jakości i wymaga decyzji administratora. Stan realizacji tego cyklu opisano w rozdziale~\ref{ch:impl}.
 
 
 % =================================================================
@@ -436,23 +472,82 @@ DICOM nie oznaczają wdrożenia automatycznej integracji z zewnętrznym PACS.
 Automatyczne wykrywanie nowych badań w infrastrukturze szpitalnej i inicjowanie
 przetwarzania pozostają poza zakresem obecnej wersji.
 
-\section{Założenia technologiczne}
-\begin{longtable}{p{0.24\textwidth}p{0.68\textwidth}}
+\section{Wykorzystane technologie}
+
+Tabela~\ref{tab:technologie} przedstawia technologie użyte w projekcie: najpierw główne, a potem biblioteki poszczególnych części systemu.
+
+\begin{longtable}{L{5.2cm}L{9.6cm}}
+\caption{Technologie użyte w projekcie}\label{tab:technologie}\\
 \toprule
-\textbf{Warstwa} & \textbf{Technologie / założenia}\\
+\textbf{Technologia} & \textbf{Zastosowanie} \\
 \midrule
-Frontend & React, Cornerstone3D, Vite.\\
-Backend & Python, Django, Django REST Framework.\\
-Zadania asynchroniczne & Celery, Redis.\\
-Segmentacja & nnU-Net v2; możliwość wymiany lub porównywania modeli w pipeline'ie.\\
-Ekstrakcja tekstu & OCR, lokalny model językowy (Qwen3-4B, wybrany w badaniach opisanych w sekcji~\ref{sec:badania-ekstrakcji}) oraz reguły walidacji i postprocessingu.\\
-Serwer LLM & Lokalny serwer z API zgodnym z OpenAI: \texttt{llama.cpp} w kontenerze lub inny serwer na hoście (np.\ LM Studio).\\
-MLOps & Rejestr wersji modeli, okresów ich użycia i przebiegów treningu w PostgreSQL; MLflow jako usługa pomocnicza.\\
-Baza danych & PostgreSQL.\\
-Archiwum DICOM & Orthanc i DICOMweb.\\
-Magazyn plików & MinIO lub kompatybilny magazyn S3.\\
-Proxy i konteneryzacja & nginx, Docker, Docker Compose.\\
+\endfirsthead
+\toprule
+\textbf{Technologia} & \textbf{Zastosowanie} \\
+\midrule
+\endhead
 \bottomrule
+\endlastfoot
+\multicolumn{2}{l}{\textbf{Główne technologie}} \\*
+React 18, TypeScript 5.9 & interfejs użytkownika działający w przeglądarce \\
+Vite 5 & budowanie i uruchamianie frontendu \\
+Cornerstone3D 4.22 & wyświetlanie serii MRI i edycja maski w trzech płaszczyznach \\
+Python 3.12, Django 5.2 & backend: logika aplikacji, konta i uprawnienia \\
+Django REST Framework 3.18 & API, z którego korzysta frontend \\
+nnU-Net v2 (2.9) & segmentacja zmiany i dotrenowanie modelu \\
+PyTorch & obliczenia modelu segmentacji na GPU \\
+Qwen3-4B & model językowy do ekstrakcji danych z opisu (wybór opisano w sekcji~\ref{sec:badania-ekstrakcji}) \\
+llama.cpp lub LM Studio & lokalny serwer modelu językowego z API zgodnym z OpenAI \\
+PaddleOCR 3 & odczyt tekstu ze skanów opisów \\
+Celery 5.6, Redis 7 & kolejki zadań segmentacji, ekstrakcji, konwersji i treningu \\
+PostgreSQL 16 & dane aplikacji, wyniki, dziennik zdarzeń i rejestr wersji modeli \\
+Orthanc 26.9, DICOMweb & przechowywanie i udostępnianie badań oraz masek DICOM SEG \\
+MinIO (API S3) & magazyn plików: wolumeny NIfTI, maski, skany opisów i wagi modeli \\
+MLflow 2.16 & usługa pomocnicza MLOps \\
+Docker, Docker Compose & uruchamianie usług systemu w kontenerach \\
+nginx 1.27 & jeden punkt wejścia do systemu \\
+pytest, Vitest & testy automatyczne backendu, workerów i frontendu \\
+GitHub Actions & uruchamianie testów i kontroli jakości kodu przy zmianach w repozytorium \\
+\midrule
+\multicolumn{2}{l}{\textbf{Frontend -- biblioteki}} \\*
+React Router & nawigacja między ekranami \\
+TanStack React Query & pobieranie i odświeżanie danych z API \\
+Axios & zapytania HTTP do backendu \\
+Cornerstone3D: core, tools & wyświetlanie obrazów i narzędzia edycji maski \\
+Cornerstone3D: adapters, dicom-image-loader & odczyt i zapis DICOM SEG, wczytywanie obrazów DICOM \\
+dcmjs & tworzenie obiektu DICOM SEG z poprawioną maską \\
+vtk.js & podgląd maski w 3D \\
+JSZip & pakowanie plików DICOM do archiwum ZIP przed wysłaniem \\
+Fontsource & kroje pisma dostarczane razem z aplikacją \\
+\midrule
+\multicolumn{2}{l}{\textbf{Backend -- biblioteki}} \\*
+django-cors-headers & kontrola dostępu do API z innych domen \\
+django-environ & konfiguracja ze zmiennych środowiskowych \\
+psycopg & połączenie z PostgreSQL \\
+gunicorn & serwer aplikacji \\
+boto3 & dostęp do magazynu plików przez API S3 \\
+requests & komunikacja z Orthanc, MLflow i serwerem LLM \\
+\midrule
+\multicolumn{2}{l}{\textbf{Segmentacja i trening -- biblioteki}} \\*
+pydicom & odczyt plików i metadanych DICOM \\
+highdicom & obsługa obiektów DICOM SEG \\
+NiBabel & odczyt i zapis wolumenów NIfTI \\
+SimpleITK & zapis mapy prawdopodobieństwa z modelu \\
+NumPy & obliczenia na wolumenach i maskach \\
+SciPy & pomiary zmian i metryki oceny (HD95) \\
+\midrule
+\multicolumn{2}{l}{\textbf{Ekstrakcja danych z opisu -- biblioteki}} \\*
+PaddlePaddle & silnik obliczeniowy dla PaddleOCR \\
+Pydantic & schemat i walidacja odpowiedzi modelu językowego \\
+Pillow & przetwarzanie obrazów stron opisu \\
+\midrule
+\multicolumn{2}{l}{\textbf{Testy i jakość kodu -- biblioteki i narzędzia}} \\*
+pytest-django, pytest-cov & testy backendu i pomiar pokrycia \\
+Testing Library & testy komponentów React \\
+MSW & symulowanie odpowiedzi API w testach \\
+jsdom & środowisko przeglądarki dla testów \\
+ESLint, typescript-eslint & statyczna kontrola kodu frontendu \\
+Ruff & statyczna kontrola i formatowanie kodu w Pythonie \\
 \end{longtable}
 
 \section{Założenia dotyczące infrastruktury}
@@ -495,13 +590,122 @@ realizacji i ograniczenia opisano w rozdziałach~\ref{ch:impl} i~\ref{ch:wyniki}
 
 \section{Aktorzy i przypadki użycia}
 
-Rysunek~\ref{fig:uc} przedstawia diagram przypadków użycia dla trzech ról użytkowników. Zadania wykonywane przez system (przetwarzanie w tle) są opisane w przepływach P1 i P2.
+Rysunek~\ref{fig:uc} przedstawia diagram przypadków użycia dla trzech ról użytkowników. Administrator dziedziczy uprawnienia radiologa i badacza, co pokazują strzałki uogólnienia. Logowanie i zmianę hasła, wspólne dla wszystkich ról, pominięto dla czytelności. Zadania wykonywane przez system (przetwarzanie w tle) są opisane w przepływach P1 i P2.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.95\textwidth]{images/6-przypadki_uzycia.png}
+\begin{tikzpicture}[
+  uc/.style={ellipse, draw, thick, fill=blue!6, align=flush center, font=\scriptsize, text width=2.8cm, minimum height=0.8cm, inner sep=1pt},
+  ext/.style={densely dashed, -{Straight Barb[length=1.2mm]}},
+  gen/.style={thick, -{Triangle[open, length=3mm, width=3mm]}},
+  actor/.pic={
+    \draw[thick] (0,0.62) circle (0.17);
+    \draw[thick] (0,0.45) -- (0,-0.1) (-0.3,0.27) -- (0.3,0.27) (0,-0.1) -- (-0.25,-0.5) (0,-0.1) -- (0.25,-0.5);
+  }]
+\node[uc] (add) at (0,0.00) {Dodaj badanie};
+\node[uc] (att) at (0,-1.45) {Dołącz opis};
+\node[uc] (del) at (0,-2.90) {Usuń badanie lub opis};
+\node[uc] (que) at (0,-4.35) {Przeglądaj kolejkę weryfikacji};
+\node[uc] (vm) at (0,-5.80) {Zweryfikuj maskę};
+\node[uc] (cm) at (0,-7.25) {Popraw maskę};
+\node[uc] (vf) at (0,-8.70) {Zweryfikuj dane z opisu};
+\node[uc] (cf) at (0,-10.15) {Popraw dane z opisu};
+\node[uc] (undo) at (0,-11.60) {Cofnij zatwierdzenie};
+\node[uc] (his) at (0,-13.05) {Przeglądaj zmianę i historię badań};
+\node[uc] (met) at (4.7,-0.72) {Przeglądaj wersje i metryki modeli};
+\node[uc] (tr) at (4.7,-2.17) {Uruchom lub zatrzymaj dotrenowanie};
+\node[uc] (ex) at (4.7,-3.62) {Wyłącz badanie z treningu};
+\node[uc] (ext) at (4.7,-5.07) {Przygotuj i zaproponuj wersję ekstrakcji};
+\node[uc] (pro) at (4.7,-6.52) {Promuj lub odrzuć wersję modelu};
+\node[uc] (rb) at (4.7,-7.97) {Przywróć poprzednią wersję modelu};
+\node[uc] (acc) at (4.7,-9.42) {Zarządzaj kontami i rolami};
+\node[uc] (log) at (4.7,-10.88) {Przeglądaj dziennik zdarzeń};
+\node[uc] (st) at (4.7,-12.32) {Sprawdź stan systemu};
+\draw[thick, rounded corners=2pt] (-2.35,1.25) rectangle (7.05,-13.90);
+\node[font=\small\bfseries] at (2.35,0.95) {System MARIA};
+\pic at (-4.6,-6.52) {actor};
+\node[font=\small, fill=white, inner sep=2pt] (Rl) at (-4.6,-7.27) {Radiolog};
+\pic at (8.9,-2.90) {actor};
+\node[font=\small, fill=white, inner sep=2pt] (Bl) at (8.9,-3.65) {Badacz};
+\pic at (8.9,-12.32) {actor};
+\node[font=\small, fill=white, inner sep=2pt] (Al) at (8.9,-13.07) {Administrator};
+\draw (-3.9,-6.32) -- (add.west);
+\draw (-3.9,-6.32) -- (att.west);
+\draw (-3.9,-6.32) -- (del.west);
+\draw (-3.9,-6.32) -- (que.west);
+\draw (-3.9,-6.32) -- (vm.west);
+\draw (-3.9,-6.32) -- (vf.west);
+\draw (-3.9,-6.32) -- (undo.west);
+\draw (-3.9,-6.32) -- (his.west);
+\draw (8.5,-2.70) -- (met.east);
+\draw (8.5,-2.70) -- (tr.east);
+\draw (8.5,-2.70) -- (ex.east);
+\draw (8.5,-2.70) -- (ext.east);
+\draw (8.5,-12.12) -- (pro.east);
+\draw (8.5,-12.12) -- (rb.east);
+\draw (8.5,-12.12) -- (acc.east);
+\draw (8.5,-12.12) -- (log.east);
+\draw (8.5,-12.12) -- (st.east);
+\draw[ext] (att) -- node[right=2pt, font=\tiny] {«extend»} (add);
+\draw[ext] (cm) -- node[right=2pt, font=\tiny] {«extend»} (vm);
+\draw[ext] (cf) -- node[right=2pt, font=\tiny] {«extend»} (vf);
+\draw[gen] (8.9,-11.42) -- (Bl.south);
+\draw[gen] (Al.south) -- (8.9,-14.35) -- (-4.6,-14.35) -- (Rl.south);
+\end{tikzpicture}
 \caption{Diagram przypadków użycia systemu MARIA}\label{fig:uc}
 \end{figure}
+
+\section{Historyjki użytkownika}\label{sec:epiki}
+
+Tabela~\ref{tab:epiki} zawiera historyjki użytkownika pogrupowane w pięć epików, które odpowiadają obszarom zakresu funkcjonalnego. Ostatnia kolumna wskazuje wymagania funkcjonalne realizujące daną historyjkę. Administrator ma również uprawnienia radiologa i badacza, więc może wykonywać także ich zadania. Dwa kluczowe przepływy, P1 i P2, opisano szczegółowo w sekcji~\ref{sec:historyjki}.
+
+\begin{longtable}{L{1.3cm}L{10.2cm}L{2.9cm}}
+\caption{Historyjki użytkownika według epików}\label{tab:epiki}\\
+\toprule
+\textbf{ID} & \textbf{Historyjka} & \textbf{Wymagania} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Historyjka} & \textbf{Wymagania} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\multicolumn{3}{l}{\textbf{E1. Dane wejściowe}} \\*
+H-01 & Jako radiolog chcę dodać badanie MRI z pliku ZIP, żeby system je przeanalizował. & RF-02, RF-03 \\
+H-02 & Jako radiolog chcę dołączyć opis do badania od razu lub później, żeby porównać go z obrazem. & RF-04 \\
+H-03 & Jako radiolog chcę dodać sam opis i później przypisać go do badania, żeby nie tracić opisów, które dotarły wcześniej. & RF-04 \\
+H-04 & Jako radiolog chcę usunąć błędnie dodane badanie lub opis, żeby nie trafiły do weryfikacji. & RF-19 \\
+\midrule
+\multicolumn{3}{l}{\textbf{E2. Analiza automatyczna}} \\*
+H-05 & Jako radiolog chcę dostać gotową maskę i pomiary zmiany, żeby nie obrysowywać jej od zera. & RF-05, RF-06 \\
+H-06 & Jako radiolog chcę mieć pola formularza wypełnione na podstawie opisu, żeby nie przepisywać ich ręcznie. & RF-07 \\
+H-07 & Jako radiolog chcę widzieć status i etap przetwarzania badania, żeby wiedzieć, kiedy wynik będzie gotowy i czy wystąpił błąd. & RF-26 \\
+\midrule
+\multicolumn{3}{l}{\textbf{E3. Weryfikacja i przegląd wyników}} \\*
+H-08 & Jako radiolog chcę widzieć najmniej pewne wyniki na górze listy, żeby zacząć od przypadków wymagających uwagi. & RF-08 \\
+H-09 & Jako radiolog chcę wyszukać badanie po numerze lub ID pacjentki i filtrować listę po statusie, żeby szybko znaleźć właściwy przypadek. & RF-27 \\
+H-10 & Jako radiolog chcę poprawić maskę w trzech płaszczyznach, żeby dokładnie obejmowała zmianę. & RF-09, RF-10 \\
+H-11 & Jako radiolog chcę zobaczyć maskę w 3D i swoje zmiany względem maski modelu, żeby ocenić kształt zmiany i poprawki. & RF-09 \\
+H-12 & Jako radiolog chcę potwierdzić lub poprawić dane z opisu, żeby zapisany wynik był wiarygodny. & RF-11 \\
+H-13 & Jako radiolog chcę ręcznie wypełnić formularz, gdy badanie nie ma opisu, żeby wynik zawierał też dane o zmianie. & RF-04, RF-11 \\
+H-14 & Jako radiolog chcę zachować niezatwierdzone poprawki, żeby nie tracić pracy po przerwaniu. & RF-28 \\
+H-15 & Jako radiolog chcę cofnąć zatwierdzenie, żeby naprawić zauważony później błąd. & RF-20 \\
+H-16 & Jako radiolog chcę porównać wymiar z maski z wymiarem z opisu, żeby wykryć rozbieżność. & RF-12 \\
+H-17 & Jako radiolog chcę zobaczyć wcześniejsze badania pacjentki, żeby ocenić zmianę w czasie. & RF-21 \\
+\midrule
+\multicolumn{3}{l}{\textbf{E4. Rozwój modeli}} \\*
+H-18 & Jako badacz chcę uruchomić i zatrzymać dotrenowanie na poprawkach radiologów, żeby ulepszać model. & RF-13 \\
+H-19 & Jako badacz chcę wyłączyć badanie z treningu, żeby złe dane nie pogorszyły modelu. & RF-22 \\
+H-20 & Jako badacz chcę przygotować wersję modułu ekstrakcji i zaproponować ją administratorowi, żeby poprawić odczyt opisów. & RF-23 \\
+H-21 & Jako administrator chcę zobaczyć metryki i wynik bramki jakości, żeby zdecydować o wdrożeniu wersji. & RF-14, RF-15, RF-18 \\
+H-22 & Jako administrator chcę przywrócić poprzednią wersję, żeby szybko wycofać gorszy model. & RF-16 \\
+\midrule
+\multicolumn{3}{l}{\textbf{E5. Administracja i audyt}} \\*
+H-23 & Jako użytkownik chcę zalogować się i zmienić hasło, żeby chronić dostęp do danych. & RF-01 \\
+H-24 & Jako administrator chcę tworzyć konta, nadawać role, blokować konta i resetować hasła, żeby dostęp miały tylko uprawnione osoby. & RF-24 \\
+H-25 & Jako administrator chcę przeglądać dziennik zdarzeń, żeby ustalić, kto i kiedy wykonał operację. & RF-17, RF-25 \\
+\end{longtable}
 
 \section{Wymagania funkcjonalne}
 
@@ -512,21 +716,31 @@ Rysunek~\ref{fig:uc} przedstawia diagram przypadków użycia dla trzech ról uż
 RF-01 & Uwierzytelnianie i role & System umożliwia logowanie użytkowników oraz ogranicza dostęp do funkcji i zasobów zgodnie z przypisaną rolą. & Wysoki\\
 RF-02 & Dodawanie badania & System umożliwia dodanie badania MRI piersi przez ręczne przesłanie archiwum ZIP zawierającego pliki DICOM. Automatyczny import z zewnętrznego PACS nie jest wymagany w aktualnym zakresie. & Wysoki\\
 RF-03 & Walidacja badania & System sprawdza obecność wymaganych serii i faz DCE. W przypadku niekompletnego badania zgłasza status błędu i jego przyczynę. & Wysoki\\
-RF-04 & Dołączanie opisu & System umożliwia dołączenie opisu radiologicznego jako skanu, pliku tekstowego lub ustrukturyzowanych danych wprowadzonych ręcznie. & Wysoki\\
+RF-04 & Dołączanie opisu & System umożliwia dołączenie opisu radiologicznego jako skanu, pliku tekstowego lub ustrukturyzowanych danych wprowadzonych ręcznie. Opis można też dodać bez badania i przypisać go później. & Wysoki\\
 RF-05 & Automatyczna segmentacja & System zleca asynchroniczne wykonanie segmentacji zmiany na podstawie danych obrazowych. & Wysoki\\
 RF-06 & Pomiary i niepewność & System zapisuje maskę, oblicza parametry ilościowe, w tym objętość i wymiary, oraz wyznacza ocenę niepewności wyniku. & Wysoki\\
 RF-07 & Ekstrakcja danych z opisu & System przetwarza opis radiologiczny (OCR dla skanu, następnie model językowy i reguły) i zapisuje ustrukturyzowane pola, w tym dane BI-RADS. & Wysoki\\
 RF-08 & Kolejka weryfikacji & System udostępnia listę badań oczekujących na weryfikację, uporządkowaną według niepewności wyników. & Wysoki\\
-RF-09 & Podgląd badania & System umożliwia przeglądanie obrazów MRI wraz z nałożoną maską segmentacji oraz powiązanymi danymi opisowymi. & Wysoki\\
+RF-09 & Podgląd badania & System umożliwia przeglądanie obrazów MRI wraz z nałożoną maską segmentacji oraz powiązanymi danymi opisowymi. Maskę można obejrzeć w 3D, z zaznaczeniem zmian względem maski modelu. & Wysoki\\
 RF-10 & Korekta maski & System umożliwia radiologowi zaakceptowanie maski lub jej ręczną korektę, a następnie zapis poprawionej maski jako DICOM SEG i zweryfikowanej etykiety. & Wysoki\\
 RF-11 & Weryfikacja formularza & System umożliwia zaakceptowanie lub skorygowanie ustrukturyzowanych pól dotyczących zmiany oraz zapis różnic między wynikiem automatycznym a wersją zatwierdzoną. & Wysoki\\
 RF-12 & Przegląd zmiany & System prezentuje w jednym widoku obraz z maską, pomiary ilościowe, dane z opisu, status weryfikacji i wersje modeli odpowiedzialne za wynik. & Wysoki\\
-RF-13 & Dotrenowanie modelu & System udostępnia proces dotrenowania modelu segmentacji na zatwierdzonych poprawkach, uruchamiany przez badacza lub administratora po zebraniu wymaganej liczby nowych poprawek. & Średni\\
+RF-13 & Dotrenowanie modelu & System udostępnia proces dotrenowania modelu segmentacji na zatwierdzonych poprawkach, uruchamiany przez badacza lub administratora po zebraniu wymaganej liczby nowych poprawek. Trwający trening można zatrzymać. & Średni\\
 RF-14 & Ewaluacja modelu & System ocenia model kandydujący na wydzielonym zbiorze testowym i zapisuje metryki, z zachowaniem rozdziału danych treningowych i testowych. & Średni\\
 RF-15 & Promocja i odrzucenie & Uprawniony administrator może zatwierdzić wersję, która przeszła bramkę jakości, albo odrzucić ją z podaniem powodu. & Średni\\
 RF-16 & Przywracanie wersji & System umożliwia przywrócenie poprzedniej wersji modelu przez zmianę wskazania aktywnej wersji w rejestrze. & Średni\\
-RF-17 & Rejestr audytowy & System rejestruje istotne operacje, w szczególności zatwierdzenia wyników, usuwanie zasobów, nieudane logowania, blokowanie kont i decyzje dotyczące wersji modeli. & Wysoki\\
+RF-17 & Rejestr audytowy & System rejestruje istotne operacje, w szczególności import i usuwanie badań i opisów, zatwierdzenia wyników i ich cofnięcie, uruchomienie i zatrzymanie treningu, decyzje dotyczące wersji modeli, nieudane logowania oraz zarządzanie kontami. & Wysoki\\
 RF-18 & Historia wersji & System przechowuje informację o wersjach modułów, metrykach, zbiorach danych oraz okresach używania wersji. & Średni\\
+RF-19 & Usuwanie danych & Radiolog lub administrator może usunąć badanie i opis. Zweryfikowanego badania nie można usunąć bez wcześniejszego cofnięcia weryfikacji. & Średni\\
+RF-20 & Cofnięcie zatwierdzenia & System umożliwia cofnięcie zatwierdzenia maski lub formularza i odnotowuje je w dzienniku zdarzeń. & Wysoki\\
+RF-21 & Historia badań & System pokazuje wcześniejsze badania pacjentki oraz wymiary zmiany w czasie. & Średni\\
+RF-22 & Wyłączenie z treningu & Badacz lub administrator może trwale wyłączyć badanie z treningu, podając powód. & Średni\\
+RF-23 & Wersje modułu ekstrakcji & Badacz lub administrator przygotowuje szkic wersji modułu ekstrakcji i go proponuje, a administrator zatwierdza go lub odrzuca. & Średni\\
+RF-24 & Zarządzanie kontami & Administrator tworzy konta, zmienia role, blokuje konta i resetuje hasła. & Wysoki\\
+RF-25 & Podgląd dziennika & Administrator może przeglądać dziennik zdarzeń. & Średni\\
+RF-26 & Status przetwarzania & System pokazuje bieżący etap i status przetwarzania badania, a w razie błędu jego przyczynę. & Wysoki\\
+RF-27 & Wyszukiwanie badań & System umożliwia wyszukanie badania po numerze lub ID pacjentki oraz filtrowanie listy po statusie. & Średni\\
+RF-28 & Wersja robocza weryfikacji & System zachowuje w przeglądarce niezatwierdzone zmiany maski i formularza do czasu wylogowania, aby można było wrócić do przerwanej pracy. & Średni\\
 \bottomrule
 \end{longtable}
 
@@ -597,7 +811,7 @@ akceptacyjnych i wykonać odpowiednie pomiary.
 
 
 
-\section{Historyjki użytkownika: kluczowe przepływy P1 i P2}\label{sec:historyjki}
+\section{Kluczowe przepływy P1 i P2}\label{sec:historyjki}
 
 \subsection{P1. Badanie od dodania do weryfikacji}
 
@@ -638,7 +852,7 @@ akceptacyjnych i wykonać odpowiednie pomiary.
 \begin{itemize}
   \item Obejmuje niemal cały system (przeglądarka, API, przetwarzanie w tle, PACS, baza, oba modele) i wymaga trwałego stanu etapów z obsługą ponawiania błędów.
   \item Angażuje system zewnętrzny (PACS) oraz dane wrażliwe (w interfejsie widoczne są tylko identyfikator i wiek).
-  \item Poprawiona maska wraca zarówno do przeliczenia pomiarów, jak i do puli danych treningowych; pomiary oraz seria subtrakcyjna są liczone tym samym kodem co w treningu.
+  \item Poprawiona maska wraca zarówno do przeliczenia pomiarów, jak i do puli danych treningowych; pomiary są liczone tym samym kodem co w treningu.
   \item Niepewność wyznaczana podczas inferencji steruje kolejnością weryfikacji.
 \end{itemize}
 \noindent\textbf{Powiązane atrybuty jakości:} Q1, Q2, Q3, Q5, Q6.
@@ -900,8 +1114,11 @@ Do segmentacji wolumetrycznej wykorzystywany jest nnU-Net v2
 w konfiguracji \texttt{3d\_fullres}; inferencja domyślnie używa jednego
 foldu (fold~0), a lista foldów jest częścią opisu wersji modelu
 (\code{model.json}). Wejściem są fazy badania DCE przypisane do kanałów
-według kolejności akwizycji. Preprocessing, kolejność kanałów,
-normalizacja i subtrakcja są wspólne dla treningu i inferencji.
+według kolejności akwizycji. Preprocessing, kolejność kanałów
+i normalizacja są wspólne dla treningu i inferencji. Model bazowy
+(Dataset502) wytrenowano w nnU-Net~2.9, a jego wagi są zapisane w formacie
+safetensors. Zgodności kolejności kanałów pilnuje walidacja
+\code{model_spec} (ADR~0005).
 
 Worker segmentacji zapisuje maskę, pomiary i niepewność wyniku. Niepewność
 to średnia entropia binarna (w bitach) wokseli, którym model przypisuje
@@ -1297,17 +1514,27 @@ Powyższe punkty są ograniczeniami aktualnego stanu implementacji, a nie funkcj
 
 
 % ==========================================================================
-\begin{thebibliography}{9}
+\begin{thebibliography}{99}
 \addcontentsline{toc}{chapter}{\bibname}
 \bibitem{mann2019} Mann R.~M., Cho N., Moy L., \emph{Breast MRI: State of the Art}, Radiology, 2019, 292(3), s.~520--536, \url{https://doi.org/10.1148/radiol.2019182947}.
 \bibitem{kuhl1999} Kuhl C.~K., Mielcareck P., Klaschik S. i in., \emph{Dynamic Breast MR Imaging: Are Signal Intensity Time Course Data Useful for Differential Diagnosis of Enhancing Lesions?}, Radiology, 1999, 211(1), s.~101--110, \url{https://doi.org/10.1148/radiology.211.1.r99ap395}.
 \bibitem{birads} D'Orsi C.~J., Sickles E.~A., Mendelson E.~B., Morris E.~A. i in., \emph{ACR BI-RADS Atlas, Breast Imaging Reporting and Data System}, wyd.~5, American College of Radiology, Reston 2013.
+\bibitem{unet} Ronneberger O., Fischer P., Brox T., \emph{U-Net: Convolutional Networks for Biomedical Image Segmentation}, MICCAI 2015, Lecture Notes in Computer Science, t.~9351, s.~234--241, \url{https://doi.org/10.1007/978-3-319-24574-4_28}.
 \bibitem{nnunet} Isensee F., Jaeger P.~F., Kohl S.~A.~A., Petersen J., Maier-Hein K.~H., \emph{nnU-Net: a self-configuring method for deep learning-based biomedical image segmentation}, Nature Methods, 2021, 18(2), s.~203--211, \url{https://doi.org/10.1038/s41592-020-01008-z}.
+\bibitem{unetr} Hatamizadeh A., Tang Y., Nath V. i in., \emph{UNETR: Transformers for 3D Medical Image Segmentation}, IEEE/CVF Winter Conference on Applications of Computer Vision (WACV), 2022, s.~574--584, \url{https://doi.org/10.48550/arXiv.2103.10504}.
+\bibitem{medsam} Ma J., He Y., Li F., Han L., You C., Wang B., \emph{Segment anything in medical images}, Nature Communications, 2024, 15, art.~654, \url{https://doi.org/10.1038/s41467-024-44824-z}.
+\bibitem{nnunetrevisited} Isensee F., Wald T., Ulrich C. i in., \emph{nnU-Net Revisited: A Call for Rigorous Validation in 3D Medical Image Segmentation}, MICCAI 2024, Lecture Notes in Computer Science, t.~15009, \url{https://doi.org/10.48550/arXiv.2404.09556}.
 \bibitem{mamamia} Garrucho L. i in., \emph{A large-scale multicenter breast cancer DCE-MRI benchmark dataset with expert segmentations}, Scientific Data, 2025, 12, art.~453, \url{https://doi.org/10.1038/s41597-025-04707-4}.
 \bibitem{dicom} National Electrical Manufacturers Association, \emph{Digital Imaging and Communications in Medicine (DICOM) Standard}, NEMA PS3 / ISO 12052, \url{https://www.dicomstandard.org/}.
 \bibitem{orthanc} Jodogne S., \emph{The Orthanc Ecosystem for Medical Imaging}, Journal of Digital Imaging, 2018, 31(3), s.~341--352, \url{https://doi.org/10.1007/s10278-018-0082-y}.
 \bibitem{ohif} Ziegler E., Urban T., Brown D. i in., \emph{Open Health Imaging Foundation Viewer: An Extensible Open-Source Framework for Building Web-Based Imaging Applications to Support Cancer Research}, JCO Clinical Cancer Informatics, 2020, 4, s.~336--345, \url{https://doi.org/10.1200/CCI.19.00131}.
 \bibitem{cornerstone} \emph{Cornerstone3D}, dokumentacja biblioteki, \url{https://www.cornerstonejs.org/}.
+\bibitem{slicer} Fedorov A., Beichel R., Kalpathy-Cramer J. i in., \emph{3D Slicer as an image computing platform for the Quantitative Imaging Network}, Magnetic Resonance Imaging, 2012, 30(9), s.~1323--1341, \url{https://doi.org/10.1016/j.mri.2012.05.001}.
+\bibitem{slicerdocs} \emph{3D Slicer}, dokumentacja użytkownika, \url{https://slicer.readthedocs.io/en/latest/} (dostęp: 12.12.2026).
+\bibitem{monailabel} Diaz-Pinto A. i in., \emph{MONAI Label: A framework for AI-assisted interactive labeling of 3D medical images}, Medical Image Analysis, 2024, 95, art.~103207, \url{https://doi.org/10.48550/arXiv.2203.12362}.
+\bibitem{monailabeldocs} \emph{MONAI Label}, repozytorium i dokumentacja projektu, \url{https://github.com/Project-MONAI/MONAILabel} (dostęp: 12.12.2026).
+\bibitem{budd2021} Budd S., Robinson E.~C., Kainz B., \emph{A survey on active learning and human-in-the-loop deep learning for medical image analysis}, Medical Image Analysis, 2021, 71, art.~102062, \url{https://doi.org/10.1016/j.media.2021.102062}.
+\bibitem{jaiswal2026} Jaiswal A., Rinneburger M., Meyer F. i in., \emph{Impact on Cost and Expert Time of Data-Efficient Deep Learning for Medical Image Segmentation}, Radiology: Artificial Intelligence, 2026, 8(4), art.~e250200, \url{https://doi.org/10.1148/ryai.250200}.
 \end{thebibliography}
 
 % ==========================================================================
