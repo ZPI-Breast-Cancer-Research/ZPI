@@ -23,9 +23,10 @@ export default function UnassignedReports({ reports, studies, selected }: Props)
   const queryClient = useQueryClient();
   const [openId, setOpenId] = useState<string | null>(null);
   const can = useCan();
-  const canDelete = can("addStudies");
+  // pairing and deleting reports is the radiologist's job; a researcher only orders reading them
+  const pairs = can("addStudies");
   // the backend lets the roles that add studies or propose models order the processing
-  const canProcess = can("addStudies") || can("proposeModels");
+  const canProcess = pairs || can("proposeModels");
   const { user } = useAuth();
   // the first run is for anyone here; again: a researcher or an admin, a radiologist after a failure
   const processLabel = (report: UnassignedReport) => {
@@ -77,33 +78,37 @@ export default function UnassignedReports({ reports, studies, selected }: Props)
       {reports.map((report) => (
         <ReportCard key={report.id} item={report} preview selected={openId === report.id} onSelect={() => setOpenId(openId === report.id ? null : report.id)}>
           <div className="assign">
-            <p className="assign__title">{t("studies.assign.to")}</p>
-            {candidates.length ? (
-              candidates.map((study, i) => (
-                <div key={study.id} className="assign__row">
-                  <span>
-                    {study.number && <b>#{study.number} · </b>}
-                    {study.patientId} · {study.studyDate ? formatDate(study.studyDate) : "—"}
-                  </span>
-                  <button
-                    type="button"
-                    className={i === 0 && study.id === selected?.id ? "btn btn--small btn--primary" : "btn btn--small"}
-                    disabled={assign.isPending}
-                    onClick={() => assign.mutate({ study, report })}
-                  >
-                    {t("studies.unassigned.assign")}
-                  </button>
-                </div>
-              ))
-            ) : (
-              <p className="note">{t("studies.assign.noStudies")}</p>
+            {pairs && (
+              <>
+                <p className="assign__title">{t("studies.assign.to")}</p>
+                {candidates.length ? (
+                  candidates.map((study, i) => (
+                    <div key={study.id} className="assign__row">
+                      <span>
+                        {study.number && <b>#{study.number} · </b>}
+                        {study.patientId} · {study.studyDate ? formatDate(study.studyDate) : "—"}
+                      </span>
+                      <button
+                        type="button"
+                        className={i === 0 && study.id === selected?.id ? "btn btn--small btn--primary" : "btn btn--small"}
+                        disabled={assign.isPending}
+                        onClick={() => assign.mutate({ study, report })}
+                      >
+                        {t("studies.unassigned.assign")}
+                      </button>
+                    </div>
+                  ))
+                ) : (
+                  <p className="note">{t("studies.assign.noStudies")}</p>
+                )}
+              </>
             )}
             {processLabel(report) && (
               <button type="button" className="btn btn--small" disabled={process.isPending} onClick={() => process.mutate(report)}>
                 {processLabel(report)}
               </button>
             )}
-            {canDelete && (
+            {pairs && (
               <button type="button" className="btn btn--small" disabled={remove.isPending} onClick={() => askDelete(report)}>
                 {t("studies.unassigned.delete")}
               </button>

@@ -34,7 +34,8 @@ const READING_POLL_MS = 5_000;
 export default function StudiesPage() {
   const toast = useToast();
   const queryClient = useQueryClient();
-  const adds = useCan()("addStudies");
+  const can = useCan();
+  const adds = can("addStudies");
   const [params, setParams] = useSearchParams();
   const [imported, setImported] = useState<GroupedFiles | null>(null);
   const [attachFor, setAttachFor] = useState<StudyRow | null>(null);
@@ -235,27 +236,27 @@ const send = useMutation({
             <AttachReport study={attachFor} unassigned={unassigned.data ?? []} onClose={() => setAttachFor(null)} />
           ) : (
             <>
-              {/* adding studies and pairing reports is the radiologist's job */}
+              {/* adding studies is the radiologist's job */}
               {adds && (
-                <>
-                  <Panel title={t("studies.add")}>
-                    <div className="pad">
-                      <DropZone
-                        title={t("studies.drop.title")}
-                        body={t("studies.drop.body")}
-                        folderLabel={t("studies.drop.folder")}
-                        filesLabel={t("studies.drop.files")}
-                        onFiles={(files) => setImported(groupFiles(files))}
-                      />
-                      <p className="field__help">{t("studies.drop.hint")}</p>
-                    </div>
-                  </Panel>
-                  <Panel title={t("studies.unassigned")} aux={unassigned.data?.length ?? ""}>
-                    <UnassignedReports reports={unassigned.data ?? []} studies={studies.data ?? []} selected={selected} />
-                  </Panel>
-                </>
+                <Panel title={t("studies.add")}>
+                  <div className="pad">
+                    <DropZone
+                      title={t("studies.drop.title")}
+                      body={t("studies.drop.body")}
+                      folderLabel={t("studies.drop.folder")}
+                      filesLabel={t("studies.drop.files")}
+                      onFiles={(files) => setImported(groupFiles(files))}
+                    />
+                    <p className="field__help">{t("studies.drop.hint")}</p>
+                  </div>
+                </Panel>
               )}
-              <ProcessingSteps study={selected} onDelete={adds && !selected?.closed ? askDelete : undefined} deleting={remove.isPending} />
+              {(adds || can("proposeModels")) && (
+                <Panel title={t("studies.unassigned")} aux={unassigned.data?.length ?? ""}>
+                  <UnassignedReports reports={unassigned.data ?? []} studies={studies.data ?? []} selected={selected} />
+                </Panel>
+              )}
+              <ProcessingSteps study={selected} onDelete={adds && !selected?.closed ? askDelete : undefined} deleting={remove.isPending} excludes={can("proposeModels")} />
             </>
           )}
         </div>

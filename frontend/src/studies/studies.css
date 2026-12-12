@@ -207,6 +207,20 @@
   color: var(--color-ink-faint);
 }
 
+/* why a study leaves the training */
+.exclude label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: var(--text-sm);
+}
+
+.exclude__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
 @media (max-width: 1360px) {
   .studies {
     grid-template-columns: minmax(0, 1fr) 380px;

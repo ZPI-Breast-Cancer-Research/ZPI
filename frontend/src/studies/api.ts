@@ -31,6 +31,8 @@ export interface Study {
   uncertainty: number | null;
   // mask and active report verified: no new report, no new run
   closed?: boolean;
+  // taken out of training for good
+  training_excluded?: boolean;
 }
 
 export interface StudyRow {
@@ -45,6 +47,8 @@ export interface StudyRow {
   verifiedAt: string | null;
   // mask and active report verified: the backend refuses a new report, a new run and deleting
   closed: boolean;
+  // taken out of training for good, its masks never train a model
+  trainingExcluded: boolean;
 }
 
 export interface UnassignedReport {
@@ -99,6 +103,7 @@ function mockRows(): StudyRow[] {
     uncertainty,
     verifiedAt: verifiedAt[`s${i + 1}`] ?? null,
     closed: false,
+    trainingExcluded: false,
   }));
   // P-0143 has been here before
   const earlier = ["2025-09-18", "2025-03-12", "2024-01-15"].map((studyDate, i) => ({
@@ -110,6 +115,8 @@ function mockRows(): StudyRow[] {
   }));
   return [...rows, ...earlier];
 }
+
+const mockExcluded = new Set<string>();
 
 // mock rows follow what was approved on the review screen in this session
 function withReview(row: StudyRow): StudyRow {
@@ -156,7 +163,7 @@ const REPORT_FROM_BACKEND: Record<string, ReportStatus> = {
 };
 
 export async function listStudies(): Promise<StudyRow[]> {
-  if (MOCK_API) return mockDelay(mockRows().map(withReview));
+  if (MOCK_API) return mockDelay(mockRows().map(withReview).map((row) => ({ ...row, trainingExcluded: mockExcluded.has(row.id) })));
   const url = API_URL || window.location.origin;
   const { data } = await request(api.get<Study[]>("/api/studies"), url);
   // plain `npm run dev` has no gateway, so /api returns index.html instead of JSON
@@ -171,6 +178,7 @@ export async function listStudies(): Promise<StudyRow[]> {
     uncertainty: study.uncertainty,
     verifiedAt: null,
     closed: study.closed ?? false,
+    trainingExcluded: study.training_excluded ?? false,
   }));
 }
 
@@ -259,6 +267,15 @@ export async function sendStudy(
 export async function deleteStudy(studyId: string): Promise<void> {
   if (MOCK_API) return mockDelay(undefined, 300);
   await request(api.delete(`/api/studies/${studyId}/`));
+}
+
+// takes the study out of training for good; the reason goes to the event log
+export async function excludeStudy(studyId: string, reason: string): Promise<void> {
+  if (MOCK_API) {
+    mockExcluded.add(studyId);
+    return mockDelay(undefined, 300);
+  }
+  await request(api.post(`/api/models/training/studies/${studyId}/exclude/`, { reason }));
 }
 
 // removes a report without a study, file included; refused while it is being processed
