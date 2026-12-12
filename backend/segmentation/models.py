@@ -24,6 +24,7 @@ class SegmentationResult(models.Model):
         "mlops.ModelVersion",
         on_delete=models.SET_NULL,
         null=True,
+        limit_choices_to={"module": "seg"},
         related_name="segmentation_results",
     )
     status = models.CharField(

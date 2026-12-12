@@ -1,7 +1,7 @@
 import pytest
 from django.urls import reverse
 from django.utils import timezone
-from mlops.models import ModelVersion
+from mlops.models import ModelVersion, TrainingRun
 from patients.models import Study
 from rest_framework import status
 from segmentation.models import SegmentationResult, StatusChoices
@@ -216,8 +216,6 @@ def test_segmentation_overview_returns_every_usage_period_and_the_new_fields(
         version="restored",
         proposed_by=user,
         reason="Back to the stable one",
-        trained_at=timezone.now(),
-        training_cases=120,
         dataset="Dataset501_DCE3",
         metrics={"dice": 0.9, "iou": 0.82, "dice_small": 0.7, "volume_error_pct": 4.5},
         metrics_cases=30,
@@ -233,8 +231,9 @@ def test_segmentation_overview_returns_every_usage_period_and_the_new_fields(
     assert len(version["periods"]) == 2
     assert version["periods"][0]["to"] is not None
     assert version["periods"][1]["to"] is None
-    assert version["trainingCases"] == 120
-    assert version["trainedAt"] is not None
+    # trained outside the application: no run
+    assert version["trainingCases"] is None
+    assert version["trainedAt"] is None
     assert version["proposedBy"]["login"] == user.username
     assert version["reason"] == "Back to the stable one"
     assert version["metrics"] == {
@@ -260,3 +259,29 @@ def test_segmentation_overview_needs_the_view_models_permission(client_as, role,
     response = client_as(role).get(reverse("segmentation-overview"))
 
     assert response.status_code == expected
+
+
+@pytest.mark.django_db
+def test_segmentation_overview_takes_the_training_date_and_cases_from_the_run(
+    authenticated_client,
+):
+    fine_tuned = ModelVersion.objects.create(module="seg", name="segmentation", version="1-r1")
+    ended = timezone.now()
+    run = TrainingRun.objects.create(
+        version="1-r1", status="succeeded", finished_at=ended, result_version=fine_tuned
+    )
+    # two studies trained on, one left out, one for the test
+    for number, (role, excluded) in enumerate(
+        [("train", ""), ("train", ""), ("train", "no mask"), ("test", "")]
+    ):
+        run.cases.create(
+            study=Study.objects.create(orthanc_path=f"study-{number}"),
+            role=role,
+            excluded_reason=excluded,
+        )
+
+    data = authenticated_client.get(reverse("segmentation-overview")).json()
+
+    (version,) = data["versions"]
+    assert version["trainingCases"] == 2
+    assert version["trainedAt"] == ended.strftime("%Y-%m-%d")

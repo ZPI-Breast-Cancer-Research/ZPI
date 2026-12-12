@@ -872,9 +872,25 @@ class Command(BaseCommand):
             },
         ]
 
+        # One version per module can be in use: free the demo ones (someone may have promoted
+        # another since the last run), then leave a real one in use alone, see below.
+        in_use = ModelVersion.StatusChoices.PRODUCTION
+        ModelVersion.objects.filter(version__startswith=MODEL_VERSION_PREFIX, status=in_use).update(
+            status=ModelVersion.StatusChoices.ARCHIVED
+        )
+        real_in_use = set(
+            ModelVersion.objects.filter(status=in_use).values_list("module", flat=True)
+        )
+
         result = {}
 
         for spec in specs:
+            if spec["status"] == in_use and spec["module"] in real_in_use:
+                spec = {
+                    **spec,
+                    "status": ModelVersion.StatusChoices.ARCHIVED,
+                    "deactivated_days_ago": 0,
+                }
             module = spec["module"]
             version = spec["version"]
 

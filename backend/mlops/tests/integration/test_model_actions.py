@@ -1,8 +1,9 @@
 from unittest import mock
 
 import pytest
+from audit.models import AuditLog
 from django.urls import reverse
-from mlops.models import ModelVersion
+from mlops.models import AnotherVersionInUse, ModelVersion
 from rest_framework import status
 
 
@@ -324,3 +325,27 @@ def test_a_version_rejected_by_the_gate_cannot_be_promoted(
     assert response.status_code == status.HTTP_409_CONFLICT
     production_model.refresh_from_db()
     assert production_model.status == ModelVersion.StatusChoices.PRODUCTION
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "action, module, before",
+    [
+        ("promote-model", "seg", ModelVersion.StatusChoices.CANDIDATE),
+        ("rollback-model", "seg", ModelVersion.StatusChoices.ARCHIVED),
+        ("extraction-version-promote", "ext", ModelVersion.StatusChoices.CANDIDATE),
+    ],
+)
+def test_the_second_of_two_admins_is_told_that_another_version_went_in_use(
+    authenticated_client, action, module, before
+):
+    late = ModelVersion.objects.create(module=module, name="late", version="late", status=before)
+
+    with mock.patch.object(ModelVersion, "put_in_use", side_effect=AnotherVersionInUse):
+        response = authenticated_client.post(reverse(action, kwargs={"version": "late"}))
+
+    assert response.status_code == status.HTTP_409_CONFLICT
+    assert response.json()["code"] == "another_in_use"
+    late.refresh_from_db()
+    assert late.status == before
+    assert not AuditLog.objects.exists()

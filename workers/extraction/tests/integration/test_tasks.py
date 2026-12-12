@@ -58,7 +58,12 @@ def production_model(**overrides):
         "version": "1.0",
         "status": ModelVersion.StatusChoices.PRODUCTION,
     }
-    return ModelVersion.objects.create(**{**values, **overrides})
+    values.update(overrides)
+    # it replaces the version in use, e.g. the one from the migration (mlops 0006)
+    ModelVersion.objects.filter(
+        module=values["module"], status=ModelVersion.StatusChoices.PRODUCTION
+    ).update(status=ModelVersion.StatusChoices.ARCHIVED)
+    return ModelVersion.objects.create(**values)
 
 
 def test_successful_extraction_is_saved_as_completed(monkeypatch, storage):
@@ -426,9 +431,6 @@ def test_retry_clears_the_previous_uncertainty_while_it_runs(monkeypatch, storag
 
 
 def _ext_version(**overrides) -> ModelVersion:
-    ModelVersion.objects.filter(
-        module=ModelVersion.ModuleChoices.EXT, status=ModelVersion.StatusChoices.PRODUCTION
-    ).update(status=ModelVersion.StatusChoices.ARCHIVED)
     values = {
         "llm_model": "bielik-test",
         "prompt_version": tasks.PROMPT_VERSION,

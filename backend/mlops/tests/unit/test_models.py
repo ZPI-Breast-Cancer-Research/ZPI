@@ -1,5 +1,6 @@
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from mlops.models import ModelVersion
 
@@ -149,3 +150,22 @@ def test_put_in_use_twice_keeps_one_open_period(admin):
     model.put_in_use(admin)
 
     assert model.periods.count() == 1
+
+
+@pytest.mark.django_db
+def test_a_module_has_one_version_in_use():
+    ModelVersion.objects.create(name="seg", version="1", status="production")
+
+    with pytest.raises(IntegrityError, match="one_version_in_use"), transaction.atomic():
+        ModelVersion.objects.create(name="seg", version="2", status="production")
+
+    # the other modules have their own version in use (mlops 0005 and 0006)
+    assert ModelVersion.objects.filter(status="production").count() == 3
+
+
+@pytest.mark.django_db
+def test_a_second_version_in_use_is_explained_in_the_admin_form():
+    ModelVersion.objects.create(name="seg", version="1", status="production")
+
+    with pytest.raises(ValidationError, match="Inna wersja tego modułu jest już w użyciu"):
+        ModelVersion(name="seg", version="2", status="production").validate_constraints()
