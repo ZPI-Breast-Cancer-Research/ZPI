@@ -92,7 +92,7 @@
   \vspace{0.25cm}
   {\large WYDZIAŁ INFORMATYKI I TELEKOMUNIKACJI\par}
   \vspace{0.55cm}
-  {\large Kierunek: Informatyczne Systemy Techniczne (IST)\par}
+  {\large Kierunek: Informatyka Stosowana (IST)\par}
   \vspace{1.6cm}
   {\Large\bfseries ZESPOŁOWE PRZEDSIĘWZIĘCIE INFORMATYCZNE\par}
   \vspace{1.7cm}
@@ -102,14 +102,15 @@
   z automatyczną segmentacją i weryfikacją ekspercką\par}
   \vspace{1.8cm}
   \begin{tabular}{c}
-    \todo{imię i nazwisko studenta 1, numer albumu}\\[0.15cm]
-    \todo{imię i nazwisko studenta 2, numer albumu}\\[0.15cm]
-    \todo{imię i nazwisko kolejnego członka zespołu, jeśli dotyczy}
+    Kacper Janiszewski, \todo{numer albumu}\\[0.15cm]
+    Jeremi Lizak, \todo{numer albumu}\\[0.15cm]
+    Patrycja Gibek, \todo{numer albumu}\\[0.15cm]
+    Kacper Klasen, \todo{numer albumu}
   \end{tabular}
   \vspace{1.2cm}
 
   \begin{tabular}{rl}
-    Opiekun: & \todo{tytuł/stopień, imię i nazwisko opiekuna}
+    Opiekun: & dr inż. Natalia Piórkowska
   \end{tabular}
   \vfill
   \begin{minipage}{0.85\textwidth}
@@ -141,9 +142,11 @@ AI & Sztuczna inteligencja (\textit{Artificial Intelligence}).\\
 API & Interfejs programistyczny aplikacji (\textit{Application Programming Interface}).\\
 BI-RADS & System standaryzacji opisu i oceny zmian w badaniach piersi.\\
 C4 & Model opisu architektury oprogramowania na poziomach kontekstu, kontenerów, komponentów i kodu.\\
+CI & Ciągła integracja (\textit{Continuous Integration}); automatyczne uruchamianie testów i kontroli kodu przed scaleniem zmian.\\
 CPU / GPU & Procesor główny / procesor graficzny, wykorzystywany do inferencji i treningu modeli.\\
 CSRF & Atak polegający na wymuszeniu żądania w imieniu zalogowanego użytkownika (\textit{Cross-Site Request Forgery}).\\
 DCE & Dynamic Contrast-Enhanced MRI; badanie MRI z podaniem środka kontrastowego i wieloma fazami czasowymi.\\
+Dice & Współczynnik podobieństwa dwóch masek (podwojona część wspólna podzielona przez sumę ich rozmiarów), metryka oceny segmentacji.\\
 DICOM & Standard przechowywania i wymiany obrazów oraz danych medycznych.\\
 DICOM SEG & Obiekt DICOM reprezentujący segmentację obrazu.\\
 DICOMweb & Zestaw usług sieciowych umożliwiających dostęp do obiektów DICOM.\\
@@ -151,16 +154,32 @@ E2E & Test kompleksowy (\textit{end-to-end}).\\
 ERD & Diagram związków encji (\textit{Entity Relationship Diagram}).\\
 HD95 & 95. percentyl odległości Hausdorffa, metryka oceny segmentacji.\\
 HIS/RIS & Szpitalny system informacyjny / system informacji radiologicznej.\\
+HTTP & Protokół przesyłania danych w sieci WWW (\textit{Hypertext Transfer Protocol}).\\
 IoU & Iloraz części wspólnej i sumy masek (\textit{Intersection over Union}), metryka oceny segmentacji.\\
+JSON & Tekstowy format wymiany danych strukturalnych (\textit{JavaScript Object Notation}).\\
 LLM & Duży model językowy (\textit{Large Language Model}).\\
+LoRA & Metoda dotrenowania dużego modelu przez uczenie niewielkiej liczby dodatkowych parametrów (\textit{Low-Rank Adaptation}).\\
+ML & Uczenie maszynowe (\textit{Machine Learning}).\\
 MLOps & Praktyki zarządzania cyklem życia modeli uczenia maszynowego.\\
 MRI & Obrazowanie metodą rezonansu magnetycznego.\\
 NIfTI & Format plików wolumetrycznych wykorzystywany w przetwarzaniu obrazów medycznych.\\
 OCR & Optyczne rozpoznawanie znaków (\textit{Optical Character Recognition}).\\
+P1, P2 & Oznaczenia kluczowych przepływów: P1 -- badanie od dodania do weryfikacji, P2 -- dotrenowanie modelu i promocja nowej wersji.\\
 PACS & System archiwizacji i komunikacji obrazów medycznych.\\
+PESEL & Numer identyfikacyjny osoby w Powszechnym Elektronicznym Systemie Ewidencji Ludności.\\
+Q1--Q6 & Oznaczenia scenariuszy jakościowych.\\
+QIDO-RS & Usługa DICOMweb do wyszukiwania badań, serii i obrazów (\textit{Query based on ID for DICOM Objects}).\\
 REST & Styl komunikacji usług sieciowych oparty na zasobach i standardowych metodach HTTP.\\
+RF / RNF & Oznaczenia wymagań funkcjonalnych / niefunkcjonalnych.\\
 RODO & Ogólne rozporządzenie o ochronie danych (UE 2016/679).\\
+SHA-256 & Funkcja skrótu o długości 256 bitów (\textit{Secure Hash Algorithm}), używana do sprawdzania integralności plików.\\
 SOP & Obiekt DICOM (\textit{Service-Object Pair}); SOP Instance UID jednoznacznie identyfikuje pojedynczy obraz.\\
+STOW-RS & Usługa DICOMweb do zapisywania obiektów DICOM (\textit{Store Over the Web}).\\
+UID & Globalnie unikalny identyfikator obiektu DICOM (\textit{Unique Identifier}).\\
+USG & Ultrasonografia, badanie obrazowe z użyciem ultradźwięków.\\
+WADO-RS & Usługa DICOMweb do pobierania obiektów DICOM (\textit{Web Access to DICOM Objects}).\\
+WebGL & Interfejs do renderowania grafiki 2D i 3D w przeglądarce z użyciem GPU (\textit{Web Graphics Library}).\\
+ZIP & Format skompresowanego archiwum plików; w tej postaci przesyłane są badania.\\
 \bottomrule
 \end{longtable}
 
@@ -197,27 +216,52 @@ opinia diagnostyczna. Odpowiedzialność za interpretację obrazów i decyzję
 kliniczną pozostaje po stronie specjalisty.
 
 \section{Zakres funkcjonalny przedsięwzięcia}
-Zakres funkcjonalny obejmuje następujące obszary:
+Zakres funkcjonalny obejmuje pięć obszarów:
 \begin{itemize}
-  \item dodawanie badań MRI piersi, w szczególności badań DCE;
-  \item dołączanie opisu radiologicznego jako pliku lub danych wprowadzanych
-  do formularza;
-  \item walidację kompletności wymaganych serii i faz badania;
-  \item automatyczną segmentację zmiany oraz obliczanie parametrów maski,
-  w tym objętości i wymiarów;
-  \item ocenę niepewności wyniku segmentacji i porządkowanie kolejki
-  weryfikacji;
-  \item ekstrakcję danych z opisu radiologicznego z użyciem OCR, lokalnego
-  modelu językowego i reguł walidacji;
-  \item prezentację obrazów, masek i danych opisowych w aplikacji webowej;
-  \item ręczną weryfikację i korektę wyników przez radiologa;
-  \item przechowywanie predykcji i zatwierdzonych korekt w sposób pozwalający
-  zachować ich wzajemne powiązanie;
-  \item rejestrowanie wybranych operacji i decyzji związanych z wynikami
-  oraz wersjami modeli;
-  \item dotrenowanie modelu segmentacji na zatwierdzonych poprawkach,
-  obejmujące przygotowanie danych, ewaluację, bramkę jakości
-  i kontrolowaną promocję kolejnych wersji.
+  \item \textbf{Dane wejściowe}:
+  \begin{itemize}
+    \item dodawanie badań MRI piersi, w szczególności badań DCE;
+    \item dołączanie opisu radiologicznego jako skanu lub pliku tekstowego;
+    \item walidacja kompletności wymaganych serii i faz badania;
+  \end{itemize}
+  \item \textbf{Analiza automatyczna}:
+  \begin{itemize}
+    \item automatyczna segmentacja zmiany oraz obliczanie parametrów maski,
+    w tym objętości i wymiarów;
+    \item ekstrakcja danych z opisu radiologicznego z użyciem OCR, lokalnego
+    modelu językowego i reguł walidacji;
+    \item ocena niepewności wyników segmentacji i ekstrakcji danych z opisu
+    oraz porządkowanie według niej kolejki weryfikacji;
+  \end{itemize}
+  \item \textbf{Weryfikacja i przegląd wyników}:
+  \begin{itemize}
+    \item prezentacja obrazów w trzech płaszczyznach z nałożoną maską, widoku
+    3D maski oraz danych opisowych w aplikacji webowej;
+    \item ręczna weryfikacja i korekta wyników;
+    \item ręczne wypełnienie formularza z danymi zmiany, gdy badanie nie ma
+    opisu radiologicznego;
+    \item zestawienie największego wymiaru zmiany wyznaczonego z maski
+    z wymiarem podanym w opisie radiologicznym;
+    \item przegląd historii badań pacjentki i wymiarów zmiany w czasie;
+    \item przechowywanie predykcji i zatwierdzonych korekt w sposób pozwalający
+    zachować ich wzajemne powiązanie;
+  \end{itemize}
+  \item \textbf{Rozwój modeli}:
+  \begin{itemize}
+    \item dotrenowanie modelu segmentacji na zatwierdzonych poprawkach,
+    obejmujące przygotowanie danych, ewaluację, bramkę jakości
+    i kontrolowaną promocję kolejnych wersji;
+    \item zarządzanie wersjami modułu ekstrakcji: wybór modelu językowego
+    i przykładów few-shot oraz zatwierdzanie nowych wersji;
+  \end{itemize}
+  \item \textbf{Administracja i audyt}:
+  \begin{itemize}
+    \item logowanie oraz zarządzanie kontami użytkowników i ich rolami
+    (radiolog, badacz, administrator), w tym blokowanie kont i reset haseł;
+    \item rejestrowanie wybranych operacji i decyzji związanych z wynikami
+    oraz wersjami modeli;
+    \item podgląd dziennika zdarzeń.
+  \end{itemize}
 \end{itemize}
 
 \section{Zakres poza przedsięwzięciem}
@@ -228,8 +272,8 @@ Poza zakresem aktualnego rozwiązania pozostają:
   pobieranie badań z PACS; obecny sposób dodawania badania polega na ręcznym
   przesłaniu archiwum ZIP zawierającego pliki DICOM;
   \item obsługa wielu szpitali w jednej instalacji;
-  \item obsługa innych modalności obrazowania, takich jak mammografia i USG;
-  \item trening bazowego modelu segmentacji w instalacji szpitalnej -- model
+  \item obsługa innych modalności obrazowania, takich jak mammografia, RTG i USG;
+  \item trening bazowego modelu segmentacji w instalacji szpitalnej --model
   bazowy jest przygotowywany offline przez zespół;
   \item automatyczne podejmowanie decyzji klinicznych na podstawie predykcji.
 \end{itemize}
@@ -242,12 +286,13 @@ Poza zakresem aktualnego rozwiązania pozostają:
 Radiolog & Dodaje badania i opisy, przegląda kolejkę weryfikacji, analizuje
 obrazy i maski, poprawia segmentację oraz dane wyodrębnione z opisu,
 a następnie zatwierdza wynik.\\
-Administrator & Zarządza kontami i rolami, przegląda dziennik audytowy i stan
-systemu oraz zarządza wersjami modeli: uruchamia dotrenowanie, analizuje
-wyniki ewaluacji i bramki jakości, podejmuje decyzję o promocji lub
-odrzuceniu wersji i w razie potrzeby przywraca poprzednią.\\
-Badacz & Ma dostęp do przeglądania wyników i metryk modeli w zakresie
-przyznanych uprawnień.\\
+Badacz & Przegląda wersje i metryki modeli, uruchamia i zatrzymuje
+dotrenowanie, wyłącza badania z treningu oraz przygotowuje nowe wersje modułu
+ekstrakcji i proponuje je administratorowi. Nie podejmuje decyzji o wdrożeniu
+wersji.\\
+Administrator & Ma uprawnienia radiologa i badacza, a ponadto zarządza kontami
+i rolami, przegląda dziennik zdarzeń i stan systemu oraz decyduje o promocji,
+odrzuceniu lub przywróceniu wersji modelu.\\
 System & Wykonuje walidację, zadania asynchroniczne, inferencję, ekstrakcję
 oraz rejestrację zdarzeń w zakresie zaimplementowanych modułów.\\
 \bottomrule
@@ -259,24 +304,44 @@ Z perspektywy radiologa główny scenariusz (P1) obejmuje dodanie badania, przet
 % =================================================================
 \chapter{Słownik pojęć}
 % =================================================================
-\begin{longtable}{p{0.24\textwidth}p{0.68\textwidth}}
+\begin{longtable}{L{0.24\textwidth}p{0.68\textwidth}}
 \toprule
 \textbf{Pojęcie} & \textbf{Znaczenie}\\
 \midrule
 Active learning & Strategia wyboru do weryfikacji przypadków, dla których model wykazuje większą niepewność lub które dostarczą wartościowych danych uczących. W MARII niepewność steruje kolejnością kolejki weryfikacji. \\
+Bootstrap parowany & Metoda oceny istotności różnicy między modelami: wielokrotne losowanie ze zwracaniem tych samych opisów dla obu modeli i porównanie ich wyników. \\
 Bramka jakości & Warunki, które musi spełnić nowa wersja modelu, by mogła zostać przedstawiona do promocji: lepsza od obecnej na danych szpitala, nie gorsza na MAMA-MIA, bez drastycznego pogorszenia na pojedynczych badaniach. \\
 DICOM SEG & Obiekt DICOM przechowujący maskę segmentacji powiązaną z obrazami źródłowymi. \\
+Dokładność pól & Odsetek pól formularza weryfikacji zgodnych ze wzorcem; pola błędne, pominięte i nadmiarowe liczą się jako niezgodne. \\
+Dotrenowanie & Dalszy trening bieżącego modelu produkcyjnego na poprawkach zatwierdzonych przez radiologów. \\
+Faza badania & Seria obrazów DCE wykonana przed podaniem środka kontrastowego (\emph{pre}) albo w określonym czasie po nim (\emph{post}). \\
 Few-shot & Dołączanie do promptu LLM kilku przykładów (opis i oczekiwany wynik); w MARII przykłady mogą pochodzić ze zweryfikowanych opisów. \\
+Fold & Jeden z podziałów danych na część uczącą i walidacyjną w walidacji krzyżowej; także model wytrenowany na tym podziale. \\
 Human-in-the-loop & Podejście, w którym człowiek weryfikuje i poprawia wynik modelu, a zatwierdzona korekta może być wykorzystana w dalszym rozwoju systemu. \\
+Inferencja & Uruchomienie wytrenowanego modelu na nowych danych w celu uzyskania predykcji. \\
+Kwantyzacja & Zapis wag modelu z mniejszą precyzją liczb, dzięki czemu model zajmuje mniej pamięci GPU. \\
 Labelmapa & Wolumen etykiet maski edytowany w przeglądarce (Cornerstone3D); w MARII leży nad fazą \emph{pre}, na siatce maski modelu. \\
 MAMA-MIA & Publiczny zbiór MRI piersi z maskami ekspertów, użyty do treningu i oceny modelu bazowego zgodnie z przyjętym podziałem danych. \\
+Maska & Wolumen wskazujący, które woksele obrazu należą do zmiany; wynik segmentacji. \\
 MLflow & Narzędzie do śledzenia eksperymentów i artefaktów modeli; w MARII usługa pomocnicza, a rejestr wersji modeli jest prowadzony w bazie danych aplikacji. \\
+Model bazowy & Model segmentacji wytrenowany offline przez zespół na zbiorze MAMA-MIA; punkt wyjścia do dotrenowania w szpitalu. \\
+Niepewność & Liczbowa ocena tego, jak bardzo model jest niepewny swojego wyniku; steruje kolejnością badań w kolejce weryfikacji. \\
 nnU-Net v2 & Framework do automatycznej segmentacji obrazów medycznych; podstawa modułu segmentacji. \\
 Orthanc & Serwer DICOM używany jako archiwum robocze obrazów i DICOM SEG. \\
+Postprocessing & Reguły w kodzie stosowane do odpowiedzi modelu językowego, które sprawdzają ją i poprawiają powtarzalne błędy. \\
+Precision, recall, F1 & Precyzja (jaka część wskazań modelu jest poprawna), czułość (jaka część oczekiwanych elementów została znaleziona) i ich średnia harmoniczna. \\
 Preprocessing & Przygotowanie danych wejściowych modelu: konwersja DICOM do NIfTI, kolejność kanałów (faz), normalizacja, subtrakcja; musi być identyczny w treningu i inferencji (Q2). \\
+Promocja & Ustawienie wersji kandydującej jako produkcyjnej na podstawie decyzji administratora. \\
+Prompt & Instrukcja przekazywana modelowi językowemu razem z tekstem do przetworzenia. \\
+Rejestr modeli & Spis wersji modułów z ich statusami, metrykami i okresami użycia, prowadzony w bazie danych aplikacji. \\
 Rollback & Przywrócenie poprzedniej wersji modelu przez zmianę wskazania wersji w użyciu. \\
+Segmentacja & Wyznaczenie w obrazie obszaru zajmowanego przez zmianę; wynikiem jest maska. \\
+Subtrakcja & Różnica obrazu po podaniu kontrastu i obrazu przed jego podaniem; uwidacznia obszary, które uległy wzmocnieniu. \\
+Szpitalny zbiór testowy & Zweryfikowane badania szpitala wydzielone na stałe do oceny modeli; nigdy nie są używane w treningu. \\
 Wersja produkcyjna & Wersja modelu aktywna w systemie (status \code{production} w rejestrze wersji w bazie danych); w danej chwili dla każdego modułu jest co najwyżej jedna. \\
 Wersja kandydująca & Wersja, która przeszła bramkę jakości, została zaproponowana i czeka na decyzję administratora (status \code{candidate}). \\
+Woksel & Najmniejszy element obrazu trójwymiarowego, odpowiednik piksela w obrazie płaskim. \\
+Worker & Osobny proces wykonujący w tle zadania pobrane z kolejki, np.\ segmentację lub ekstrakcję. \\
 Złoty standard & Zbiór opisów z ręcznie przygotowanymi poprawnymi wynikami, na którym ocenia się moduł ekstrakcji. \\
 \bottomrule
 \end{longtable}
@@ -450,7 +515,7 @@ RF-09 & Podgląd badania & System umożliwia przeglądanie obrazów MRI wraz z n
 RF-10 & Korekta maski & System umożliwia radiologowi zaakceptowanie maski lub jej ręczną korektę, a następnie zapis poprawionej maski jako DICOM SEG i zweryfikowanej etykiety. & Wysoki\\
 RF-11 & Weryfikacja formularza & System umożliwia zaakceptowanie lub skorygowanie ustrukturyzowanych pól dotyczących zmiany oraz zapis różnic między wynikiem automatycznym a wersją zatwierdzoną. & Wysoki\\
 RF-12 & Przegląd zmiany & System prezentuje w jednym widoku obraz z maską, pomiary ilościowe, dane z opisu, status weryfikacji i wersje modeli odpowiedzialne za wynik. & Wysoki\\
-RF-13 & Dotrenowanie modelu & System udostępnia proces dotrenowania modelu segmentacji na zatwierdzonych poprawkach, uruchamiany przez administratora po zebraniu wymaganej liczby nowych poprawek. & Średni\\
+RF-13 & Dotrenowanie modelu & System udostępnia proces dotrenowania modelu segmentacji na zatwierdzonych poprawkach, uruchamiany przez badacza lub administratora po zebraniu wymaganej liczby nowych poprawek. & Średni\\
 RF-14 & Ewaluacja modelu & System ocenia model kandydujący na wydzielonym zbiorze testowym i zapisuje metryki, z zachowaniem rozdziału danych treningowych i testowych. & Średni\\
 RF-15 & Promocja i odrzucenie & Uprawniony administrator może zatwierdzić wersję, która przeszła bramkę jakości, albo odrzucić ją z podaniem powodu. & Średni\\
 RF-16 & Przywracanie wersji & System umożliwia przywrócenie poprzedniej wersji modelu przez zmianę wskazania aktywnej wersji w rejestrze. & Średni\\
@@ -583,7 +648,7 @@ akceptacyjnych i wykonać odpowiednie pomiary.
 \medskip
 \noindent\textbf{Ścieżka główna.}
 \begin{enumerate}
-  \item Gdy liczba nowych zweryfikowanych badań przekroczy próg ustalony przez administratora, system uruchamia dotrenowanie w najbliższym oknie, w którym nie jest używany (np.\ w nocy). Administrator może też uruchomić trening ręcznie.
+  \item Gdy liczba nowych zweryfikowanych badań przekroczy próg ustalony przez administratora, system uruchamia dotrenowanie w najbliższym oknie, w którym nie jest używany (np.\ w nocy). Badacz lub administrator może też uruchomić trening ręcznie.
   \item System dotrenowuje obecny model produkcyjny na poprawkach z domieszką danych MAMA-MIA; na ekranie modeli widać status i szacowany pozostały czas.
   \item Po treningu system ocenia nową wersję na stałym zbiorze testowym szpitala i na zbiorze testowym MAMA-MIA, a następnie sprawdza bramkę jakości: lepsza od obecnej na danych szpitala, nie gorsza na MAMA-MIA, bez drastycznego pogorszenia na pojedynczych badaniach.
   \item Administrator widzi porównanie metryk (Dice, IoU, HD95), wynik bramki oraz kilka badań testowych, w których wersje różnią się najbardziej, z maskami: obecnego modelu, nowej wersji i zatwierdzoną przez lekarza.
@@ -611,7 +676,7 @@ akceptacyjnych i wykonać odpowiednie pomiary.
   \item Trening trwa godziny, działa w osobnym kontenerze i przy jednym GPU konkuruje z inferencją o zasoby (priorytety, okno czasowe, limit współbieżności).
   \item Inferencja pobiera aktualny model produkcyjny z rejestru, a promocja oraz rollback działają bez restartu i bez przerywania trwających zadań.
   \item Zapisywane są metryki i maski nowej wersji dla każdego badania testowego; podział na pulę treningową i zbiór testowy zapada raz, przy zatwierdzeniu.
-  \item Trening odbywa się na infrastrukturze szpitala tym samym kodem co trening bazowy, a uruchamianie treningu i promocja wersji należą wyłącznie do administratora.
+  \item Trening odbywa się na infrastrukturze szpitala tym samym kodem co trening bazowy, trening może uruchomić badacz lub administrator, a promocja wersji należy wyłącznie do administratora.
 \end{itemize}
 \noindent\textbf{Powiązane atrybuty jakości:} Q1, Q2, Q3, Q4, Q5. Mechanizm „dotrenowania” modelu ekstrakcji (LLM) jest do ustalenia.
 
@@ -906,7 +971,7 @@ przypadków w kolejce weryfikacji. Radiolog akceptuje lub poprawia
 maskę, a zatwierdzone korekty mogą zostać wykorzystane jako
 etykiety w kolejnych eksperymentach treningowych.
 
-Dotrenowanie uruchamia administrator, gdy zebrano wymaganą liczbę nowych
+Dotrenowanie uruchamia badacz lub administrator, gdy zebrano wymaganą liczbę nowych
 poprawek. Worker treningu eksportuje zatwierdzone maski do zbioru nnU-Net,
 dotrenowuje bieżącą wersję produkcyjną w osobnym procesie, a następnie
 ocenia nową wersję i wersję bazową na tych samych przypadkach (bramka
