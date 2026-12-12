@@ -216,27 +216,51 @@ opinia diagnostyczna. Odpowiedzialność za interpretację obrazów i decyzję
 kliniczną pozostaje po stronie specjalisty.
 
 \section{Zakres funkcjonalny przedsięwzięcia}
-Zakres funkcjonalny obejmuje następujące obszary:
+Zakres funkcjonalny obejmuje pięć obszarów:
 \begin{itemize}
-  \item dodawanie badań MRI piersi, w szczególności badań DCE;
-  \item dołączanie opisu radiologicznego jako pliku lub danych wprowadzanych
-  do formularza;
-  \item walidację kompletności wymaganych serii i faz badania;
-  \item automatyczną segmentację zmiany oraz obliczanie parametrów maski,
-  w tym objętości i wymiarów;
-  \item ocenę niepewności wyniku segmentacji i porządkowanie kolejki
-  weryfikacji;
-  \item ekstrakcję danych z opisu radiologicznego z użyciem OCR, lokalnego
-  modelu językowego i reguł walidacji;
-  \item prezentację obrazów, masek i danych opisowych w aplikacji webowej;
-  \item ręczną weryfikację i korektę wyników przez radiologa;
-  \item przechowywanie predykcji i zatwierdzonych korekt w sposób pozwalający
-  zachować ich wzajemne powiązanie;
-  \item rejestrowanie wybranych operacji i decyzji związanych z wynikami
-  oraz wersjami modeli;
-  \item dotrenowanie modelu segmentacji na zatwierdzonych poprawkach,
-  obejmujące przygotowanie danych, ewaluację, bramkę jakości
-  i kontrolowaną promocję kolejnych wersji.
+  \item \textbf{Dane wejściowe}:
+  \begin{itemize}
+    \item dodawanie badań MRI piersi, w szczególności badań DCE;
+    \item dołączanie opisu radiologicznego jako pliku lub danych wprowadzanych
+    do formularza;
+    \item walidacja kompletności wymaganych serii i faz badania;
+  \end{itemize}
+  \item \textbf{Analiza automatyczna}:
+  \begin{itemize}
+    \item automatyczna segmentacja zmiany oraz obliczanie parametrów maski,
+    w tym objętości i wymiarów;
+    \item ekstrakcja danych z opisu radiologicznego z użyciem OCR, lokalnego
+    modelu językowego i reguł walidacji;
+    \item ocena niepewności wyników segmentacji i ekstrakcji danych z opisu
+    oraz porządkowanie według niej kolejki weryfikacji (dla badań z obrazami
+    decyduje niepewność segmentacji, a dla samych opisów -- ekstrakcji);
+  \end{itemize}
+  \item \textbf{Weryfikacja i przegląd wyników}:
+  \begin{itemize}
+    \item prezentacja obrazów w trzech płaszczyznach z nałożoną maską, widoku
+    3D maski oraz danych opisowych w aplikacji webowej;
+    \item ręczna weryfikacja i korekta wyników przez radiologa;
+    \item zestawienie największego wymiaru zmiany wyznaczonego z maski
+    z wymiarem podanym w opisie radiologicznym;
+    \item przegląd historii badań pacjentki i wymiarów zmiany w czasie;
+    \item przechowywanie predykcji i zatwierdzonych korekt w sposób pozwalający
+    zachować ich wzajemne powiązanie;
+  \end{itemize}
+  \item \textbf{Rozwój modeli}:
+  \begin{itemize}
+    \item dotrenowanie modelu segmentacji na zatwierdzonych poprawkach,
+    obejmujące przygotowanie danych, ewaluację, bramkę jakości
+    i kontrolowaną promocję kolejnych wersji;
+    \item zarządzanie wersjami modułu ekstrakcji: wybór modelu językowego
+    i przykładów few-shot oraz zatwierdzanie nowych wersji przez administratora;
+  \end{itemize}
+  \item \textbf{Administracja i audyt}:
+  \begin{itemize}
+    \item logowanie oraz zarządzanie kontami użytkowników i ich rolami
+    (radiolog, badacz, administrator), w tym blokowanie kont i reset haseł;
+    \item rejestrowanie wybranych operacji i decyzji związanych z wynikami
+    oraz wersjami modeli.
+  \end{itemize}
 \end{itemize}
 
 \section{Zakres poza przedsięwzięciem}
