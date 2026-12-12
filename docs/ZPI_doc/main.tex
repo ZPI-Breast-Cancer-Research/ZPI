@@ -221,8 +221,7 @@ Zakres funkcjonalny obejmuje pięć obszarów:
   \item \textbf{Dane wejściowe}:
   \begin{itemize}
     \item dodawanie badań MRI piersi, w szczególności badań DCE;
-    \item dołączanie opisu radiologicznego jako pliku lub danych wprowadzanych
-    do formularza;
+    \item dołączanie opisu radiologicznego jako skanu lub pliku tekstowego;
     \item walidacja kompletności wymaganych serii i faz badania;
   \end{itemize}
   \item \textbf{Analiza automatyczna}:
@@ -239,7 +238,9 @@ Zakres funkcjonalny obejmuje pięć obszarów:
   \begin{itemize}
     \item prezentacja obrazów w trzech płaszczyznach z nałożoną maską, widoku
     3D maski oraz danych opisowych w aplikacji webowej;
-    \item ręczna weryfikacja i korekta wyników przez radiologa;
+    \item ręczna weryfikacja i korekta wyników;
+    \item ręczne wypełnienie formularza z danymi zmiany, gdy badanie nie ma
+    opisu radiologicznego;
     \item zestawienie największego wymiaru zmiany wyznaczonego z maski
     z wymiarem podanym w opisie radiologicznym;
     \item przegląd historii badań pacjentki i wymiarów zmiany w czasie;
@@ -252,7 +253,7 @@ Zakres funkcjonalny obejmuje pięć obszarów:
     obejmujące przygotowanie danych, ewaluację, bramkę jakości
     i kontrolowaną promocję kolejnych wersji;
     \item zarządzanie wersjami modułu ekstrakcji: wybór modelu językowego
-    i przykładów few-shot oraz zatwierdzanie nowych wersji przez administratora;
+    i przykładów few-shot oraz zatwierdzanie nowych wersji;
   \end{itemize}
   \item \textbf{Administracja i audyt}:
   \begin{itemize}
@@ -260,7 +261,7 @@ Zakres funkcjonalny obejmuje pięć obszarów:
     (radiolog, badacz, administrator), w tym blokowanie kont i reset haseł;
     \item rejestrowanie wybranych operacji i decyzji związanych z wynikami
     oraz wersjami modeli;
-    \item podgląd dziennika zdarzeń przez administratora.
+    \item podgląd dziennika zdarzeń.
   \end{itemize}
 \end{itemize}
 
@@ -272,8 +273,8 @@ Poza zakresem aktualnego rozwiązania pozostają:
   pobieranie badań z PACS; obecny sposób dodawania badania polega na ręcznym
   przesłaniu archiwum ZIP zawierającego pliki DICOM;
   \item obsługa wielu szpitali w jednej instalacji;
-  \item obsługa innych modalności obrazowania, takich jak mammografia i USG;
-  \item trening bazowego modelu segmentacji w instalacji szpitalnej -- model
+  \item obsługa innych modalności obrazowania, takich jak mammografia, RTG i USG;
+  \item trening bazowego modelu segmentacji w instalacji szpitalnej --model
   bazowy jest przygotowywany offline przez zespół;
   \item automatyczne podejmowanie decyzji klinicznych na podstawie predykcji.
 \end{itemize}
@@ -286,12 +287,13 @@ Poza zakresem aktualnego rozwiązania pozostają:
 Radiolog & Dodaje badania i opisy, przegląda kolejkę weryfikacji, analizuje
 obrazy i maski, poprawia segmentację oraz dane wyodrębnione z opisu,
 a następnie zatwierdza wynik.\\
-Administrator & Zarządza kontami i rolami, przegląda dziennik audytowy i stan
-systemu oraz zarządza wersjami modeli: uruchamia dotrenowanie, analizuje
-wyniki ewaluacji i bramki jakości, podejmuje decyzję o promocji lub
-odrzuceniu wersji i w razie potrzeby przywraca poprzednią.\\
-Badacz & Ma dostęp do przeglądania wyników i metryk modeli w zakresie
-przyznanych uprawnień.\\
+Badacz & Przegląda wersje i metryki modeli, uruchamia i zatrzymuje
+dotrenowanie, wyłącza badania z treningu oraz przygotowuje nowe wersje modułu
+ekstrakcji i proponuje je administratorowi. Nie podejmuje decyzji o wdrożeniu
+wersji.\\
+Administrator & Ma uprawnienia radiologa i badacza, a ponadto zarządza kontami
+i rolami, przegląda dziennik zdarzeń i stan systemu oraz decyduje o promocji,
+odrzuceniu lub przywróceniu wersji modelu.\\
 System & Wykonuje walidację, zadania asynchroniczne, inferencję, ekstrakcję
 oraz rejestrację zdarzeń w zakresie zaimplementowanych modułów.\\
 \bottomrule
@@ -514,7 +516,7 @@ RF-09 & Podgląd badania & System umożliwia przeglądanie obrazów MRI wraz z n
 RF-10 & Korekta maski & System umożliwia radiologowi zaakceptowanie maski lub jej ręczną korektę, a następnie zapis poprawionej maski jako DICOM SEG i zweryfikowanej etykiety. & Wysoki\\
 RF-11 & Weryfikacja formularza & System umożliwia zaakceptowanie lub skorygowanie ustrukturyzowanych pól dotyczących zmiany oraz zapis różnic między wynikiem automatycznym a wersją zatwierdzoną. & Wysoki\\
 RF-12 & Przegląd zmiany & System prezentuje w jednym widoku obraz z maską, pomiary ilościowe, dane z opisu, status weryfikacji i wersje modeli odpowiedzialne za wynik. & Wysoki\\
-RF-13 & Dotrenowanie modelu & System udostępnia proces dotrenowania modelu segmentacji na zatwierdzonych poprawkach, uruchamiany przez administratora po zebraniu wymaganej liczby nowych poprawek. & Średni\\
+RF-13 & Dotrenowanie modelu & System udostępnia proces dotrenowania modelu segmentacji na zatwierdzonych poprawkach, uruchamiany przez badacza lub administratora po zebraniu wymaganej liczby nowych poprawek. & Średni\\
 RF-14 & Ewaluacja modelu & System ocenia model kandydujący na wydzielonym zbiorze testowym i zapisuje metryki, z zachowaniem rozdziału danych treningowych i testowych. & Średni\\
 RF-15 & Promocja i odrzucenie & Uprawniony administrator może zatwierdzić wersję, która przeszła bramkę jakości, albo odrzucić ją z podaniem powodu. & Średni\\
 RF-16 & Przywracanie wersji & System umożliwia przywrócenie poprzedniej wersji modelu przez zmianę wskazania aktywnej wersji w rejestrze. & Średni\\
@@ -647,7 +649,7 @@ akceptacyjnych i wykonać odpowiednie pomiary.
 \medskip
 \noindent\textbf{Ścieżka główna.}
 \begin{enumerate}
-  \item Gdy liczba nowych zweryfikowanych badań przekroczy próg ustalony przez administratora, system uruchamia dotrenowanie w najbliższym oknie, w którym nie jest używany (np.\ w nocy). Administrator może też uruchomić trening ręcznie.
+  \item Gdy liczba nowych zweryfikowanych badań przekroczy próg ustalony przez administratora, system uruchamia dotrenowanie w najbliższym oknie, w którym nie jest używany (np.\ w nocy). Badacz lub administrator może też uruchomić trening ręcznie.
   \item System dotrenowuje obecny model produkcyjny na poprawkach z domieszką danych MAMA-MIA; na ekranie modeli widać status i szacowany pozostały czas.
   \item Po treningu system ocenia nową wersję na stałym zbiorze testowym szpitala i na zbiorze testowym MAMA-MIA, a następnie sprawdza bramkę jakości: lepsza od obecnej na danych szpitala, nie gorsza na MAMA-MIA, bez drastycznego pogorszenia na pojedynczych badaniach.
   \item Administrator widzi porównanie metryk (Dice, IoU, HD95), wynik bramki oraz kilka badań testowych, w których wersje różnią się najbardziej, z maskami: obecnego modelu, nowej wersji i zatwierdzoną przez lekarza.
@@ -675,7 +677,7 @@ akceptacyjnych i wykonać odpowiednie pomiary.
   \item Trening trwa godziny, działa w osobnym kontenerze i przy jednym GPU konkuruje z inferencją o zasoby (priorytety, okno czasowe, limit współbieżności).
   \item Inferencja pobiera aktualny model produkcyjny z rejestru, a promocja oraz rollback działają bez restartu i bez przerywania trwających zadań.
   \item Zapisywane są metryki i maski nowej wersji dla każdego badania testowego; podział na pulę treningową i zbiór testowy zapada raz, przy zatwierdzeniu.
-  \item Trening odbywa się na infrastrukturze szpitala tym samym kodem co trening bazowy, a uruchamianie treningu i promocja wersji należą wyłącznie do administratora.
+  \item Trening odbywa się na infrastrukturze szpitala tym samym kodem co trening bazowy, trening może uruchomić badacz lub administrator, a promocja wersji należy wyłącznie do administratora.
 \end{itemize}
 \noindent\textbf{Powiązane atrybuty jakości:} Q1, Q2, Q3, Q4, Q5. Mechanizm „dotrenowania” modelu ekstrakcji (LLM) jest do ustalenia.
 
@@ -970,7 +972,7 @@ przypadków w kolejce weryfikacji. Radiolog akceptuje lub poprawia
 maskę, a zatwierdzone korekty mogą zostać wykorzystane jako
 etykiety w kolejnych eksperymentach treningowych.
 
-Dotrenowanie uruchamia administrator, gdy zebrano wymaganą liczbę nowych
+Dotrenowanie uruchamia badacz lub administrator, gdy zebrano wymaganą liczbę nowych
 poprawek. Worker treningu eksportuje zatwierdzone maski do zbioru nnU-Net,
 dotrenowuje bieżącą wersję produkcyjną w osobnym procesie, a następnie
 ocenia nową wersję i wersję bazową na tych samych przypadkach (bramka
