@@ -1305,7 +1305,7 @@ Komponenty systemu i ich odpowiedzialność:
   \item \textbf{Przetwarzanie w tle} -- workery Celery wykonujące długotrwałe operacje: worker
   segmentacji (inferencja nnU-Net na GPU; ten sam kod w osobnym procesie konwertuje poprawione
   maski), worker treningu (dotrenowanie, ewaluacja z bramką jakości, publikacja wag) oraz worker
-  ekstrakcji (OCR PaddleOCR i ekstrakcja pól modelem językowym).
+  ekstrakcji (OCR PaddleOCR, ekstrakcja pól przez serwer LLM i walidacja wyniku).
   \item \textbf{Orthanc} -- archiwum obrazów DICOM z interfejsami REST i DICOMweb.
   \item \textbf{PostgreSQL} -- metadane badań, wyniki i ich statusy, wersje modeli, konta
   użytkowników i dziennik audytu.
@@ -1313,11 +1313,13 @@ Komponenty systemu i ich odpowiedzialność:
   \item \textbf{MinIO} -- magazyn obiektów z interfejsem S3 na wolumeny NIfTI, maski, pliki
   opisów i wagi modeli.
   \item \textbf{Serwer LLM} -- lokalny serwer modelu językowego (llama.cpp) z API zgodnym
-  z OpenAI.
+  z OpenAI. Tylko odpowiada na prompt; przygotowanie promptu, walidacja odpowiedzi i zapis
+  wyniku należą do workera ekstrakcji.
 \end{itemize}
 
 Aplikacja webowa wymaga tylko interfejsu HTTPS gatewaya i nie łączy się bezpośrednio z żadną
-inną usługą. Backend korzysta z API Orthanc, bazy danych, kolejek zadań i magazynu S3. Workery
+inną usługą. Backend korzysta z API Orthanc, bazy danych, kolejek zadań i magazynu S3, a serwer LLM
+pyta tylko o listę dostępnych modeli, potrzebną przy tworzeniu wersji modułu ekstrakcji. Workery
 korzystają z bazy danych, kolejek i magazynu S3; worker segmentacji i worker treningu
 dodatkowo z API Orthanc, a worker ekstrakcji z API serwera LLM. Workery nie wywołują REST API
 backendu: zadanie otrzymują z kolejki, a wynik zapisują w bazie danych, skąd backend udostępnia
