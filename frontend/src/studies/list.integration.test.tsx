@@ -97,6 +97,68 @@ describe("StudiesPage", () => {
     expect(deleted).toEqual([unassigned[1].id]);
   });
 
+  it("lets the researcher read a report again, but not pair or delete it", async () => {
+    server.use(
+      http.get("/api/studies", () => HttpResponse.json(studies)),
+      http.get("/api/reports/unassigned/", () => HttpResponse.json([{ ...unassigned[1], status: "COMPLETED" }])),
+    );
+    const sent = capturePosts("/api/reports/:id/process/");
+    const user = userEvent.setup();
+    renderScreen(<StudiesPage />, { route: "/badania?dzis=0", user: researcher });
+    await user.click(await screen.findByText(unassigned[1].fileName));
+    expect(screen.queryByText(t("studies.assign.to"))).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("studies.unassigned.delete") })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: t("studies.unassigned.processAgain") }));
+    expect(await screen.findByText(t("studies.unassigned.process.done"))).toBeInTheDocument();
+    expect(sent.map((s) => s.path)).toEqual([`/api/reports/${unassigned[1].id}/process/`]);
+  });
+
+  it("lets the researcher take a study out of training, with a reason", async () => {
+    const study = studies[0];
+    let excluded = false;
+    server.use(
+      http.get("/api/studies", () => HttpResponse.json(studies.map((s) => ({ ...s, training_excluded: excluded && s === study })))),
+      http.get("/api/reports/unassigned/", () => HttpResponse.json([])),
+    );
+    const sent: unknown[] = [];
+    server.use(
+      http.post("/api/models/training/studies/:id/exclude/", async ({ params, request }) => {
+        sent.push([params.id, await request.json()]);
+        excluded = true;
+        return HttpResponse.json({});
+      }),
+    );
+    const user = userEvent.setup();
+    renderScreen(<StudiesPage />, { route: `/badania?badanie=${study.orthanc_id}`, user: researcher });
+    await user.click(await screen.findByRole("button", { name: t("studies.action.exclude") }));
+    // nothing goes out without a reason
+    expect(screen.getByRole("button", { name: t("studies.action.exclude") })).toBeDisabled();
+    await user.type(screen.getByLabelText(t("studies.exclude.reason")), " artefakty ruchowe ");
+    await user.click(screen.getByRole("button", { name: t("studies.action.exclude") }));
+
+    expect(await screen.findByText(t("studies.exclude.already"))).toBeInTheDocument();
+    expect(sent).toEqual([[study.orthanc_id, { reason: "artefakty ruchowe" }]]);
+    expect(screen.queryByRole("button", { name: t("studies.action.exclude") })).not.toBeInTheDocument();
+  });
+
+  it("says why a study could not be excluded and keeps the reason", async () => {
+    backend(studies);
+    server.use(http.post("/api/models/training/studies/:id/exclude/", () => HttpResponse.json({ code: "already_excluded", detail: "Badanie jest już wyłączone z treningu." }, { status: 409 })));
+    const user = userEvent.setup();
+    renderScreen(<StudiesPage />, { route: `/badania?badanie=${studies[0].orthanc_id}`, user: researcher });
+    await user.click(await screen.findByRole("button", { name: t("studies.action.exclude") }));
+    await user.type(screen.getByLabelText(t("studies.exclude.reason")), "zła faza{Enter}");
+    expect(await screen.findByText(t("studies.exclude.failed", { why: "Badanie jest już wyłączone z treningu." }))).toBeInTheDocument();
+    expect(screen.getByLabelText(t("studies.exclude.reason"))).toHaveValue("zła faza");
+  });
+
+  it("doesn't offer it to the radiologist", async () => {
+    backend(studies);
+    renderScreen(<StudiesPage />, { route: `/badania?badanie=${studies[0].orthanc_id}`, user: radiologist });
+    expect(await screen.findByRole("button", { name: t("studies.action.delete") })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("studies.action.exclude") })).not.toBeInTheDocument();
+  });
+
   it("says why the backend kept a report it is still reading", async () => {
     backend(studies);
     server.use(http.delete("/api/reports/:id/", () => HttpResponse.json({ code: "processing", detail: "Opis jest w trakcie przetwarzania; spróbuj później." }, { status: 409 })));

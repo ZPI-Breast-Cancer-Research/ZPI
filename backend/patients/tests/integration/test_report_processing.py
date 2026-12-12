@@ -267,6 +267,25 @@ def test_the_study_list_says_which_study_is_closed(orthanc_studies, authenticate
 
 
 @pytest.mark.django_db
+@mock.patch("patients.views._orthanc_studies")
+def test_the_study_list_says_which_study_is_out_of_training(
+    orthanc_studies, authenticated_client, study
+):
+    excluded = Study.objects.create(
+        orthanc_path="excluded-study", training_role=Study.TrainingRole.EXCLUDED
+    )
+    orthanc_studies.return_value = [
+        {"orthanc_id": study.orthanc_path},
+        {"orthanc_id": excluded.orthanc_path},
+    ]
+
+    response = authenticated_client.get(reverse("study-list"))
+
+    flags = {row["orthanc_id"]: row["training_excluded"] for row in response.data}
+    assert flags == {study.orthanc_path: False, excluded.orthanc_path: True}
+
+
+@pytest.mark.django_db
 def test_a_verified_report_is_not_replaced_by_a_new_one(authenticated_client, study, send_task):
     # Arrange: the form is verified, the mask is not: the study is open but its report is done
     verified = _uploaded(study=study, status=StatusChoices.APPROVED, assigned_at=timezone.now())

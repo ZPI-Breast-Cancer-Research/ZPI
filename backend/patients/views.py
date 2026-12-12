@@ -360,6 +360,8 @@ def study_list(request):
                     and segmentation.status in VERIFIED
                     and extraction.status in VERIFIED
                 ),
+                # taken out of training for good (ADR 0007)
+                "training_excluded": db_study.training_role == Study.TrainingRole.EXCLUDED,
                 # patient history (#154): verified numbers only, else null
                 "birads": verified_birads(extraction),
                 "size_mm": size_mm,

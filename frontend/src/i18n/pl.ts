@@ -153,6 +153,13 @@ export const pl = {
   "studies.action.attach": "Dołącz",
   "studies.action.delete": "Usuń badanie",
   "studies.delete.confirm": "Usunąć badanie #{number}? Obrazy i maski zostaną skasowane bez możliwości odzyskania. Opisy zostaną w „Opisy bez badania”.",
+  "studies.action.exclude": "Wyłącz z treningu",
+  "studies.exclude.reason": "Powód wyłączenia z treningu",
+  "studies.exclude.help": "Wyłączenie jest trwałe. Powód trafi do dziennika zdarzeń.",
+  "studies.exclude.cancel": "Anuluj",
+  "studies.exclude.done": "Badanie #{number} wyłączono z treningu.",
+  "studies.exclude.failed": "Nie udało się wyłączyć badania: {why}",
+  "studies.exclude.already": "Badanie jest wyłączone z treningu.",
   "studies.delete.done": "Usunięto badanie #{number}.",
 
   "studies.add": "Dodaj badania",
