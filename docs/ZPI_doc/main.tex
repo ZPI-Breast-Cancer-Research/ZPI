@@ -20,6 +20,7 @@
 \usepackage{amssymb}
 \usepackage{tikz}
 \usepackage{float}
+\usepackage{etoolbox}
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.multipart,fit,calc}
 \usepackage{hyperref}
 
@@ -41,13 +42,6 @@
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
 \newcommand{\implemented}{\textit{Stan zaimplementowany}}
 \newcommand{\planned}{\textit{Założenie docelowe}}
-\newcommand{\sm}[4]{%
-  \draw[->] (#1.south |- 0,#3) -- node[above, align=center, font=\scriptsize] {#4} (#2.south |- 0,#3);
-}
-\newcommand{\smr}[4]{%
-  \draw[->, densely dashed] (#1.south |- 0,#3) -- node[above, align=center, font=\scriptsize] {#4} (#2.south |- 0,#3);
-}
-
 \definecolor{c4person}{HTML}{08427B}
 \definecolor{c4system}{HTML}{1168BD}
 \definecolor{c4container}{HTML}{438DD5}
@@ -74,11 +68,66 @@
                font=\scriptsize, inner sep=3pt, minimum height=0.9cm, text width=2.4cm},
   ent/.style={draw, rectangle, fill=white, font=\scriptsize, align=left,
               inner sep=3pt, text width=4.0cm},
-  seqp/.style={draw,fill=c4container,text=white,font=\scriptsize,align=center,inner sep=3pt,
-               text width=1.8cm,minimum height=0.7cm,rounded corners=2pt},
-  seqlab/.style={font=\tiny,align=center,fill=white,inner sep=0.6pt},
-  seqnote/.style={draw,fill=boxgray,font=\tiny,align=center,inner sep=2pt},
 }
+
+% Diagramy sekwencji UML. Wysokość \sqy przesuwa się w dół z każdym komunikatem (\sqdn), więc
+% nowy krok wystarczy dopisać w odpowiednim miejscu. Linie życia i paski aktywacji leżą na
+% osobnych warstwach pod komunikatami, a między nimi białe tło podpisów.
+\pgfdeclarelayer{sqlines}\pgfdeclarelayer{sqgaps}\pgfdeclarelayer{sqbars}\pgfsetlayers{sqlines,sqgaps,sqbars,main}
+\tikzset{
+  sqhead/.style={rectangle, draw, thick, fill=blue!6, font=\scriptsize, align=center, text width=1.75cm, minimum height=0.85cm, inner sep=2pt},
+  sqlab/.style={font=\tiny, align=center, inner sep=1pt},
+  sqgap/.style={sqlab, fill=white, text opacity=0},
+  sqsync/.style={-{Triangle[length=1.7mm,width=1.5mm]}, shorten <=1mm, shorten >=1mm},
+  sqasync/.style={-{Straight Barb[length=1.4mm]}, shorten <=1mm, shorten >=1mm},
+  sqret/.style={densely dashed, -{Straight Barb[length=1.4mm]}, shorten <=1mm, shorten >=1mm},
+  sqfrom/.style={shorten <=0pt},
+  sqat/.store in=\sqpos, sqat=0.5, % położenie podpisu na strzałce
+}
+\newcommand{\sqy}{0}
+\newcommand{\sqscale}{1.2}
+\newcommand{\sqdn}[1]{\pgfmathsetmacro{\sqtmp}{\sqy-\sqscale*(#1)}\global\let\sqy\sqtmp}
+% \sqstart zeruje wysokość; \sqpart{id}{x}{nazwa}, \sqactor{id}{x}{nazwa}: uczestnicy
+\newcommand{\sqstart}{\gdef\sqy{0}\sqdn{0.55}}
+\newcommand{\sqpart}[3]{\node[sqhead] (#1) at (#2,0) {#3};}
+\newcommand{\sqactor}[3]{\coordinate (#1) at (#2,0);
+  \draw[thick] (#2,0.78) circle (0.13) (#2,0.65) -- (#2,0.22) (#2-0.23,0.5) -- (#2+0.23,0.5) (#2,0.22) -- (#2-0.19,-0.08) (#2,0.22) -- (#2+0.19,-0.08);
+  \node[font=\scriptsize, align=center, inner sep=1pt] at (#2,-0.27) {#3};}
+% komunikaty: \sqmsg synchroniczny, \sqasy asynchroniczny, \sqre odpowiedź; {od}{do}{odstęp}{opis}
+\newcommand{\sqline}[6]{\sqdn{#5}\draw[#1,#2] (#3 |- 0,\sqy) -- node[sqlab,pos=\sqpos,above=0.8pt] {#6} (#4 |- 0,\sqy);
+  \begin{pgfonlayer}{sqgaps}\path[#2] (#3 |- 0,\sqy) -- node[sqgap,pos=\sqpos,above=0.8pt] {#6} (#4 |- 0,\sqy);\end{pgfonlayer}}
+\newcommand{\sqmsg}[5][]{\sqline{sqsync}{#1}{#2}{#3}{#4}{#5}}
+\newcommand{\sqasy}[5][]{\sqline{sqasync}{#1}{#2}{#3}{#4}{#5}}
+\newcommand{\sqre}[5][]{\sqline{sqret}{#1}{#2}{#3}{#4}{#5}}
+% \sqself[right|left]{id}{odstęp}{opis}: komunikat do siebie
+\newcommand{\sqself}[4][right]{\sqdn{#3}%
+  \ifstrequal{#1}{right}{\def\sqsgn{1}\def\sqanc{west}\tikzset{sqside/.style={align=left}}}{\def\sqsgn{-1}\def\sqanc{east}\tikzset{sqside/.style={align=right}}}%
+  \draw[-{Triangle[length=1.7mm,width=1.5mm]}] ([xshift=\sqsgn*1mm]#2 |- 0,\sqy+0.14) -- ++(\sqsgn*0.32,0) -- ++(0,-0.28) -- ([xshift=\sqsgn*1mm]#2 |- 0,\sqy-0.14);
+  \node[sqlab,anchor=\sqanc,sqside] at ([xshift=\sqsgn*4.8mm]#2 |- 0,\sqy) {#4};
+  \begin{pgfonlayer}{sqgaps}\node[sqgap,anchor=\sqanc,sqside] at ([xshift=\sqsgn*4.8mm]#2 |- 0,\sqy) {#4};\end{pgfonlayer}\sqdn{0.14}}
+% \sqon / \sqoff: pasek aktywacji uczestnika od bieżącej do bieżącej wysokości
+\newcommand{\sqon}[1]{\expandafter\xdef\csname sqon#1\endcsname{\sqy}}
+\newcommand{\sqoff}[1]{\begin{pgfonlayer}{sqbars}\draw[fill=white] ([xshift=-1mm]#1 |- 0,\csname sqon#1\endcsname) rectangle ([xshift=1mm]#1 |- 0,\sqy);\end{pgfonlayer}}
+\newcommand{\sqguard}[2]{\node[sqlab,anchor=north west,align=left] at (#1,\sqy-0.05) {#2};
+  \begin{pgfonlayer}{sqgaps}\node[sqgap,anchor=north west,align=left] at (#1,\sqy-0.05) {#2};\end{pgfonlayer}\sqdn{0.3}}
+% ramki: \sqframe otwiera, \sqelse oddziela wariant, \sqendframe zamyka; {x od}{x do};
+% opcjonalnie odstęp warunku od lewej krawędzi ramki
+\newcommand{\sqframe}[6][0.95]{\sqdn{0.28}\expandafter\xdef\csname sqfr#2\endcsname{\sqy}%
+  \draw[fill=white] (#3,\sqy) -- ++(0.85,0) -- ++(0,-0.2) -- ++(-0.14,-0.14) -- (#3,\sqy-0.34) -- cycle;
+  \node[font=\tiny\bfseries] at (#3+0.4,\sqy-0.17) {#5};
+  \sqguard{#3+#1}{#6}}
+\newcommand{\sqelse}[4][0.1]{\sqdn{0.25}\draw[densely dashed] (#2,\sqy) -- (#3,\sqy);
+  \sqguard{#2+#1}{#4}}
+\newcommand{\sqendframe}[3]{\sqdn{0.22}\draw (#2,\csname sqfr#1\endcsname) rectangle (#3,\sqy);}
+% \sqnote{x}{szerokość}{wysokość}{tekst}: notatka z zagiętym rogiem
+\newcommand{\sqnote}[4]{\sqdn{0.15}%
+  \draw[fill=white] (#1-#2/2,\sqy) -- (#1+#2/2-0.2,\sqy) -- (#1+#2/2,\sqy-0.2) -- (#1+#2/2,\sqy-#3) -- (#1-#2/2,\sqy-#3) -- cycle;
+  \draw (#1+#2/2-0.2,\sqy) -- ++(0,-0.2) -- ++(0.2,0);
+  \node[font=\tiny,align=center] at (#1,\sqy-#3/2) {#4};\sqdn{#3}}
+% \sqlife{id,id,...}: linie życia do bieżącej wysokości; na końcu diagramu
+\newcommand{\sqlife}[2]{\sqdn{0.25}\begin{pgfonlayer}{sqlines}
+  \foreach \p in {#1} \draw[densely dashed] (\p.south) -- (\p |- 0,\sqy);
+  \foreach \p in {#2} \draw[densely dashed] (\p |- 0,-0.42) -- (\p |- 0,\sqy);\end{pgfonlayer}}
 
 \graphicspath{{images/}}
 
@@ -1285,7 +1334,7 @@ a pakiet ,,Dane i usługi'' grupuje usługi przechowujące dane i udostępniają
 \end{figure}
 
 System ma postać monolitu modułowego uzupełnionego o workery przetwarzania w tle. Backend jest
-jedną aplikacją Django podzieloną na moduły (\texttt{users}, \texttt{patients},
+jedną aplikacją Django podzieloną na moduły (\texttt{users}, \texttt{patients}, \texttt{review},
 \texttt{segmentation}, \texttt{extraction}, \texttt{mlops}, \texttt{audit}, \texttt{common}).
 Workery Celery korzystają z tego samego kodu i tej samej bazy danych, więc nie są niezależnymi
 mikroserwisami. Komponenty pogrupowano na diagramie według odpowiedzialności, a nie w warstwy:
@@ -1458,36 +1507,53 @@ po zapis i konwersję poprawionej maski --- przedstawia
 rysunek~\ref{fig:seq-p1}.
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}
-\node[seqp] (R) at (0,0) {Radiolog};
-\node[seqp] (UI) at (2.35,0) {Aplikacja webowa};
-\node[seqp] (API) at (4.7,0) {API};
-\node[seqp] (OR) at (7.05,0) {Orthanc};
-\node[seqp] (WS) at (9.4,0) {Worker segm.};
-\node[seqp] (WE) at (11.75,0) {Worker ekstr.};
-\node[seqp] (LLM) at (14.1,0) {Serwer LLM};
-\foreach \p in {R,UI,API,OR,WS,WE,LLM} \draw[gray,densely dashed] (\p.south) -- ++(0,-18.4);
-\sm{R}{UI}{-1.2}{dodaje badanie\\(ZIP + opis)}
-\sm{UI}{API}{-2.0}{POST\\/api/studies/import/}
-\sm{API}{OR}{-2.8}{zapis instancji\\\textit{[REST]}}
-\sm{API}{OR}{-3.6}{sprawdza serie i fazy\\\textit{[QIDO-RS]}}
-\sm{API}{WS}{-4.4}{zleca segmentację (kolejka, po commicie)}
-\sm{API}{WE}{-5.1}{zleca ekstrakcję (kolejka)}
-\draw[densely dashed,gray] (5.8,-5.5) rectangle (15.2,-10.0);
-\node[font=\tiny\itshape,anchor=north west] at (5.8,-5.5) {równolegle};
-\sm{OR}{WS}{-6.3}{pobiera serie\\\textit{[WADO-RS]}}
-\sm{WS}{OR}{-7.6}{zapisuje maskę jako\\DICOM SEG \textit{[STOW-RS]}}
-\sm{WE}{LLM}{-8.7}{ekstrakcja pól\\\textit{[API zgodne z OpenAI]}}
-\smr{LLM}{WE}{-9.5}{JSON z polami}
-\node[seqnote,text width=8cm] at (8.4,-10.7) {Oba etapy gotowe (zapis wyniku w PostgreSQL i MinIO) $\Rightarrow$ status „Do weryfikacji”};
-\sm{R}{UI}{-11.8}{otwiera badanie\\z kolejki}
-\sm{UI}{OR}{-12.6}{serie i DICOM SEG\\\textit{[WADO-RS]}}
-\sm{R}{UI}{-13.7}{poprawia maskę\\i formularz, zatwierdza}
-\sm{UI}{API}{-14.7}{approve-mask/\\(maska jako DICOM SEG)}
-\sm{API}{OR}{-15.6}{zapis SEG poprawki\\\textit{[REST]}}
-\sm{API}{WS}{-16.4}{zleca konwersję poprawki (kolejka segmentation-convert)}
-\sm{WS}{OR}{-17.3}{pobiera badanie\\z SEG poprawki}
-\node[seqnote,text width=6.2cm] at (11.5,-18.2) {Sprawdzenie geometrii, SEG $\to$ NIfTI na siatce modelu, pomiary; zapis w MinIO i PostgreSQL};
+\begin{tikzpicture}\renewcommand{\sqscale}{1.12}
+\sqactor{R}{0}{Radiolog}
+\sqpart{UI}{2.2}{:Aplikacja webowa}
+\sqpart{BE}{4.8}{:Backend}
+\sqpart{OR}{7.3}{:Orthanc}
+\sqpart{WS}{9.7}{:Worker segmentacji}
+\sqpart{WE}{12.1}{:Worker ekstrakcji}
+\sqpart{LLM}{14.45}{:Serwer LLM}
+\sqstart
+\sqdn{0.55}\sqon{UI}\sqmsg[sqfrom]{R}{UI}{0}{dodaje badanie\\(ZIP) i opis}
+\sqdn{0.55}\sqon{BE}\sqmsg{UI}{BE}{0}{POST\\/api/studies/import/}
+\sqdn{0.55}\sqon{OR}\sqmsg{BE}{OR}{0}{zapis badania\\{}[REST]}
+\sqre{OR}{BE}{0.42}{ID badania}\sqoff{OR}
+\sqdn{0.48}\sqasy[shorten >=0pt]{BE}{WS}{0}{segmentation.run (kolejka)}
+\sqdn{0.48}\sqasy[shorten >=0pt]{BE}{WE}{0}{extraction.run (kolejka)}
+\sqre{BE}{UI}{0.45}{201 Created}\sqoff{BE}\sqoff{UI}
+\sqframe{par}{6.1}{15.4}{par}{[segmentacja]}
+\sqdn{0.2}\sqon{WS}\sqdn{0.4}\sqon{OR}\sqmsg{WS}{OR}{0}{pobiera badanie\\{}[REST]}
+\sqre{OR}{WS}{0.42}{pliki DICOM}\sqoff{OR}
+\sqself{WS}{0.45}{konwersja do NIfTI,\\predykcja maski (nnU-Net)}
+\sqdn{0.55}\sqon{OR}\sqmsg{WS}{OR}{0}{zapis DICOM SEG\\{}[REST]}\sqdn{0.15}\sqoff{OR}
+\sqself{WS}{0.35}{zapis maski (MinIO) i wyniku (PostgreSQL);\\maska „Do weryfikacji”}
+\sqdn{0.1}\sqoff{WS}
+\sqelse{6.1}{15.4}{[odczyt opisu]}
+\sqon{WE}\sqself[left]{WE}{0.2}{pobranie pliku (MinIO),\\OCR skanu}
+\sqdn{0.5}\sqon{LLM}\sqmsg{WE}{LLM}{0}{prompt z tekstem\\opisu}
+\sqre{LLM}{WE}{0.42}{JSON z polami}\sqoff{LLM}
+\sqself[left]{WE}{0.4}{walidacja, zapis (PostgreSQL);\\opis „Do weryfikacji”}
+\sqdn{0.1}\sqoff{WE}
+\sqendframe{par}{6.1}{15.4}
+\sqdn{0.6}\sqon{UI}\sqmsg[sqfrom]{R}{UI}{0}{otwiera badanie\\z kolejki}
+\sqdn{0.55}\sqon{BE}\sqmsg{UI}{BE}{0}{GET /api/review/\\cases/\{id\}/}
+\sqre{BE}{UI}{0.55}{dane z opisu,\\UID maski}\sqoff{BE}
+\sqdn{0.45}\sqon{OR}\sqmsg{UI}{OR}{0}{serie i maska [DICOMweb]}
+\sqre{OR}{UI}{0.42}{obrazy i DICOM SEG}\sqoff{OR}
+\sqmsg[sqfrom]{R}{UI}{0.62}{poprawia maskę\\i dane}
+\sqdn{0.5}\sqon{BE}\sqmsg{UI}{BE}{0}{POST approve-mask/\\(DICOM SEG)}
+\sqdn{0.55}\sqon{OR}\sqmsg{BE}{OR}{0}{zapis poprawki\\{}[REST]}\sqdn{0.15}\sqoff{OR}
+\sqdn{0.35}\sqon{WS}\sqasy{BE}{WS}{0}{konwersja poprawki (kolejka CPU)}
+\sqre{BE}{UI}{0.4}{200 OK}
+\sqmsg{UI}{BE}{0.62}{POST approve-form/\\i approve/}
+\sqre{BE}{UI}{0.4}{200 OK}\sqoff{BE}\sqoff{UI}
+\sqdn{0.35}\sqon{OR}\sqmsg{WS}{OR}{0}{pobiera badanie\\{}[REST]}
+\sqre{OR}{WS}{0.42}{DICOM i SEG}\sqoff{OR}
+\sqself{WS}{0.4}{SEG do NIfTI na siatce modelu, pomiary;\\zapis w MinIO i PostgreSQL}
+\sqdn{0.1}\sqoff{WS}
+\sqlife{UI,BE,OR,WS,WE,LLM}{R}
 \end{tikzpicture}
 \caption{Diagram sekwencji przepływu P1 (uproszczony)}\label{fig:seq-p1}
 \end{figure}
@@ -1497,44 +1563,49 @@ i użycie nowej wersji --- przedstawia rysunek~\ref{fig:seq-p2}. Trening może u
 administrator.
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[seqp/.append style={text width=1.45cm,minimum height=0.85cm}]
-% podpisy na białym tle, bo przechodzą nad liniami życia
-\renewcommand{\sm}[4]{\draw[->] (#1.south |- 0,#3) -- node[above=1pt,align=center,font=\scriptsize,fill=white,inner sep=0.8pt] {#4} (#2.south |- 0,#3);}
-\renewcommand{\smr}[4]{\draw[->,densely dashed] (#1.south |- 0,#3) -- node[above=1pt,align=center,font=\scriptsize,fill=white,inner sep=0.8pt] {#4} (#2.south |- 0,#3);}
-\node[seqp] (B) at (0,0) {Badacz};
-\node[seqp] (A) at (2.0,0) {Admini\-strator};
-\node[seqp] (UI) at (4.0,0) {Aplikacja webowa};
-\node[seqp] (API) at (6.2,0) {API};
-\node[seqp] (WT) at (8.4,0) {Worker treningu};
-\node[seqp] (S3) at (10.5,0) {MinIO};
-\node[seqp] (OR) at (12.5,0) {Orthanc};
-\node[seqp] (WS) at (14.5,0) {Worker segm.};
-\foreach \p in {B,A,UI,API,WT,S3,OR,WS} \draw[gray,densely dashed] (\p.south) -- ++(0,-17.9);
-\sm{B}{UI}{-1.1}{uruchamia trening}
-\sm{UI}{API}{-1.9}{POST training/\\start/}
-\node[seqnote,text width=4.6cm] at (6.2,-2.5) {Sprawdza próg poprawek,\\ustala badania treningowe i testowe};
-\sm{API}{WT}{-3.75}{zleca trening\\(kolejka, po commicie)}
-\sm{S3}{WT}{-4.7}{wagi wersji\\w użyciu}
-\sm{OR}{WT}{-5.4}{serie badań}
-\sm{S3}{WT}{-6.35}{zatwierdzone\\maski}
-\node[seqnote,text width=5.6cm] at (8.4,-7.15) {Dotrenowanie z dodatkiem danych \mbox{MAMA-MIA},\\ocena nowej i obecnej wersji na tych samych\\przypadkach, bramka jakości;\\postęp zapisywany w PostgreSQL};
-\sm{WT}{S3}{-8.35}{publikuje wagi}
-\node[seqnote,text width=5.6cm] at (8.4,-8.95) {Zapisuje wersję w rejestrze (PostgreSQL)\\z metrykami i wynikiem bramki};
-\draw[gray] (-0.95,-9.5) rectangle (15.45,-18.1);
-\draw[gray,fill=boxgray] (-0.95,-9.5) -- (0.05,-9.5) -- (0.05,-9.75) -- (-0.1,-9.95) -- (-0.95,-9.95) -- cycle;
-\node[font=\tiny\bfseries] at (-0.5,-9.72) {alt};
-\node[font=\tiny\itshape,anchor=west,fill=white,inner sep=1pt] at (0.2,-9.75) {[bramka spełniona]};
-\sm{A}{UI}{-10.6}{otwiera ekran\\modeli}
-\sm{UI}{API}{-11.35}{GET segmentation/}
-\smr{API}{UI}{-12.3}{metryki obu wersji,\\wynik bramki}
-\sm{A}{UI}{-13.25}{wdraża wersję,\\podaje powód}
-\sm{UI}{API}{-14.15}{POST \textit{wersja}/\\promote/}
-\node[seqnote,text width=5.0cm] at (6.2,-14.85) {Nowa wersja w użyciu, poprzednia\\w archiwum, wpis w dzienniku audytu};
-\node[seqnote,text width=3.4cm] at (13.5,-14.85) {Przy następnym zadaniu\\odczytuje z rejestru\\wersję w użyciu};
-\sm{S3}{WS}{-15.85}{wagi nowej wersji}
-\draw[gray,densely dashed] (-0.95,-16.35) -- (15.45,-16.35);
-\node[font=\tiny\itshape,anchor=west,fill=white,inner sep=1pt] at (-0.8,-16.6) {[bramka niespełniona]};
-\node[seqnote,text width=7.4cm] at (6.2,-17.35) {Wersja zapisana jako odrzucona wraz z powodem,\\nie można jej wdrożyć; w użyciu pozostaje obecna};
+\begin{tikzpicture}[sqhead/.append style={text width=1.65cm}]\renewcommand{\sqscale}{1.15}
+\sqactor{B}{0}{Badacz}
+\sqactor{A}{1.5}{Administrator}
+\sqpart{UI}{3.5}{:Aplikacja webowa}
+\sqpart{BE}{6.05}{:Backend}
+\sqpart{WT}{8.5}{:Worker treningu}
+\sqpart{S3}{10.8}{:MinIO}
+\sqpart{OR}{12.65}{:Orthanc}
+\sqpart{WS}{14.6}{:Worker\\segmentacji}
+\sqstart
+\sqdn{0.4}\sqon{UI}\sqmsg[sqfrom]{B}{UI}{0}{uruchamia trening}
+\sqdn{0.55}\sqon{BE}\sqmsg{UI}{BE}{0}{POST /api/models/\\training/start/}
+\sqself{BE}{0.4}{sprawdza próg poprawek,\\dzieli badania według pacjentek}
+\sqdn{0.6}\sqon{WT}\sqasy{BE}{WT}{0}{training.run\\(kolejka)}
+\sqre{BE}{UI}{0.4}{202 Accepted}\sqoff{BE}\sqoff{UI}
+\sqframe[1.45]{loop}{7.3}{13.7}{loop}{[każde badanie treningowe i testowe]}
+\sqdn{0.35}\sqon{OR}\sqmsg{WT}{OR}{0}{pobiera badanie [REST]}
+\sqre{OR}{WT}{0.42}{pliki DICOM}\sqoff{OR}
+\sqdn{0.55}\sqon{S3}\sqmsg{WT}{S3}{0}{zatwierdzona\\maska}
+\sqre{S3}{WT}{0.42}{plik NIfTI}\sqoff{S3}
+\sqendframe{loop}{7.3}{13.7}
+\sqdn{0.6}\sqon{S3}\sqmsg{WT}{S3}{0}{wagi wersji\\w użyciu}
+\sqre{S3}{WT}{0.42}{pliki wag}\sqoff{S3}
+\sqself{WT}{0.4}{dotrenowanie z dodatkiem danych MAMA-MIA,\\postęp zapisywany w PostgreSQL}
+\sqself{WT}{0.5}{ocena nowej i obecnej wersji\\na tych samych przypadkach, bramka jakości}
+\sqdn{0.5}\sqon{S3}\sqmsg{WT}{S3}{0}{wagi nowej wersji}\sqdn{0.15}\sqoff{S3}
+\sqself{WT}{0.35}{zapis wersji, metryk i wyniku bramki\\w rejestrze (PostgreSQL)}
+\sqdn{0.1}\sqoff{WT}
+\sqframe{alt}{-0.55}{15.45}{alt}{[bramka spełniona]}
+\sqdn{0.5}\sqon{UI}\sqmsg[sqfrom]{A}{UI}{0}{otwiera ekran\\modeli}
+\sqdn{0.55}\sqon{BE}\sqmsg{UI}{BE}{0}{GET /api/models/\\segmentation/}
+\sqre{BE}{UI}{0.55}{metryki obu wersji,\\wynik bramki}\sqoff{BE}
+\sqmsg[sqfrom]{A}{UI}{0.6}{wdraża wersję,\\podaje powód}
+\sqdn{0.55}\sqon{BE}\sqmsg{UI}{BE}{0}{POST /api/models/\\\{wersja\}/promote/}
+\sqself{BE}{0.4}{nowa wersja w użyciu, poprzednia w archiwum,\\wpis w dzienniku audytu}
+\sqre{BE}{UI}{0.35}{200 OK}\sqoff{BE}\sqoff{UI}
+\sqdn{0.1}\sqon{WS}\sqself[left]{WS}{0.3}{przy następnym badaniu odczytuje wersję w użyciu}
+\sqdn{0.45}\sqon{S3}\sqmsg{WS}{S3}{0}{pobiera wagi nowej wersji}
+\sqre{S3}{WS}{0.42}{pliki wag}\sqoff{S3}\sqdn{0.1}\sqoff{WS}
+\sqelse{-0.55}{15.45}{[bramka niespełniona]}
+\sqnote{7.2}{10}{0.75}{Wersja jest zapisana jako odrzucona wraz z powodem i nie można jej wdrożyć.\\W użyciu pozostaje obecna wersja.}
+\sqendframe{alt}{-0.55}{15.45}
+\sqlife{UI,BE,WT,S3,OR,WS}{B,A}
 \end{tikzpicture}
 \caption{Diagram sekwencji przepływu P2 (uproszczony)}\label{fig:seq-p2}
 \end{figure}
@@ -2045,7 +2116,39 @@ Orthanc, dodając własne dane dostępowe, których przeglądarka nigdy nie otrz
 
 \begin{figure}[H]
   \centering
-  \IfFileExists{images/sekwencja-obrazy.drawio.pdf}{\includegraphics[width=\textwidth]{images/sekwencja-obrazy.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/sekwencja-obrazy.drawio.pdf}.}}}
+\begin{tikzpicture}[sqhead/.append style={text width=2.0cm}]
+\sqactor{R}{0}{Radiolog}
+\sqpart{RV}{2.6}{:Weryfikacja}
+\sqpart{V}{5.7}{:Przeglądarka obrazów}
+\sqpart{GW}{8.8}{:Gateway}
+\sqpart{BE}{11.7}{:Backend}
+\sqpart{OR}{14.4}{:Orthanc}
+\sqstart
+\sqdn{0.4}\sqon{RV}\sqmsg[sqfrom]{R}{RV}{0}{otwiera badanie}
+\sqdn{0.5}\sqon{GW}\sqmsg{RV}{GW}{0}{GET /api/review/cases/\{id\}/ (ciasteczko sesji)}
+\sqdn{0.45}\sqon{BE}\sqmsg{GW}{BE}{0}{przekazuje żądanie}
+\sqre{BE}{GW}{0.45}{dane badania}\sqoff{BE}
+\sqre{GW}{RV}{0.4}{UID badania i maski modelu (DICOM SEG)}\sqoff{GW}
+\sqdn{0.6}\sqon{V}\sqmsg{RV}{V}{0}{wyświetla badanie\\i maskę}
+\sqframe[1.5]{loop}{4.4}{15.5}{loop}{[każde żądanie DICOMweb: lista serii, metadane, klatki, DICOM SEG]}
+\sqdn{0.45}\sqon{GW}\sqmsg{V}{GW}{0}{GET /dicom-web/\ldots}
+\sqdn{0.55}\sqon{BE}\sqmsg{GW}{BE}{0}{auth\_request\\/api/auth/orthanc}
+\sqframe[1.25]{alt}{4.65}{15.25}{alt}{[ważna sesja, odczyt,\\uprawnienie \textit{review}]}
+\sqre{BE}{GW}{0.35}{204 No Content}\sqoff{BE}
+\sqdn{0.5}\sqon{OR}\sqmsg{GW}{OR}{0}{GET /dicom-web/\ldots{} (dane dostępowe gatewaya)}
+\sqre{OR}{GW}{0.42}{dane DICOM}\sqoff{OR}
+\sqre{GW}{V}{0.42}{dane DICOM (gzip)}
+\sqelse[1.25]{4.65}{15.25}{[w przeciwnym razie]}
+\sqon{BE}\sqre{BE}{GW}{0.25}{401 lub 403}
+\sqre{GW}{V}{0.42}{401 lub 403}
+\sqendframe{alt}{4.65}{15.25}
+\sqdn{0.08}\sqoff{BE}\sqoff{GW}
+\sqendframe{loop}{4.4}{15.5}
+\sqself{V}{0.4}{składa wolumeny 3D faz badania i nakłada maskę}
+\sqre{V}{RV}{0.4}{obrazy gotowe}\sqoff{V}
+\sqre[shorten >=0pt]{RV}{R}{0.42}{obrazy z maską}\sqoff{RV}
+\sqlife{RV,V,GW,BE,OR}{R}
+\end{tikzpicture}
   \caption{Diagram sekwencji wczytania obrazów badania przez DICOMweb.}
   \label{fig:sekwencja-obrazy}
 \end{figure}
@@ -2066,7 +2169,51 @@ lub awaria przeglądarki nie powodują utraty pracy.
 
 \begin{figure}[H]
   \centering
-  \IfFileExists{images/sekwencja-maska.drawio.pdf}{\includegraphics[width=\textwidth]{images/sekwencja-maska.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/sekwencja-maska.drawio.pdf}.}}}
+\begin{tikzpicture}[sqhead/.append style={text width=1.8cm}]\renewcommand{\sqscale}{1.15}
+\sqactor{R}{0}{Radiolog}
+\sqpart{RV}{2.3}{:Weryfikacja}
+\sqpart{V}{4.9}{:Przeglądarka obrazów}
+\sqpart{DB}{7.5}{:Szkice\\(IndexedDB)}
+\sqpart{BE}{10.0}{:Backend}
+\sqpart{OR}{12.3}{:Orthanc}
+\sqpart{WC}{14.45}{:Worker konwersji}
+\sqstart
+\sqdn{0.4}\sqon{RV}\sqmsg[sqfrom]{R}{RV}{0}{otwiera badanie}
+\sqdn{0.45}\sqon{DB}\sqmsg{RV}{DB}{0}{loadDraft(login, badanie)}
+\sqre{DB}{RV}{0.42}{szkic albo jego brak}\sqoff{DB}
+\sqframe[1.15]{opt}{1.3}{6.1}{opt}{[jest szkic maski]}
+\sqdn{0.5}\sqon{V}\sqmsg{RV}{V}{0}{applyPatch() po\\wczytaniu obrazów}\sqdn{0.15}\sqoff{V}
+\sqendframe{opt}{1.3}{6.1}
+\sqframe{loop}{-0.6}{8.7}{loop}{[każda zmiana]}
+\sqdn{0.35}\sqon{V}\sqmsg[sqfrom,sqat=0.23]{R}{V}{0}{poprawia maskę}
+\sqre{V}{RV}{0.42}{maska zmieniona}\sqoff{V}
+\sqdn{0.45}\sqon{DB}\sqmsg{RV}{DB}{0}{saveDraft(), 800 ms po ostatniej zmianie}\sqdn{0.15}\sqoff{DB}
+\sqendframe{loop}{-0.6}{8.7}
+\sqmsg[sqfrom]{R}{RV}{0.5}{zatwierdza maskę}
+\sqframe[3.05]{alt}{-0.6}{15.5}{alt}{[maska poprawiona]}
+\sqdn{0.35}\sqon{V}\sqmsg{RV}{V}{0}{exportSeg()}
+\sqre{V}{RV}{0.42}{DICOM SEG}\sqoff{V}
+\sqdn{0.45}\sqon{BE}\sqmsg{RV}{BE}{0}{POST /api/review/cases/\{id\}/approve-mask/ (plik SEG)}
+\sqdn{0.55}\sqon{OR}\sqmsg{BE}{OR}{0}{zapis SEG\\{}[REST]}
+\sqre{OR}{BE}{0.42}{zapisano}\sqoff{OR}
+\sqself{BE}{0.4}{maska „poprawiona”, wpis audytu}
+\sqdn{0.42}\sqon{WC}\sqasy{BE}{WC}{0}{konwersja poprawki (kolejka)}
+\sqre{BE}{RV}{0.42}{200 OK}\sqoff{BE}
+\sqself[left]{WC}{0.3}{pobiera SEG z Orthanc, zapisuje NIfTI i pomiary}\sqdn{0.1}\sqoff{WC}
+\sqelse[3.05]{-0.6}{15.5}{[maska bez zmian]}
+\sqdn{0.3}\sqon{BE}\sqmsg{RV}{BE}{0}{POST approve-mask/ (mask: confirmed)}
+\sqre{BE}{RV}{0.42}{200 OK}\sqoff{BE}
+\sqelse[3.05]{-0.6}{15.5}{[nie da się utworzyć SEG]}
+\sqre[shorten >=0pt]{RV}{R}{0.4}{komunikat\\o błędzie}
+\sqnote{9.6}{8.2}{0.5}{Nic nie jest wysyłane; poprawki zostają na ekranie i w szkicu.}
+\sqendframe{alt}{-0.6}{15.5}
+\sqframe[1.15]{opt2}{1.3}{8.7}{opt}{[maska zatwierdzona]}
+\sqself{RV}{0.25}{odświeża listę badań}
+\sqdn{0.42}\sqon{DB}\sqmsg{RV}{DB}{0}{saveDraft() bez maski albo deleteDraft()}\sqdn{0.15}\sqoff{DB}
+\sqendframe{opt2}{1.3}{8.7}
+\sqdn{0.1}\sqoff{RV}
+\sqlife{RV,V,DB,BE,OR,WC}{R}
+\end{tikzpicture}
   \caption{Diagram sekwencji poprawy i zatwierdzenia maski.}
   \label{fig:sekwencja-maska}
 \end{figure}
@@ -2079,13 +2226,190 @@ workerowi konwersję do formatu modelu; uzasadnienie tej kolejności opisuje
 sekcja~\ref{sec:zapis-maski}. Po zatwierdzeniu szkic zachowuje już tylko niezatwierdzoną
 część formularza, a po zatwierdzeniu całego badania jest usuwany.
 
-\section{Projekt API}\label{sec:api}
+\section{Projekt backendu}\label{sec:backend}
+Backend jest aplikacją Django~5.2 z Django REST Framework, uruchamianą na serwerze gunicorn
+(sekcja~\ref{sec:arch-wdrozenie}). Długotrwałe operacje wykonują workery Celery~5.6. Backend
+i workery tworzą jedną bazę kodu: korzystają z tych samych modeli danych, ustawień i bazy
+PostgreSQL, ale działają w osobnych kontenerach i komunikują się wyłącznie przez kolejki zadań.
+
+\subsection{Moduły i zależności}\label{sec:backend-moduly}
+Podział backendu na moduły i zależności między nimi przedstawia
+rysunek~\ref{fig:komponenty-backend}. Moduły odpowiadają aplikacjom Django; ich
+odpowiedzialność i tabele bazy danych (sekcja~\ref{sec:baza}) zestawia
+tabela~\ref{tab:moduly-backend}.
+
+\begin{figure}[H]
+  \centering
+  \IfFileExists{images/komponenty-backend.drawio.pdf}{\includegraphics[width=\textwidth,height=0.8\textheight,keepaspectratio]{images/komponenty-backend.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/komponenty-backend.drawio.pdf}.}}}
+  \caption{Diagram komponentów backendu i workerów.}
+  \label{fig:komponenty-backend}
+\end{figure}
+
+\begin{longtable}{L{3.25cm}L{7.05cm}L{4.3cm}}
+\caption{Moduły backendu}\label{tab:moduly-backend}\\
+\toprule
+\textbf{Moduł} & \textbf{Odpowiedzialność} & \textbf{Tabele}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Moduł} & \textbf{Odpowiedzialność} & \textbf{Tabele}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\code{users} & Konta, role i uprawnienia, logowanie, blokada konta po nieudanych próbach, czas życia sesji. & \code{users_user}\\
+\code{patients} & Badania: import archiwum ZIP, dodawanie i przypisywanie opisów, usuwanie badań, klient API Orthanc. & \code{studies}\\
+\code{segmentation} & Wynik segmentacji: zatwierdzanie i cofanie zatwierdzenia maski, zapis poprawionej maski. & \code{segmentation_results}\\
+\code{extraction} & Wynik ekstrakcji danych z opisu: zlecanie przetwarzania i jego ponawianie. & \code{reports}\\
+\code{review} & Kolejka weryfikacji, dane badania do weryfikacji, zatwierdzanie maski i formularza, podsumowania zweryfikowanych wyników. & brak własnych\\
+\code{mlops} & Rejestr wersji modułów, decyzje o wersjach, dotrenowanie i wybór danych treningowych. & \code{module_version}, \code{module_usage_period}, \code{training_run}, \code{training_case}\\
+\code{audit} & Dziennik zdarzeń i jego udostępnianie administratorowi. & \code{audit_auditlog}\\
+\code{common} & Magazyn S3 (MinIO), wspólne błędy i ich zamiana na odpowiedzi API, uwierzytelnianie sesją, filtr danych osobowych w logach, limity przesyłanych plików, dane demonstracyjne. & brak\\
+\code{config} & Ustawienia, trasy URL, aplikacja Celery, stan usług, autoryzacja odczytu obrazów dla gatewaya. & brak\\
+\end{longtable}
+
+Moduły aplikacji dzielą się na dwie grupy. Moduły \code{segmentation} i \code{extraction}
+przechowują wyniki przetwarzania i reguły ich zmiany, a moduły \code{patients}, \code{review}
+i \code{mlops} udostępniają API, które łączy te wyniki z badaniami i wersjami modeli. Moduł
+\code{review} nie ma własnych tabel: weryfikacja zmienia rekordy wyników segmentacji
+i ekstrakcji. Wszystkie moduły aplikacji korzystają z modułów przekrojowych: sprawdzają
+uprawnienia (\code{users}), zapisują zdarzenia w dzienniku (\code{audit}) i odczytują pliki
+z magazynu S3 (\code{common}).
+
+Diagram pokazuje również zależności niezgodne z tym podziałem. Moduły \code{patients}
+i \code{segmentation} oraz \code{patients} i \code{review} zależą od siebie nawzajem, podobnie
+\code{users} i \code{audit}, a \code{mlops} korzysta z funkcji pomocniczych zdefiniowanych
+w widokach modułu \code{review}. Cykle nie utrudniają działania systemu, ponieważ Django ładuje
+wszystkie moduły razem, ale sprawiają, że modułu nie da się zmienić ani przetestować
+w oderwaniu od pozostałych. Kandydatem do uporządkowania jest przeniesienie wspólnych funkcji
+(podsumowania wyników, pól formularza opisu) do osobnego modułu, od którego zależałyby
+\code{patients}, \code{review} i \code{mlops}.
+
+Kod workerów znajduje się w osobnym katalogu \code{workers/}, a obraz każdego workera zawiera
+również kod backendu. Workery korzystają z modeli danych Django, klienta Orthanc i magazynu S3
+z modułów backendu i zapisują wyniki bezpośrednio w bazie. Zależność jest jednokierunkowa:
+backend nie importuje kodu workerów, a zadania zleca po nazwie. Umową między nimi są więc
+nazwa zadania i jego argumenty (tabela~\ref{tab:zadania}) oraz modele danych. Poza diagramem
+pozostaje jedno połączenie z usługą zewnętrzną: przy tworzeniu wersji modułu ekstrakcji moduł
+\code{mlops} pobiera z serwera LLM listę dostępnych modeli.
+
+\subsection{Zadania w tle}\label{sec:backend-zadania}
+Tabela~\ref{tab:zadania} zestawia zadania Celery. Każde z nich ma własną kolejkę i własnego
+workera (sekcja~\ref{sec:async}), więc długi trening nie blokuje segmentacji nowych badań,
+a krótka konwersja poprawionej maski nie czeka za inferencją na GPU.
+
+{\small
+\begin{longtable}{L{4.3cm}L{2.6cm}L{3.3cm}L{4.4cm}}
+\caption{Zadania wykonywane w tle}\label{tab:zadania}\\
+\toprule
+\textbf{Zadanie i kolejka} & \textbf{Worker} & \textbf{Zleca} & \textbf{Wynik}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Zadanie i kolejka} & \textbf{Worker} & \textbf{Zleca} & \textbf{Wynik}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\code{segmentation.run}\newline kolejka \code{segmentation} & segmentacji, jedno zadanie naraz & \code{patients}: import badania & Maska NIfTI w MinIO, maska jako DICOM SEG w Orthanc, pomiary i niepewność w bazie.\\
+\code{segmentation.}\newline\code{correction_from_}\newline\code{dicom_seg}\newline kolejka \code{segmentation-convert} & konwersji, dwa zadania naraz & \code{segmentation}: zatwierdzenie poprawionej maski & Poprawiona maska NIfTI na siatce modelu w MinIO, pomiary w bazie.\\
+\code{extraction.run}\newline kolejka \code{extraction} & ekstrakcji, jedno zadanie naraz & \code{extraction}: przypisanie opisu do badania lub zlecenie przetwarzania & Tekst z OCR, pola formularza z ich kontrolą i niepewność w bazie.\\
+\code{training.run}\newline kolejka \code{training} & treningu, jedno zadanie naraz & \code{mlops}: uruchomienie dotrenowania & Wagi i nowa wersja modelu, metryki i wynik bramki jakości.\\
+\end{longtable}
+}
+
+Zadania przestrzegają wspólnych zasad:
+\begin{itemize}
+  \item \textbf{Tylko identyfikatory w kolejce.} Argumentami zadań są identyfikatory rekordów
+  i kluczy w magazynie S3; w Redis nie trafiają dane pacjentek ani treść opisów.
+  \item \textbf{Zlecenie po zatwierdzeniu transakcji.} Backend wysyła zadanie dopiero po
+  zatwierdzeniu transakcji, która zmieniła status (\code{transaction.on_commit}), więc worker
+  nigdy nie dostaje zadania dla rekordu, którego jeszcze nie ma w bazie.
+  \item \textbf{Potwierdzenie po wykonaniu.} Worker potwierdza zadanie dopiero po jego
+  zakończeniu i pobiera z kolejki jedno zadanie naraz. Zadanie przerwane awarią workera wraca
+  do kolejki, a zadania nie gromadzą się w jednym, zajętym workerze.
+  \item \textbf{Ochrona zweryfikowanych wyników.} Worker blokuje rekord wyniku na czas zmiany
+  statusu i pomija wyniki już zatwierdzone przez radiologa. Wynik zapisuje tylko wtedy, gdy
+  rekord jest nadal w stanie, w którym worker go przejął, więc ponowione lub spóźnione zadanie
+  nie nadpisze weryfikacji.
+  \item \textbf{Nadzór nad treningiem.} W danym module może trwać tylko jeden trening. Backend
+  odmawia uruchomienia kolejnego, gdy trening już trwa, gdy poprzednia wersja czeka na decyzję
+  albo gdy zebrano mniej poprawek niż próg (domyślnie 50). Worker treningu okresowo zapisuje
+  sygnał życia; przebieg bez sygnału przez ponad 60 minut jest oznaczany jako nieudany przy
+  następnym sprawdzeniu, a zatrzymanie treningu przez użytkownika przerywa zadanie w workerze.
+\end{itemize}
+
+Dotrenowanie jest obecnie uruchamiane przez użytkownika z ekranu modeli. Konfiguracja zawiera
+godzinę nocnego okna treningowego, ale aplikacja tylko ją wyświetla: harmonogram zadań (Celery
+beat) nie jest skonfigurowany.
+
+\subsection{Statusy wyników i wersji modeli}\label{sec:backend-statusy}
+Diagram stanów badania z sekcji~\ref{sec:stany} opisuje proces z punktu widzenia użytkownika.
+Rysunek~\ref{fig:statusy} przedstawia ten sam proces na poziomie danych: statusy zapisywane
+w rekordach wyniku segmentacji, wyniku ekstrakcji i wersji modelu oraz operacje, które je
+zmieniają. Nazwy statusów podano tak, jak są zapisywane w bazie.
+
+\begin{figure}[H]
+  \centering
+  \IfFileExists{images/statusy-backend.drawio.pdf}{\includegraphics[width=\textwidth]{images/statusy-backend.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/statusy-backend.drawio.pdf}.}}}
+  \caption{Maszyny stanów wyniku segmentacji, wyniku ekstrakcji i wersji modelu.}
+  \label{fig:statusy}
+\end{figure}
+
+Wyniki segmentacji i ekstrakcji mają ten sam przebieg: oczekiwanie w kolejce, przetwarzanie
+przez worker, wynik gotowy do weryfikacji albo błąd, a następnie zatwierdzenie bez zmian lub
+z poprawkami. Zatwierdzenie można cofnąć, co przywraca wynik do weryfikacji; kto zatwierdził
+wcześniej, pozostaje w dzienniku audytu. Wynik segmentacji powstaje przy imporcie badania
+i nie jest ponawiany automatycznie: po błędzie badanie usuwa się i dodaje ponownie. Wynik
+ekstrakcji można przetworzyć ponownie -- po błędzie może to zrobić każdy uprawniony
+użytkownik, a wynik gotowy do weryfikacji tylko badacz lub administrator. Opis wpisany
+ręcznie w formularzu, bez pliku, od razu jest zatwierdzony.
+
+Wersja modelu segmentacji powstaje po treningu, gdy worker opublikuje jej wagi, i od razu
+czeka na decyzję administratora. Jeżeli nie spełni bramki jakości (sekcja~\ref{sec:ml}),
+worker sam ją odrzuca. Wersję modułu ekstrakcji tworzy badacz i zgłasza ją do decyzji.
+Wdrożenie nowej wersji archiwizuje poprzednią, a zarchiwizowaną wersję można przywrócić. Baza
+danych gwarantuje, że w każdym module produkcyjna jest najwyżej jedna wersja: dwie
+jednoczesne decyzje nie mogą wdrożyć dwóch wersji.
+
+Modele danych definiują również statusy, których kod nie ustawia: odrzucenie wyniku
+(\code{REJECTED}) i trening wersji (\code{TRAINING}); przebieg treningu opisuje osobny rekord
+\code{training_run} ze statusami: w kolejce, w toku, zakończony, nieudany i anulowany.
+
+\subsection{Obsługa żądań API}\label{sec:backend-api}
+Każde żądanie API przechodzi przez te same mechanizmy:
+\begin{itemize}
+  \item \textbf{Uwierzytelnianie.} Domyślnie każdy widok wymaga zalogowanej sesji (ciasteczko
+  \code{HttpOnly} i token CSRF). Brak sesji daje odpowiedź 401, którą aplikacja webowa
+  i gateway odczytują jako wylogowanie. Sesja wygasa po 60 minutach bezczynności i najpóźniej
+  12 godzin po zalogowaniu; aktywna sesja jest przedłużana najwyżej raz na minutę, ponieważ
+  przeglądarka obrazów pyta o autoryzację przy każdej klatce obrazu.
+  \item \textbf{Uprawnienia.} Każdy widok deklaruje wymagane uprawnienie, na przykład
+  \code{review} lub \code{manageModels}, a moduł \code{users} przypisuje uprawnienia do ról. Aplikacja webowa
+  korzysta z tej samej listy, ale o dostępie decyduje backend.
+  \item \textbf{Błędy.} Przewidziane błędy, na przykład niedostępność Orthanc lub zła
+  kolejność operacji, są zgłaszane jako nazwane wyjątki i zamieniane na odpowiedź JSON
+  \texttt{\{"code", "detail"\}}: stały kod dla aplikacji i komunikat po polsku dla użytkownika.
+  Nieprzewidziany błąd wycofuje transakcję, trafia do logu i daje ogólną odpowiedź 500.
+  \item \textbf{Spójność.} Operacje zmieniające status, takie jak zatwierdzenie lub cofnięcie
+  weryfikacji, blokują rekordy wyników na czas transakcji, więc dwie osoby nie zatwierdzą tego
+  samego wyniku jednocześnie.
+  \item \textbf{Logi.} Filtr w backendzie i workerach zastępuje w logach numery PESEL
+  znacznikiem; treści opisów i danych pacjentek kod celowo nie loguje.
+\end{itemize}
+
+Ustawienia produkcyjne są sprawdzane przy starcie: backend i workery nie uruchomią się
+z włączonym trybem debugowania, domyślnym kluczem lub domyślnymi hasłami do usług. Stan usług
+udostępnia ścieżka \code{/api/health}, sprawdzająca bazę danych, Orthanc, magazyn S3
+i MLflow; korzysta z niej ekran stanu systemu w ustawieniach.
+
+\subsection{Interfejs REST API}\label{sec:api}
 API jest podzielone na obszary odpowiadające modułom backendu. Wszystkie
 ścieżki zaczynają się od \texttt{/api/} i, poza logowaniem i stanem usług,
 wymagają zalogowanej sesji. Tabela~\ref{tab:api} przedstawia najważniejsze
 ścieżki w uproszczeniu.
 
-\begin{longtable}{L{3.0cm}L{6.4cm}L{5.3cm}}
+\begin{longtable}{L{2.9cm}L{7.25cm}L{4.55cm}}
 \caption{Główne obszary API (wybrane ścieżki)}\label{tab:api}\\
 \toprule
 \textbf{Obszar} & \textbf{Przykładowe ścieżki} & \textbf{Zastosowanie}\\
