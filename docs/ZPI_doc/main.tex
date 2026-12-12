@@ -1146,18 +1146,14 @@ Badacz & podgląd wyników i metryk (tylko odczyt) \\
 
 \section{Badania nad ekstrakcją danych z opisów: wybór modelu językowego}\label{sec:badania-ekstrakcji}
 
-Sekcja podsumowuje część badawczą modułu ekstrakcji. Pełna baza wiedzy (hipotezy, konfiguracje, wszystkie liczby, polecenia) znajduje się w \code{workers/extraction/experiments/EXPERIMENTS.md}, obliczenia w notatnikach \code{03_llm_comparison.ipynb} i \code{05_postprocessing.ipynb}.
+Moduł ekstrakcji zamienia opis badania piersi (w dostępnych danych są to opisy mammografii i USG) na dane strukturalne: piersi, zmiany, węzły chłonne i wniosek z kategorią BI-RADS. Ze względu na dane medyczne model językowy działa wyłącznie lokalnie, na laptopie z GPU 6~GB, co ogranicza wybór do modeli o ok.\ 4~mld parametrów w kwantyzacji Q6\_K. Porównano trzy modele: Bielik 4.5B (polski), Qwen3-4B i Gemma 3 4B, na 12 prawdziwych i 30 syntetycznych opisach; każdy model dostał ten sam tekst z OCR. Główną miarą jest \emph{dokładność pól}: odsetek pól formularza weryfikacji zgodnych ze wzorcem (pola błędne, pominięte i nadmiarowe liczą się jako niezgodne). Istotność różnic sprawdzono bootstrapem parowanym. Szczegóły i wszystkie wyniki zawiera \code{workers/extraction/experiments/EXPERIMENTS.md}.
 
-\subsection{Punkt wyjścia}
-
-Moduł zamienia zdjęcie opisu MMG/USG na dane strukturalne (piersi, zmiany, węzły, wniosek z BI-RADS), które radiolog sprawdza w aplikacji; kolejka weryfikacji jest uporządkowana według niepewności modelu. Model działa wyłącznie lokalnie (dane medyczne), na laptopie z GPU 6~GB, co ogranicza wybór do modeli ok.\ 4~mld parametrów w kwantyzacji Q6\_K. Porównano trzy modele na 12 prawdziwych i 30 syntetycznych opisach; każdy dostał ten sam tekst z OCR, a istotność różnic sprawdzono bootstrapem parowanym.
-
-\subsection{Porównanie modeli}
+\subsection{Porównanie modeli i poprawki błędów}
 
 \begin{table}[H]
 \centering
-\caption{Porównanie modeli językowych (dokładność pól na prawdziwych opisach, przedział w nawiasie)}\label{tab:llm-porownanie}
-\begin{tabularx}{\textwidth}{L{2.4cm}L{3.2cm}L{3.6cm}L{3.0cm}L{1.2cm}}
+\caption{Porównanie modeli na 12 prawdziwych opisach (dokładność pól, 95\% przedział ufności)}\label{tab:llm-porownanie}
+\begin{tabularx}{\textwidth}{L{2.4cm}L{3.0cm}L{3.6cm}L{3.2cm}L{1.4cm}}
 \toprule
 \textbf{Model} & \textbf{Dokładność pól} & \textbf{Mocna strona} & \textbf{Słaba strona} & \textbf{s/opis} \\
 \midrule
@@ -1168,34 +1164,33 @@ Gemma 3 4B & 0,74 [0,69; 0,79] & -- & tworzy nadmiar zmian & 90 \\
 \end{tabularx}
 \end{table}
 
-\subsection{Skuteczność poprawek błędów systematycznych}
+Przy 12 opisach różnice dokładności są nieistotne; o wyborze decydują powtarzalne błędy, które każdy model popełnia inaczej. Sprawdzono dwa sposoby ich naprawy (tabela~\ref{tab:poprawki}): dodatkowe reguły w prompcie oraz proste reguły w kodzie, stosowane do odpowiedzi modelu (\code{workers/extraction/structuring/postprocess.py}). Reguły w kodzie dopisują prawidłowe węzły ze zdań typu „doły pachowe bez cech patologii”, zastępują przekłamany tekst najbliższym fragmentem tekstu z OCR i ustawiają \texttt{null} w polach tak/nie, o których opis milczy.
 
 \begin{table}[H]
 \centering
-\caption{Dwa sposoby naprawy błędów systematycznych}\label{tab:poprawki}
-\begin{tabularx}{\textwidth}{L{4.2cm}L{2.6cm}L{3.2cm}X}
+\caption{Skuteczność dwóch sposobów naprawy błędów systematycznych}\label{tab:poprawki}
+\begin{tabularx}{\textwidth}{L{4.0cm}L{3.0cm}L{3.6cm}X}
 \toprule
-\textbf{Poprawka} & \textbf{Qwen3: węzły F1} & \textbf{Bielik: słowa spoza OCR} & \textbf{Efekt} \\
+\textbf{Poprawka} & \textbf{Qwen3: F1 węzłów} & \textbf{Bielik: słowa spoza tekstu OCR} & \textbf{Efekt} \\
 \midrule
-reguły w prompcie (v7) & 0,54 $\to$ 0,46 & 4,4\% $\to$ 5,5\% & brak \\
-reguły w kodzie po modelu & 0,46 $\to$ \textbf{0,81} & 5,5\% $\to$ \textbf{0,4\%} & istotny \\
-reguły w pipeline i pola tak/nie & 0,46 $\to$ \textbf{0,86} & 5,5\% $\to$ \textbf{0,4\%} & dokładność pól Qwen3 0,79 $\to$ 0,82 \\
+reguły w prompcie & 0,54 $\to$ 0,46 & 4,4\% $\to$ 5,5\% & brak poprawy \\
+reguły w kodzie & 0,46 $\to$ \textbf{0,86} & 5,5\% $\to$ \textbf{0,4\%} & istotna poprawa \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Po poprawkach w kodzie dokładność pól na prawdziwych opisach wynosi 0,79 (Qwen3) i 0,74 (Bielik); żadna różnica nie jest istotna, także w węzłach (wcześniej Bielik był istotnie lepszy). Na zapisanych odpowiedziach v7 dokładność wynosi 0,82 (Qwen3) i 0,76 (Bielik). Ocena mierzy to, czego używa formularz weryfikacji: typ zmiany porównywany jest po rodzaju (zmiana ogniskowa, torbiel, zwapnienia, zaburzenie architektoniki), a pewność połączenia obserwacji, której formularz nie pokazuje, nie wlicza się do wyniku.
+Po wprowadzeniu reguł w kodzie dokładność pól wynosi 0,82 dla Qwen3 i 0,76 dla Bielika, a różnica między modelami nie jest istotna. Wynik ten jest optymistyczny, ponieważ reguły powstały po obejrzeniu błędów na tych samych 12 opisach.
 
 \subsection{Test na nowych opisach}
 
-Reguły zamrożono i sprawdzono na 17 prawdziwych opisach, których wcześniej nikt nie oglądał. Pochodzą z internetu (pacjentki wklejały je na portale z pytaniami do lekarzy): to głównie opisy USG, przepisane ręcznie, często bez nagłówka i wniosku. Złoty standard przygotował Claude (ten sam model, który pisał reguły), a wątpliwe przypadki rozstrzygnął autor.
+Dlatego reguły zamrożono i sprawdzono na 17 prawdziwych opisach, których wcześniej nie oglądano. Pochodzą z publicznych portali z pytaniami do lekarzy: to głównie krótkie opisy USG, przepisane ręcznie, często bez nagłówka i wniosku. Wzorzec przygotowano półautomatycznie z użyciem modelu językowego, a wątpliwe przypadki rozstrzygnął i sprawdził autor; nie jest on więc w pełni niezależny od reguł.
 
 \begin{table}[H]
 \centering
-\caption{Test na 17 nowych opisach}\label{tab:nowe-opisy}
+\caption{Wyniki na 17 nowych opisach}\label{tab:nowe-opisy}
 \begin{tabularx}{\textwidth}{L{2.6cm}L{4.4cm}L{2.2cm}L{2.2cm}L{1.4cm}}
 \toprule
-\textbf{Model} & \textbf{Dokładność pól: bez reguł $\to$ z regułami} & \textbf{Zmiany F1} & \textbf{Węzły F1} & \textbf{s/opis} \\
+\textbf{Model} & \textbf{Dokładność pól: bez reguł $\to$ z regułami} & \textbf{F1 zmian} & \textbf{F1 węzłów} & \textbf{s/opis} \\
 \midrule
 Qwen3-4B & 0,62 $\to$ \textbf{0,68} & 0,38 & 0,50 & 19 \\
 Bielik 4.5B & 0,48 $\to$ \textbf{0,55} & 0,53 & 0,52 & 29 \\
@@ -1203,65 +1198,18 @@ Bielik 4.5B & 0,48 $\to$ \textbf{0,55} & 0,53 & 0,52 & 29 \\
 \end{tabularx}
 \end{table}
 
+Reguły istotnie poprawiają dokładność pól u obu modeli; najwięcej daje reguła pól tak/nie (liczba fałszywych wartości \texttt{false} spada z 23 do 1 u Qwen3 i z 63 do 7 u Bielika). Reguła węzłów prawie nie działa, bo zna tylko sformułowania z opisów szpitalnych. Qwen3 jest istotnie lepszy w dokładności pól (+0,13); w F1 zmian i węzłów różnice nie są istotne. Największym nowym błędem Qwen3 jest branie opisu USG bez nagłówka za mammografię (5 z 17 opisów), przez co jego zmiany nie łączą się ze wzorcem.
+
+\subsection{Wnioski i decyzje}
+
 \begin{itemize}
-  \item Reguły istotnie poprawiają dokładność pól u obu modeli. Najwięcej daje reguła pól tak/nie (fałszywe \texttt{false}: 23 $\to$ 1 i 63 $\to$ 7); poprawka tekstu zmniejsza przekłamania Bielika o połowę.
-  \item Reguła węzłów prawie nie działa na nowych opisach: zna tylko formułki z 12 opisów szpitalnych, a w internecie radiolodzy piszą inaczej.
-  \item Qwen3 jest istotnie lepszy od Bielika w dokładności pól (+0,13); w zmianach i węzłach różnica jest nieistotna.
-  \item Największy nowy błąd: opis bez nagłówka „USG” Qwen3 bierze za mammografię (5 z 17), przez co zmiany nie łączą się z wzorcem. Przy poprawnej modalności zmiany F1 wynosi 0,64 (Bielik 0,75).
+  \item \textbf{Wybrano Qwen3-4B}: po poprawkach nie jest istotnie gorszy w żadnej mierze, jest 1,5--2$\times$ szybszy, wiernie przepisuje tekst, a na nowych opisach jest istotnie lepszy w dokładności pól. Bielik 4.5B pozostaje modelem zapasowym, bo jego niepewność lepiej wskazuje błędy, co ma znaczenie dla kolejki weryfikacji. Gemmę odrzucono (nadmiar zmian, najwolniejsza).
+  \item \textbf{Błędy systematyczne poprawia się w kodzie, nie w prompcie}: małe modele nie stosują się do dodatkowych instrukcji, a proste reguły po modelu usuwają te same błędy.
+  \item \textbf{Pola tak/nie mają trzy wartości}: \texttt{true}, gdy opis cechę stwierdza, \texttt{false}, gdy jej zaprzecza, i \texttt{null}, gdy o niej milczy. Formularz pokazuje wtedy puste pole zamiast faktu, którego w opisie nie ma.
+  \item \textbf{Dane syntetyczne} odtwarzają te same błędy i ranking modeli, ale dają wyniki wyższe o 4--9 pp; nadają się do szybkiego sprawdzania poprawek, nie do oceny końcowej.
 \end{itemize}
 
-\subsection{Wnioski}
-
-\begin{enumerate}
-  \item Ogólna dokładność nie rozstrzyga wyboru; przy 12 opisach różnice są nieistotne, rozstrzygają konkretne, powtarzalne błędy.
-  \item Każdy model myli się systematycznie i inaczej: Qwen3 pomija formułkę o dołach pachowych, Gemma dzieli jedną zmianę na kilka, Bielik w ok.\ 4\% słów gubi polskie znaki lub dopisuje słowa (to nie wina ustawień generowania). Porównanie mówi więc więcej o tym, co poprawić, niż o tym, który model jest lepszy.
-  \item Polski model nie wygrał z założenia: Bielik rozumie strukturę opisu, ale słabiej przepisuje tekst dosłownie, a tego wymaga schemat.
-  \item Konwencję wyznacza to, jak wynik jest używany: pola tak/nie to \texttt{true}, gdy opis cechę stwierdza, \texttt{false}, gdy zaprzecza, a \texttt{null}, gdy milczy, więc formularz pokazuje puste pole zamiast faktu, którego w opisie nie ma.
-  \item Dane syntetyczne są użyteczne, ale łatwiejsze: dają o 4--9 pp wyższe wyniki, odtwarzają te same błędy i podobny ranking; nadają się do szybkiego testowania poprawek, nie do oceny końcowej (CER OCR 1,1\% wobec 3,8\% na prawdziwych).
-  \item Małe modele nie słuchają dodatkowych reguł: trzy nowe reguły w prompcie nie zmieniły żadnego błędu, a proste reguły w kodzie je usunęły.
-  \item Wynik po poprawkach jest optymistyczny, bo reguły powstały po obejrzeniu błędów na tych samych 12 opisach; rozstrzygający jest test na nowych opisach.
-  \item Sprzęt jest realnym ograniczeniem: konsumencki laptop nie wytrzymywał długiego obciążenia GPU, więc obliczenia zapisują postęp po każdym opisie.
-\end{enumerate}
-
-\subsection{Podjęte decyzje}
-
-\begin{longtable}{L{5.4cm}L{9.3cm}}
-\toprule
-\textbf{Decyzja} & \textbf{Uzasadnienie} \\
-\midrule
-\endhead
-LLM tylko lokalnie & dane medyczne nie opuszczają infrastruktury \\
-Kwantyzacja Q6\_K dla wszystkich modeli & Bielik q8\_0 z kontekstem 8k nie mieści się w 6~GB VRAM; równe warunki porównania \\
-Ocena według formularza weryfikacji & metryka mierzy to, co trafia do lekarza \\
-Jedna konwencja pól tak/nie: \texttt{null}, gdy opis milczy & system przenosi dane z opisu, nie dopowiada; puste pole jest widoczne dla lekarza \\
-Gemma 3 4B odrzucona & nadmiar zmian, najsłabsza na danych syntetycznych, najwolniejsza \\
-Prompt v7 zostaje & bez wpływu na wynik, ale zapisuje konwencje złotego standardu \\
-Błędy systematyczne poprawiane w kodzie po modelu & reguły w prompcie nie działały, reguły w kodzie tak \\
-Konwencja \texttt{null} wymuszana w kodzie & reguła w prompcie nie zmieniła odpowiedzi; reguła w kodzie nie zmienia żadnej wartości złotego standardu \\
-Reguły zamrożone & powstały na tych samych 12 opisach; kolejne zmiany tylko po teście na nowych opisach \\
-\textbf{Qwen3-4B wybrany} & po poprawkach nie jest istotnie gorszy w niczym, 1,5--2$\times$ szybszy, wiernie przepisuje tekst; na nowych opisach istotnie lepszy w dokładności pól \\
-Bielik 4.5B modelem zapasowym & lepiej wskazuje swoje błędy niepewnością (ważne dla kolejki weryfikacji) \\
-\bottomrule
-\end{longtable}
-
-Model językowy nie jest zapisany na stałe w kodzie: jest częścią konfiguracji wersji modułu ekstrakcji i zmienia się go na ekranie modeli, tak jak każdą inną wersję (propozycja, decyzja administratora, rollback). Pierwsza wersja ekstrakcji, utworzona przy migracji bazy z ustawień środowiska (\texttt{LLM\_MODEL}), przy domyślnej konfiguracji wskazuje Bielika 4.5B; aby używać Qwen3-4B, administrator tworzy kolejną wersję modułu wskazującą ten model, a Bielik pozostaje dostępny do przywrócenia.
-
-\subsection{Możliwe przyszłe decyzje}
-
-\begin{longtable}{L{6.2cm}L{8.5cm}}
-\toprule
-\textbf{Jeśli\dots} & \textbf{to\dots} \\
-\midrule
-\endhead
-test na opisach szpitalnych z nagłówkami da podobny wynik & Qwen3 zostaje modelem produkcyjnym na stałe \\
-modalność bez nagłówka nadal będzie mylona & rozpoznawanie USG po słowach typowych dla USG (echogeniczność, elastografia), sprawdzone na nowych opisach \\
-na nowych opisach Bielik okaże się istotnie lepszy albo reguły przestaną działać & powrót do Bielika z poprawką tekstu; reguły do przeglądu \\
-kolejność kolejki weryfikacji okaże się ważniejsza niż szybkość & ponowne rozważenie Bielika (lepsza korelacja niepewności z błędami) \\
-reguły w kodzie nie wystarczą na nowych opisach & większy model (np.\ Bielik 11B) na mocniejszym sprzęcie lub serwerze uczelni \\
-z weryfikacji uzbiera się kilkaset poprawionych opisów & fine-tuning LoRA wybranego modelu; do tego czasu rozbudowa danych syntetycznych \\
-radiolog uzna, że brak wzmianki w opisie MMG oznacza brak cechy & zmiana konwencji na \texttt{false}, aktualizacja złotego standardu i promptu, ponowna ocena \\
-\bottomrule
-\end{longtable}
+Model językowy jest częścią konfiguracji wersji modułu ekstrakcji, więc jego zmiana przechodzi przez rejestr wersji (propozycja, decyzja administratora, możliwy rollback). Kolejnym krokiem jest sprawdzenie wyboru na opisach szpitalnych z nagłówkami; gdy z weryfikacji w aplikacji uzbiera się kilkaset poprawionych opisów, możliwe jest dotrenowanie wybranego modelu (LoRA).
 
 \section{Wyniki segmentacji}\label{sec:segmentacja-wyniki}
 
