@@ -20,9 +20,9 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from users.permissions import require_permission
 
-from .decisions import wrong_status
+from .decisions import another_in_use, wrong_status
 from .errors import LlmServerUnavailable
-from .models import ModelVersion
+from .models import AnotherVersionInUse, ModelVersion
 
 logger = logging.getLogger(__name__)
 
@@ -352,7 +352,10 @@ def promote_version(request, version):
             return refused
         model.restore = False
         # the admin's note, or the reason of the proposal when there is none
-        model.put_in_use(request.user, reason=str(request.data.get("reason") or model.reason))
+        try:
+            model.put_in_use(request.user, reason=str(request.data.get("reason") or model.reason))
+        except AnotherVersionInUse:
+            return another_in_use()
     record_audit(request, kind="model_promoted", object=f"ext {model.version}")
     return Response(_payload(model))
 

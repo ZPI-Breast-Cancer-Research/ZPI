@@ -5,6 +5,13 @@ from mlops.models import ModelVersion
 from rest_framework import status
 
 
+def _in_use(version, user):
+    """A version that replaced the one from the migration (mlops 0006)."""
+    model = ModelVersion.objects.create(module="ext", name="extraction", version=version)
+    model.put_in_use(user)
+    return model
+
+
 @pytest.mark.django_db
 def test_extraction_overview_requires_authentication(api_client):
     response = api_client.get(reverse("extraction-overview"))
@@ -35,13 +42,8 @@ def test_extraction_overview_empty_data(authenticated_client):
 
 
 @pytest.mark.django_db
-def test_extraction_overview_returns_production_version(authenticated_client):
-    model = ModelVersion.objects.create(
-        module="ext",
-        name="extraction",
-        version="ext-1",
-        status=ModelVersion.StatusChoices.PRODUCTION,
-    )
+def test_extraction_overview_returns_production_version(authenticated_client, user):
+    model = _in_use("ext-1", user)
 
     response = authenticated_client.get(reverse("extraction-overview"))
 
@@ -51,13 +53,8 @@ def test_extraction_overview_returns_production_version(authenticated_client):
 
 
 @pytest.mark.django_db
-def test_extraction_overview_counts_approved_reports(authenticated_client, study):
-    model = ModelVersion.objects.create(
-        module="ext",
-        name="extraction",
-        version="ext-2",
-        status=ModelVersion.StatusChoices.PRODUCTION,
-    )
+def test_extraction_overview_counts_approved_reports(authenticated_client, user, study):
+    model = _in_use("ext-2", user)
 
     ExtractionResult.objects.create(
         study=study,
@@ -79,13 +76,8 @@ def test_extraction_overview_counts_approved_reports(authenticated_client, study
 
 
 @pytest.mark.django_db
-def test_extraction_overview_calculates_field_corrections(authenticated_client, study):
-    model = ModelVersion.objects.create(
-        module="ext",
-        name="extraction",
-        version="ext-3",
-        status=ModelVersion.StatusChoices.PRODUCTION,
-    )
+def test_extraction_overview_calculates_field_corrections(authenticated_client, user, study):
+    model = _in_use("ext-3", user)
 
     ExtractionResult.objects.create(
         study=study,
@@ -105,13 +97,8 @@ def test_extraction_overview_calculates_field_corrections(authenticated_client, 
 
 
 @pytest.mark.django_db
-def test_extraction_overview_returns_zero_when_field_unchanged(authenticated_client, study):
-    model = ModelVersion.objects.create(
-        module="ext",
-        name="extraction",
-        version="ext-4",
-        status=ModelVersion.StatusChoices.PRODUCTION,
-    )
+def test_extraction_overview_returns_zero_when_field_unchanged(authenticated_client, user, study):
+    model = _in_use("ext-4", user)
 
     ExtractionResult.objects.create(
         study=study,

@@ -164,7 +164,9 @@ The mask of a study. A study has at most one.
 ### `module_version`
 
 A version of one processing module. Three kinds of version share the table; the columns of the
-other kinds stay empty. A version can be edited only in status `new`; once proposed it does not change. An `ext` version goes `new` → `candidate` (proposed) → `production` or `rejected`; a proposal brings back an `archived` version with `restore`. One proposal per module waits at a time.
+other kinds stay empty. A version can be edited only in status `new`; once proposed it does not change. An `ext` version goes `new` → `candidate` (proposed) → `production` or `rejected`; a proposal brings back an `archived` version with `restore`. One proposal per module waits at a time. At most one version per module is in `production` (partial
+unique index `one_version_in_use`). When a fine-tuned `seg` version was trained and on how many
+studies is in its `training_run` and `training_case` rows.
 
 | Column | Type | Module | Description |
 | :--- | :--- | :--- | :--- |
@@ -184,9 +186,6 @@ other kinds stay empty. A version can be edited only in status `new`; once propo
 | `prompt_version` | varchar | `ext` | |
 | `structured_output` | boolean | `ext` | Whether the LLM is forced to answer in the form schema. |
 | `few_shot_examples` | json | `ext` | List of `{report, output, report_id?}`; the whole set is one value, as it goes into the prompt. `report_id` marks an example taken from a verified report, which the evaluation of the version leaves out. |
-| `trained_at` | datetime | `seg` | |
-| `training_cases` | integer | `seg` | |
-| `celery_task_id` | varchar | `seg` | Lets a running training be stopped. |
 | `weights_uri` | varchar | `seg` | `s3://models/seg/<version>/` holding the published weights and `weights_manifest.json` ([ADR 0005](adr/0005-rejestr-wersji-modelu-segmentacji.md)); empty: the worker uses `SEGMENTATION_MODEL_DIR`. |
 | `dataset` | varchar | all | Name of the set the version was trained on and its metrics were computed on; written by the worker. |
 | `metrics` | json | all | See below. |

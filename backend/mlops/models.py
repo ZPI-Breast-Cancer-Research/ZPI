@@ -1,5 +1,9 @@
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 from django.utils import timezone
+
+
+class AnotherVersionInUse(Exception):
+    """Another version of the module was put in use at the same moment."""
 
 
 class ModelVersion(models.Model):
@@ -68,9 +72,7 @@ class ModelVersion(models.Model):
         help_text='[{"report", "output", "report_id"?}]; the whole set goes into the prompt',
     )
 
-    trained_at = models.DateTimeField(null=True, blank=True)
-    training_cases = models.PositiveIntegerField(null=True, blank=True)
-    celery_task_id = models.CharField(max_length=64, blank=True, default="")
+    # module seg: when and on how many studies it was trained is in the run (``trained_by``)
     weights_uri = models.CharField(
         max_length=300,
         blank=True,
@@ -104,6 +106,12 @@ class ModelVersion(models.Model):
         db_table = "module_version"
         constraints = [
             models.UniqueConstraint(fields=["module", "version"], name="uniq_module_version"),
+            models.UniqueConstraint(
+                fields=["module"],
+                condition=models.Q(status="production"),
+                name="one_version_in_use",
+                violation_error_message="Inna wersja tego modułu jest już w użyciu.",
+            ),
         ]
 
     def __str__(self):
@@ -118,16 +126,32 @@ class ModelVersion(models.Model):
         """Make this the version in use of its module and retire the one it replaces.
 
         The status and the usage periods change together, so they cannot disagree.
+        AnotherVersionInUse when someone else did the same with another version in the meantime
+        (the database allows one version in use per module); then nothing changes.
         """
+        try:
+            self._put_in_use(user, reason)
+        except IntegrityError as error:
+            raise AnotherVersionInUse(f"{self.module} v{self.version}") from error
+
+    def _put_in_use(self, user, reason: str) -> None:
         now = timezone.now()
         with transaction.atomic():
-            replaced = ModelVersion.objects.filter(
-                module=self.module, status=self.StatusChoices.PRODUCTION
-            ).exclude(pk=self.pk)
+            # Locked and read once: both updates below then mean the same version. A second person
+            # waits here, finds it already replaced, and the constraint stops the save.
+            replaced = list(
+                ModelVersion.objects.filter(
+                    module=self.module, status=self.StatusChoices.PRODUCTION
+                )
+                .exclude(pk=self.pk)
+                .select_for_update()
+            )
             ModuleUsagePeriod.objects.filter(
                 module_version__in=replaced, ended_at__isnull=True
             ).update(ended_at=now)
-            replaced.update(status=self.StatusChoices.ARCHIVED)
+            ModelVersion.objects.filter(pk__in=[version.pk for version in replaced]).update(
+                status=self.StatusChoices.ARCHIVED
+            )
 
             self.status = self.StatusChoices.PRODUCTION
             self.decided_by = user

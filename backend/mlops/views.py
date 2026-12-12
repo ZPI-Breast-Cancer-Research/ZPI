@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from audit.utils import record_audit
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Count, Q
 from django.db.models.functions import TruncWeek
 from django.http import JsonResponse
@@ -18,9 +19,9 @@ from segmentation.models import StatusChoices as SegStatus
 from users.permissions import require_permission
 
 from . import training_data, training_runs
-from .decisions import UNDECIDED, wrong_status
+from .decisions import UNDECIDED, another_in_use, wrong_status
 from .extraction_versions import few_shot_report_ids
-from .models import ModelVersion, ModuleUsagePeriod
+from .models import AnotherVersionInUse, ModelVersion, ModuleUsagePeriod, TrainingCase
 
 VERIFIED = (SegStatus.APPROVED, SegStatus.CORRECTED)
 # the nightly window of retraining; the threshold is in training_runs
@@ -118,8 +119,17 @@ def _next_retraining():
 def segmentation_overview(request):
     db_versions = (
         ModelVersion.objects.filter(module=ModelVersion.ModuleChoices.SEG)
-        .select_related("decided_by", "proposed_by")
+        .select_related("decided_by", "proposed_by", "trained_by")
         .prefetch_related("periods")
+        .annotate(
+            cases_trained_on=Count(
+                "trained_by__cases",
+                filter=Q(
+                    trained_by__cases__role=TrainingCase.RoleChoices.TRAIN,
+                    trained_by__cases__excluded_reason="",
+                ),
+            )
+        )
         .order_by("-created_at")
     )
 
@@ -210,6 +220,8 @@ def segmentation_overview(request):
 
     for model_version in db_versions:
         model_results = SegmentationResult.objects.filter(model=model_version)
+        # None for a version trained outside the application, e.g. the base model
+        trained_by = getattr(model_version, "trained_by", None)
 
         metrics = None
         measured = model_version.metrics or {}
@@ -252,8 +264,8 @@ def segmentation_overview(request):
             {
                 "version": model_version.version,
                 "status": map_version_status(model_version),
-                "trainedAt": _iso(model_version.trained_at),
-                "trainingCases": model_version.training_cases,
+                "trainedAt": _iso(trained_by.finished_at) if trained_by else None,
+                "trainingCases": model_version.cases_trained_on if trained_by else None,
                 "metrics": metrics,
                 "periods": periods,
                 "agreement": agreement,
@@ -382,9 +394,14 @@ def extraction_overview(request):
     return Response(overview, status=status.HTTP_200_OK)
 
 
-def _segmentation_version(version):
+def _segmentation_version(version, versions=ModelVersion.objects):
     """These endpoints act on segmentation; extraction can have the same version number."""
-    return get_object_or_404(ModelVersion, module=ModelVersion.ModuleChoices.SEG, version=version)
+    return get_object_or_404(versions, module=ModelVersion.ModuleChoices.SEG, version=version)
+
+
+def _locked_version(version):
+    """For a decision: a second one on the same version waits and sees the status of the first."""
+    return _segmentation_version(version, ModelVersion.objects.select_for_update())
 
 
 @api_view(["GET"])
@@ -399,11 +416,15 @@ def version_gate(request, version):
 @api_view(["POST"])
 @require_permission(["manageModels"])
 def promote_model(request, version):
-    model_ver = _segmentation_version(version)
-    refused = wrong_status(model_ver, UNDECIDED)
-    if refused:
-        return refused
-    model_ver.put_in_use(request.user, reason=request.data.get("reason", ""))
+    with transaction.atomic():
+        model_ver = _locked_version(version)
+        refused = wrong_status(model_ver, UNDECIDED)
+        if refused:
+            return refused
+        try:
+            model_ver.put_in_use(request.user, reason=request.data.get("reason", ""))
+        except AnotherVersionInUse:
+            return another_in_use()
 
     dice = model_ver.metrics.get("dice")
     record_audit(
@@ -418,17 +439,18 @@ def promote_model(request, version):
 @api_view(["POST"])
 @require_permission(["manageModels"])
 def reject_model(request, version):
-    model_ver = _segmentation_version(version)
-    # the version in use is replaced by promoting another one, never rejected
-    refused = wrong_status(model_ver, UNDECIDED)
-    if refused:
-        return refused
     reason = request.data.get("reason", "")
+    with transaction.atomic():
+        model_ver = _locked_version(version)
+        # the version in use is replaced by promoting another one, never rejected
+        refused = wrong_status(model_ver, UNDECIDED)
+        if refused:
+            return refused
 
-    model_ver.status = ModelVersion.StatusChoices.REJECTED
-    model_ver.decided_by = request.user
-    model_ver.reason = reason
-    model_ver.save()
+        model_ver.status = ModelVersion.StatusChoices.REJECTED
+        model_ver.decided_by = request.user
+        model_ver.reason = reason
+        model_ver.save()
 
     record_audit(
         request,
@@ -443,11 +465,15 @@ def reject_model(request, version):
 @api_view(["POST"])
 @require_permission(["manageModels"])
 def rollback_model(request, version):
-    target_model = _segmentation_version(version)
-    refused = wrong_status(target_model, (ModelVersion.StatusChoices.ARCHIVED,))
-    if refused:
-        return refused
-    target_model.put_in_use(request.user, reason=request.data.get("reason", ""))
+    with transaction.atomic():
+        target_model = _locked_version(version)
+        refused = wrong_status(target_model, (ModelVersion.StatusChoices.ARCHIVED,))
+        if refused:
+            return refused
+        try:
+            target_model.put_in_use(request.user, reason=request.data.get("reason", ""))
+        except AnotherVersionInUse:
+            return another_in_use()
 
     record_audit(
         request,

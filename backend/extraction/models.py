@@ -65,6 +65,7 @@ class ExtractionResult(models.Model):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
+        limit_choices_to={"module": "ext"},
         related_name="extraction_results",
     )
     # the OCR version (module ocr); empty for text and manual reports
@@ -73,6 +74,7 @@ class ExtractionResult(models.Model):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
+        limit_choices_to={"module": "ocr"},
         related_name="ocr_results",
     )
     # UPLOADED until someone orders the processing or the report is assigned to a study
