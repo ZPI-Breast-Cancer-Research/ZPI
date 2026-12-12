@@ -37,10 +37,19 @@ function kindOf(description: string): Series | null {
   const d = description.toLowerCase();
   if (/sub|0000/.test(d)) return "sub";
   if (/\bpre\b|pre[-_ ]|przed|native|bez kontr|0001/.test(d)) return "pre";
-  if (/post|1st|\bph[1-9]|\+c|kontr|contrast|0002/.test(d)) return "post";
+  if (/post|1st|2nd|3rd|[4-9]th|\bph[1-9]|\+c|kontr|contrast|0002/.test(d)) return "post";
   // a dynamic series with no phase number or contrast mark is the one before contrast (Duke: "ax 3d dyn")
   if (/dyn/.test(d)) return "pre";
   return null;
+}
+
+// The slices of a series: the phases of one dynamic acquisition share them, another scan after
+// contrast (other plane, other resolution) does not.
+function gridOf(instances: DicomJson[]): string {
+  const numbers = (item: DicomJson, key: string) => (item[key]?.Value ?? []).map((v) => Number(v).toFixed(2)).join(",");
+  const positions = instances.map((i) => numbers(i, "00200032")).sort();
+  const first = instances[0] ?? {};
+  return [tag(first, "00280010"), tag(first, "00280011"), numbers(first, "00280030"), numbers(first, "00200037"), ...positions].join("|");
 }
 
 export async function findSeries(studyUid: string): Promise<Partial<Record<Series, string>>> {
@@ -48,21 +57,29 @@ export async function findSeries(studyUid: string): Promise<Partial<Record<Serie
     .filter((s) => tag(s, "00080060") === "MR")
     .map((s) => ({ uid: String(tag(s, "0020000E")), description: String(tag(s, "0008103E") ?? "") }))
     // the first match of a kind wins, so Ph1 comes before Ph2
-    .sort((a, b) => a.description.localeCompare(b.description));
+    .sort((a, b) => a.description.localeCompare(b.description, undefined, { numeric: true }));
   if (!list.length) throw new DicomWebError("no-series");
 
   const found: Partial<Record<Series, string>> = {};
   // one series holding the whole dynamic acquisition (ISPY1, GE): its phases are pre, post, ...
-  const phaseCounts = await Promise.all(list.map(async (s) => splitPhases(await seriesMetadata(studyUid, s.uid)).length));
+  const instances = await Promise.all(list.map((s) => seriesMetadata(studyUid, s.uid)));
+  const phaseCounts = instances.map((of) => splitPhases(of).length);
   const dynamic = list.find((_, i) => phaseCounts[i] >= 2);
   if (dynamic) {
     found.pre = phaseKey(dynamic.uid, 0);
     found.post = phaseKey(dynamic.uid, 1);
+    if (phaseCounts[list.indexOf(dynamic)] >= 3) found.post2 = phaseKey(dynamic.uid, 2);
   }
   for (const s of list) {
     if (s === dynamic) continue;
     const kind = kindOf(s.description);
     if (kind && !found[kind]) found[kind] = s.uid;
+  }
+  if (!dynamic && found.post) {
+    const grid = (s: SeriesInfo) => gridOf(instances[list.indexOf(s)]);
+    const first = list.find((s) => s.uid === found.post)!;
+    const second = list.find((s) => s !== first && kindOf(s.description) === "post" && grid(s) === grid(first));
+    if (second) found.post2 = second.uid;
   }
   // nothing recognisable: show the first series as the main one
   found.post ??= list.find((s) => !Object.values(found).includes(s.uid))?.uid ?? list[0].uid;

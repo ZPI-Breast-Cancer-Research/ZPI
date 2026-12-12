@@ -532,7 +532,9 @@ const Viewer = forwardRef<ViewerHandle, Props>(function Viewer(
       return;
     }
     (async () => {
-      const found = roles?.post1 ? { post: roles.post1, ...(roles.pre ? { pre: roles.pre } : {}) } : await findSeries(studyUid);
+      const found = roles?.post1
+        ? { post: roles.post1, ...(roles.post2 ? { post2: roles.post2 } : {}), ...(roles.pre ? { pre: roles.pre } : {}) }
+        : await findSeries(studyUid);
       if (cancelled) return;
       seriesUids.current = found;
       callbacks.current.onSeriesFound?.(Object.keys(found) as Series[]);

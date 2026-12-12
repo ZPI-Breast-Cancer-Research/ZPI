@@ -37,7 +37,7 @@ export default function ViewerBar({ children, series, onSeries, available, show3
         <>
           {children}
           <div className="segmented viewer-bar__series" role="radiogroup" aria-label={t("viewer.series")}>
-            {(["post", "sub", "pre"] as Series[]).map((s) => (
+            {(["post", "post2", "sub", "pre"] as Series[]).map((s) => (
               <button
                 key={s}
                 type="button"
