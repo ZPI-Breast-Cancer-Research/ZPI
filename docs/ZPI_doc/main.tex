@@ -1341,7 +1341,7 @@ uruchomieniu z plikami \texttt{docker-compose.yml} i \texttt{docker-compose.prod
 
 \begin{figure}[H]
   \centering
-  \IfFileExists{images/wdrozenie.drawio.pdf}{\includegraphics[angle=90,width=\textwidth,height=0.82\textheight,keepaspectratio]{images/wdrozenie.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/wdrozenie.drawio.pdf}.}}}
+  \IfFileExists{images/wdrozenie.drawio.pdf}{\includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{images/wdrozenie.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/wdrozenie.drawio.pdf}.}}}
   \caption{Diagram wdrożenia systemu \system{} w profilu produkcyjnym.}
   \label{fig:wdrozenie}
 \end{figure}
@@ -1359,9 +1359,14 @@ Komponenty z diagramu logicznego działają w osobnych kontenerach:
   szpitala kontener tworzy przy starcie certyfikat samopodpisany, przeznaczony tylko do testów.
   \item \texttt{backend} -- aplikacja Django uruchomiona na serwerze gunicorn (port 8000, dwa
   procesy).
-  \item \texttt{worker-segmentation}, \texttt{worker-segmentation-convert},
-  \texttt{worker-training}, \texttt{worker-extraction} -- workery Celery, każdy obsługujący
-  własną kolejkę. Konwersja poprawionych masek działa w osobnym kontenerze z tego samego obrazu
+  \item workery Celery, każdy obsługujący własną kolejkę:
+  \begin{itemize}
+    \item \texttt{worker-segmentation} -- segmentacja,
+    \item \texttt{worker-segmentation-convert} -- konwersja poprawionych masek,
+    \item \texttt{worker-training} -- dotrenowanie,
+    \item \texttt{worker-extraction} -- ekstrakcja danych z opisów.
+  \end{itemize}
+  Konwersja poprawionych masek działa w osobnym kontenerze z tego samego obrazu
   co segmentacja, aby krótkie zadania CPU nie czekały za inferencją na GPU. Worker treningu ma
   powiększoną pamięć współdzieloną (8~GB) na potrzeby nnU-Net. Modele OCR są dołączane do obrazu
   workera ekstrakcji podczas budowania.
@@ -1845,29 +1850,187 @@ odrzucona; pozostałe są publikowane w rejestrze i czekają na decyzję
 administratora. Nowa wersja nigdy nie trafia do produkcji
 automatycznie, a w przypadku regresji można przywrócić wcześniejszą.
 
-\section{Projekt interfejsu i API}
-\subsection{Główne widoki aplikacji}
-Aplikacja webowa obejmuje następujące obszary funkcjonalne:
+\section{Projekt aplikacji webowej}\label{sec:frontend}
+Aplikacja webowa jest jednostronicową aplikacją (SPA) napisaną w React~18 i TypeScript,
+budowaną narzędziem Vite. W środowisku produkcyjnym zbudowane pliki są częścią obrazu gatewaya
+(sekcja~\ref{sec:arch-wdrozenie}), a przeglądarka użytkownika komunikuje się wyłącznie
+z gatewayem: z backendem przez REST API i z archiwum obrazów przez DICOMweb. Obrazy MRI
+wyświetla biblioteka Cornerstone3D, trójwymiarowy podgląd maski -- vtk.js, a pliki DICOM SEG
+odczytuje i zapisuje biblioteka dcmjs.
+
+\subsection{Architektura wewnętrzna}
+Podział aplikacji na komponenty przedstawia rysunek~\ref{fig:komponenty-frontend}. Kod jest
+pogrupowany według funkcji, a nie według rodzaju plików: każdy moduł funkcjonalny zawiera własne
+widoki, logikę i wywołania API. Dzięki temu zmiana jednej funkcji, na przykład weryfikacji,
+dotyczy zwykle jednego katalogu.
+
+\begin{figure}[H]
+  \centering
+  \IfFileExists{images/komponenty-frontend.drawio.pdf}{\includegraphics[width=\textwidth,height=0.8\textheight,keepaspectratio]{images/komponenty-frontend.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/komponenty-frontend.drawio.pdf}.}}}
+  \caption{Diagram komponentów aplikacji webowej.}
+  \label{fig:komponenty-frontend}
+\end{figure}
+
+Aplikacja składa się z czterech części:
 \begin{itemize}
-  \item ekran logowania i obsługę ról;
-  \item listę badań i dodawanie badania;
-  \item kolejkę weryfikacji;
-  \item przeglądarkę obrazów MRI z nakładką maski i narzędziami korekty;
-  \item formularz weryfikacji danych wyodrębnionych z opisu;
-  \item widok podsumowania zmiany;
-  \item ekran wersji modeli, metryk i decyzji administracyjnych;
-  \item ustawienia, zarządzanie kontami, dziennik audytowy i stan systemu.
+  \item \textbf{Kompozycja aplikacji} (\code{main.tsx}, \code{App.tsx}) -- uruchamia
+  aplikację, udostępnia sesję i pamięć podręczną zapytań oraz definiuje trasy wraz z ich
+  ochroną. Strony z przeglądarką obrazów, najcięższą częścią aplikacji, są ładowane dopiero
+  przy pierwszym otwarciu; użytkownikom z uprawnieniem do weryfikacji aplikacja pobiera je
+  w tle, gdy przeglądarka nie jest zajęta.
+  \item \textbf{Strony} (\code{pages/}) -- po jednym widoku dla każdej trasy; składają widok
+  z komponentów modułów funkcjonalnych.
+  \item \textbf{Moduły funkcjonalne} -- pulpit, badania i opisy, przegląd zmian, weryfikacja,
+  przeglądarka obrazów, modele i ustawienia. Moduły używane przez inne udostępniają im
+  interfejs: przeglądarka obrazów (wyświetlanie i edycja maski, eksport DICOM SEG),
+  weryfikacja (model i prezentacja danych opisu), ustawienia (preferencje użytkownika i zapis
+  zdarzeń w dzienniku audytu).
+  \item \textbf{Moduły wspólne} -- uwierzytelnianie i ochrona tras, komponenty układu
+  i komunikatów, teksty interfejsu oraz klient API.
 \end{itemize}
 
-\subsection{Zasady komunikacji}
-Frontend komunikuje się z backendem przez REST API. Ruch do API i DICOMweb
-przechodzi przez nginx. Dostęp do obrazów jest kontrolowany przez mechanizm
-autoryzacji powiązany z sesją użytkownika; przeglądarka nie otrzymuje
-bezpośrednio danych uwierzytelniających do Orthanc. Zadania asynchroniczne
-są zlecane przez backend do Redis/Celery, a interfejs odświeża statusy
-przez cykliczne odpytywanie API.
+Zależności powinny prowadzić od stron przez moduły funkcjonalne do modułów wspólnych.
+Diagram pokazuje również odstępstwa od tej zasady. Przeglądarka obrazów i ustawienia zależą od
+siebie nawzajem (cykl oznaczony na czerwono): przeglądarka odczytuje preferencje, a ustawienia
+potrafią wyzerować zapamiętany układ widoku. Dwa moduły wspólne sięgają do funkcjonalnych:
+komponenty interfejsu odczytują preferencje, a uwierzytelnianie usuwa przy wylogowaniu szkice
+weryfikacji. Odstępstwa te nie utrudniają działania aplikacji, ale są kandydatami do
+uporządkowania, na przykład przez przeniesienie preferencji do modułów wspólnych.
 
-\subsection{Główne obszary API}
+Z backendem komunikuje się wyłącznie klient API, oparty na bibliotece axios i pamięci
+podręcznej TanStack Query. Każde żądanie niesie ciasteczko sesji i token CSRF
+w nagłówku \code{X-CSRFToken}; backend sprawdza token przy żądaniach zmieniających dane. Z archiwum obrazów korzysta tylko
+przeglądarka obrazów, przez DICOMweb (sekcja~\ref{sec:frontend-obrazy}).
+
+\subsection{Nawigacja i dostęp do widoków}\label{sec:frontend-nawigacja}
+Przejścia między ekranami przedstawia maszyna stanów na rysunku~\ref{fig:nawigacja}. Stanami
+są ekrany aplikacji, a przejściami -- działania użytkownika, opisane w postaci
+,,zdarzenie [warunek] / akcja''. Warunki zawierają uprawnienia ról
+z sekcji~\ref{sec:role}. Na diagramie pominięto przejścia z górnego paska, dostępnego na
+każdym ekranie; prowadzą one do ekranów wymienionych w tabeli~\ref{tab:trasy}.
+
+\begin{figure}[H]
+  \centering
+  \IfFileExists{images/nawigacja-frontend.drawio.pdf}{\includegraphics[width=\textwidth]{images/nawigacja-frontend.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/nawigacja-frontend.drawio.pdf}.}}}
+  \caption{Maszyna stanów nawigacji w aplikacji webowej.}
+  \label{fig:nawigacja}
+\end{figure}
+
+\begin{longtable}{L{4.0cm}L{3.4cm}L{2.7cm}L{3.9cm}}
+\caption{Trasy aplikacji webowej i wymagane uprawnienia}\label{tab:trasy}\\
+\toprule
+\textbf{Adres} & \textbf{Ekran} & \textbf{Uprawnienie} & \textbf{Role z dostępem}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Adres} & \textbf{Ekran} & \textbf{Uprawnienie} & \textbf{Role z dostępem}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\code{/logowanie} & Logowanie & -- & bez sesji\\
+\code{/pulpit} (także \code{/}) & Pulpit & sesja & wszystkie\\
+\code{/badania} & Badania & sesja & wszystkie\\
+\code{/badania/:id} & Przegląd zmian & sesja & wszystkie\\
+\code{/weryfikacja},\newline \code{/weryfikacja/:id} & Weryfikacja & \code{review} & radiolog, administrator\\
+\code{/modele} & Modele: segmentacja & \code{viewModels} & badacz, administrator\\
+\code{/modele/ekstrakcja} & Modele: ekstrakcja & \code{viewModels} & badacz, administrator\\
+\code{/konto} & Konto & sesja & wszystkie\\
+\code{/ustawienia} & Ustawienia & \code{administer} & administrator\\
+pozostałe & Nie znaleziono & sesja & wszystkie\\
+\end{longtable}
+
+Użytkownik bez sesji, który otworzy dowolny adres aplikacji, trafia na ekran logowania, a po
+zalogowaniu wraca pod zapamiętany adres. Przy pierwszym logowaniu hasłem tymczasowym
+użytkownik ustawia własne hasło. Wejście bez uprawnienia na adres chroniony, na przykład
+wpisany ręcznie, nie przekierowuje na inny ekran, tylko pokazuje komunikat z listą ról, które
+mają dostęp. Górny pasek pokazuje wyłącznie pozycje dostępne dla roli użytkownika, a na
+poszczególnych ekranach przyciski działań zależą od dalszych uprawnień: dodawanie badań
+(\code{addStudies}), proponowanie wersji modeli (\code{proposeModels}) i decyzje o nich
+(\code{manageModels}). Ograniczenia w aplikacji webowej służą wygodzie użytkownika; o dostępie
+decyduje backend, który sprawdza te same uprawnienia przy każdym żądaniu API.
+
+Wejście do weryfikacji bez wskazanego badania otwiera pierwsze badanie z kolejki, a gdy
+kolejka jest pusta -- listę badań zweryfikowanych tego dnia. Zatwierdzenie badania prowadzi
+do następnego w kolejce. Sesja może zakończyć się na dwa sposoby: wylogowanie usuwa
+niezapisane szkice weryfikacji z komputera, natomiast wygaśnięcie sesji je zachowuje, aby
+radiolog po ponownym zalogowaniu nie stracił pracy. Wygaśnięcie aplikacja rozpoznaje po
+odpowiedzi 401 lub 403 z API, potwierdzonej zapytaniem o profil użytkownika.
+
+\subsection{Stan aplikacji}
+Tabela~\ref{tab:stan-frontend} zestawia miejsca, w których aplikacja przechowuje dane po
+stronie przeglądarki. Dane medyczne pozostają w backendzie i archiwum obrazów; w przeglądarce
+przechowywane są wyłącznie kopie robocze potrzebne do pracy.
+
+\begin{longtable}{L{3.6cm}L{3.4cm}L{7.0cm}}
+\caption{Stan aplikacji webowej po stronie przeglądarki}\label{tab:stan-frontend}\\
+\toprule
+\textbf{Dane} & \textbf{Miejsce} & \textbf{Czas przechowywania i odświeżanie}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Dane} & \textbf{Miejsce} & \textbf{Czas przechowywania i odświeżanie}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Dane z API (badania, kolejka, wersje modeli) & pamięć podręczna TanStack Query & W pamięci karty; odświeżane po każdej zmianie danych, a status odczytu opisu co 5~s i stan systemu co 60~s. Czyszczone przy wylogowaniu.\\
+Zalogowany użytkownik (login, rola) & \code{sessionStorage} & Do zamknięcia karty. Samą sesję przechowuje backend w ciasteczku \code{HttpOnly}.\\
+Szkice weryfikacji (poprawki maski i formularza) & IndexedDB, klucz: login i badanie & Do zatwierdzenia albo wylogowania; zapisywane 800~ms po ostatniej zmianie. Inny użytkownik tego samego komputera ich nie widzi.\\
+Preferencje (motyw, domyślna seria i płaszczyzna, widoczność maski, podpowiedzi) & \code{localStorage}, osobno dla każdego loginu & Trwale w przeglądarce.\\
+Układ przeglądarki obrazów & \code{sessionStorage} & Do zamknięcia karty.\\
+Filtr listy badań i wybrane badanie & adres strony (np.\ \code{?filtr=}, \code{?badanie=}) & Zachowane przy odświeżeniu i powrocie do listy.\\
+\end{longtable}
+
+Wyniki przetwarzania w tle nie są przesyłane do przeglądarki aktywnie: aplikacja pobiera je
+przy kolejnym odczycie danych, a tam, gdzie użytkownik czeka na wynik, cyklicznie odpytuje API.
+Szkice i preferencje są przechowywane w przeglądarce tymczasowo, do czasu, gdy backend będzie
+je zapisywał przy profilu użytkownika.
+
+\subsection{Wczytywanie obrazów}\label{sec:frontend-obrazy}
+Przeglądarka obrazów pobiera dane bezpośrednio z archiwum DICOM przez DICOMweb, ale każde
+żądanie przechodzi przez gateway, który najpierw pyta backend o zgodę
+(rysunek~\ref{fig:sekwencja-obrazy}). Backend przepuszcza tylko odczyt i tylko dla ważnej
+sesji użytkownika z uprawnieniem do weryfikacji. Dopiero wtedy gateway przekazuje żądanie do
+Orthanc, dodając własne dane dostępowe, których przeglądarka nigdy nie otrzymuje.
+
+\begin{figure}[H]
+  \centering
+  \IfFileExists{images/sekwencja-obrazy.drawio.pdf}{\includegraphics[width=\textwidth]{images/sekwencja-obrazy.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/sekwencja-obrazy.drawio.pdf}.}}}
+  \caption{Diagram sekwencji wczytania obrazów badania przez DICOMweb.}
+  \label{fig:sekwencja-obrazy}
+\end{figure}
+
+Przeglądarka pobiera listę serii badania (QIDO-RS), ich metadane i kolejne klatki obrazów
+(WADO-RS) oraz plik DICOM SEG z maską modelu. Z klatek składa trójwymiarowe wolumeny faz
+badania i nakłada na nie maskę. Klatki są identyfikowane przez UID-y i nie zmieniają się,
+dlatego gateway pozwala przeglądarce przechowywać je przez dobę: badanie otwarte ponownie
+nie jest pobierane drugi raz. Listy serii i metadane nie są przechowywane, ponieważ badanie
+może otrzymać nową serię, na przykład poprawioną maskę.
+
+\subsection{Poprawa i zatwierdzenie maski}\label{sec:frontend-maska}
+Przebieg poprawy maski przez radiologa przedstawia rysunek~\ref{fig:sekwencja-maska}.
+Przy otwarciu badania aplikacja sprawdza, czy istnieje szkic, i odtwarza zapisane poprawki,
+gdy obrazy i maska modelu są już wyświetlone. Każda zmiana maski lub formularza jest
+zapisywana w szkicu, gdy użytkownik przestanie pracować na 800~ms, więc opuszczenie ekranu
+lub awaria przeglądarki nie powodują utraty pracy.
+
+\begin{figure}[H]
+  \centering
+  \IfFileExists{images/sekwencja-maska.drawio.pdf}{\includegraphics[width=\textwidth]{images/sekwencja-maska.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/sekwencja-maska.drawio.pdf}.}}}
+  \caption{Diagram sekwencji poprawy i zatwierdzenia maski.}
+  \label{fig:sekwencja-maska}
+\end{figure}
+
+Przy zatwierdzeniu poprawionej maski przeglądarka sama tworzy plik DICOM SEG odnoszący się do
+obrazów fazy przedkontrastowej i wysyła go do backendu. Maska zatwierdzona bez zmian nie
+wymaga pliku. Jeżeli pliku nie da się utworzyć, aplikacja nic nie wysyła, a poprawki zostają
+na ekranie i w szkicu. Backend zapisuje SEG w Orthanc, oznacza maskę jako poprawioną i zleca
+workerowi konwersję do formatu modelu; uzasadnienie tej kolejności opisuje
+sekcja~\ref{sec:zapis-maski}. Po zatwierdzeniu szkic zachowuje już tylko niezatwierdzoną
+część formularza, a po zatwierdzeniu całego badania jest usuwany.
+
+\section{Projekt API}\label{sec:api}
 API jest podzielone na obszary odpowiadające modułom backendu. Wszystkie
 ścieżki zaczynają się od \texttt{/api/} i, poza logowaniem i stanem usług,
 wymagają zalogowanej sesji. Tabela~\ref{tab:api} przedstawia najważniejsze
@@ -1991,7 +2154,7 @@ Opis stanu uzupełniają trzy zastrzeżenia. Po pierwsze, obecność portu DICOM
 
 \section{Rozwiązania nietrywialne}
 
-\subsection{Ścieżka zapisu poprawionej maski}
+\subsection{Ścieżka zapisu poprawionej maski}\label{sec:zapis-maski}
 
 Poprawiona maska jest zapisywana jako DICOM SEG przez API i Orthanc, a worker odtwarza z niej NIfTI na siatce modelu (ADR~0004). Kolejność „najpierw Orthanc, potem baza” i zlecanie konwersji po zatwierdzeniu transakcji sprawiają, że poprawka lekarza nie ginie przy awarii, a zadanie można powtórzyć. Geometrię weryfikuje wyłącznie worker, więc logika układów współrzędnych jest w jednym miejscu.
 
