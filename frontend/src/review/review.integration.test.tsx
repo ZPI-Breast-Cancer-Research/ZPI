@@ -7,6 +7,7 @@ import { api } from "../api";
 import { t } from "../i18n";
 import { deleteDraft, loadDraft, saveDraft } from "./draft";
 import type { Extraction } from "./extraction";
+import { blankForm, withLesion } from "./manual";
 import { caseReport, extraction, lesion, observation } from "../test/extraction";
 import reviewCase from "../test/fixtures/review-case.json";
 import queue from "../test/fixtures/review-queue.json";
@@ -326,6 +327,118 @@ describe("drafts", () => {
     const [owner, id, draft] = vi.mocked(saveDraft).mock.lastCall!;
     expect([owner, id]).toEqual([radiologist.login, studyId]);
     expect(draft.answers?.confirmed).toContain("piersi.lewa.budowa");
+  });
+});
+
+describe("a form filled in by hand", () => {
+  const saved = (data: Extraction) => {
+    const made = caseReport(data);
+    return { ...made, result: { ...made.result, source: "manual" } };
+  };
+  const recommend = async (user: ReturnType<typeof userEvent.setup>, text: string) => {
+    await user.click(await screen.findByText(t("row.recommendation")));
+    await user.type(screen.getByLabelText(t("row.recommendation")), `${text}{Enter}`);
+  };
+
+  it("starts empty and sends nothing until every field is answered", async () => {
+    const sent = backend({ report: null });
+    const user = userEvent.setup();
+    renderReview();
+    await user.click(await button(t("manual.start")));
+    expect(screen.getByText(t("manual.title"))).toBeInTheDocument();
+    await recommend(user, "biopsja");
+    await user.click(await button(t("study.confirm")));
+    expect(sent).toEqual([]);
+
+    await user.click(await button(t("conclusion.confirm")));
+    await waitFor(() => expect(paths(sent)).toEqual(["approve-form"]));
+    const body = sent[0].body as { report: Extraction; fields: Record<string, string> };
+    expect(body.report.zmiany).toEqual([]);
+    expect(body.report.wniosek.zalecenie).toBe("biopsja");
+    expect(screen.getByText(t("rows.entered"))).toBeInTheDocument();
+  });
+
+  it("adds lesions by breast and removes one with its answers", async () => {
+    const sent = backend({ report: null });
+    const ask = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = userEvent.setup();
+    renderReview();
+    await user.click(await button(t("manual.start")));
+    await user.click(await button(`+ ${t("manual.lesion.addRight")}`));
+    await user.click(await button(`+ ${t("manual.lesion.addLeft")}`));
+    await user.click(await button(t("manual.lesion.remove", { n: 2 })));
+    expect(ask).toHaveBeenCalledWith(t("manual.lesion.removeConfirm", { n: 2 }));
+    await confirmEverything(user);
+
+    await waitFor(() => expect(paths(sent)).toEqual(["approve-form"]));
+    const { report: sentForm } = sent[0].body as { report: Extraction };
+    expect(sentForm.zmiany.map((z) => [z.strona, z.obserwacje.map((o) => o.modalnosc)])).toEqual([["prawa", ["mri"]]]);
+
+    // taken out of a saved form, a lesion sends it again and doesn't take it back
+    await user.click(await button(t("manual.lesion.remove", { n: 1 })));
+    await waitFor(() => expect(paths(sent)).toEqual(["approve-form", "approve-form"]));
+    expect((sent[1].body as { report: Extraction }).report.zmiany).toEqual([]);
+    ask.mockRestore();
+  });
+
+  it("takes a saved form back when a lesion is added to it", async () => {
+    const sent = backend({ report: null });
+    const user = userEvent.setup();
+    renderReview();
+    await user.click(await button(t("manual.start")));
+    await user.click(await button(t("study.confirm")));
+    await user.click(await button(t("conclusion.confirm")));
+    await waitFor(() => expect(paths(sent)).toEqual(["approve-form"]));
+    await user.click(await button(`+ ${t("manual.lesion.addLeft")}`));
+    await waitFor(() => expect(paths(sent)).toEqual(["approve-form", "unapprove-form"]));
+  });
+
+  it("leaves an approved mask alone when the form is started and given up", async () => {
+    const sent = backend({ report: null, maskApproved: "confirmed" });
+    const ask = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = userEvent.setup();
+    renderReview();
+    await user.click(await button(t("manual.start")));
+    await user.click(await button(t("manual.cancel")));
+    expect(await button(t("manual.start"))).toBeInTheDocument();
+    expect(sent).toEqual([]);
+    ask.mockRestore();
+  });
+
+  it("verifies the case together with the mask approved before", async () => {
+    const sent = backend({ report: null, maskApproved: "confirmed" });
+    const user = userEvent.setup();
+    renderReview();
+    await user.click(await button(t("manual.start")));
+    await user.click(await button(t("study.confirm")));
+    await user.click(await button(t("conclusion.confirm")));
+    await waitFor(() => expect(paths(sent).sort()).toEqual(["approve", "approve-form"]));
+  });
+
+  it("opens a saved form to change it, lesions included", async () => {
+    backend({ report: saved(report()) });
+    renderReview();
+    expect(await screen.findByText(t("manual.saved"))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("manual.cancel") })).not.toBeInTheDocument();
+    expect(await button(t("manual.lesion.remove", { n: 1 }))).toBeInTheDocument();
+  });
+
+  it("comes back from the draft", async () => {
+    const { form } = withLesion(blankForm(), "lewa");
+    vi.mocked(loadDraft).mockResolvedValue({ savedAt: "2026-11-13T18:05", answers: { edits: { "zmiany.0.birads": "4b" }, confirmed: [], added: [] }, mask: null, manual: form });
+    backend({ report: null });
+    renderReview();
+    expect(await screen.findByText(t("manual.title"))).toBeInTheDocument();
+    expect(screen.getByText("4B")).toBeInTheDocument();
+  });
+
+  it("drops the draft of a manual form once the study has a report", async () => {
+    vi.mocked(loadDraft).mockResolvedValue({ savedAt: "2026-11-13T18:05", answers: { edits: { "wniosek.zalecenie": "stara" }, confirmed: [], added: [] }, mask: null, manual: blankForm() });
+    backend();
+    renderReview();
+    expect(await screen.findByText("biopsja")).toBeInTheDocument();
+    expect(screen.queryByText(t("manual.title"))).not.toBeInTheDocument();
+    expect(screen.queryByText("stara")).not.toBeInTheDocument();
   });
 });
 

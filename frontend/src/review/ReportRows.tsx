@@ -7,6 +7,7 @@ import { areaOfClock, FROM_WIRE, lesionType, type LesionType } from "./report";
 import {
   getAt,
   hiddenRows,
+  isEmpty,
   QUALIFIERS,
   qualifierLabel,
   readList,
@@ -45,6 +46,8 @@ interface Props {
   // sections the doctor folded, by group key
   folded: ReadonlySet<string>;
   onFold: (key: string, shut: boolean) => void;
+  // filled in by the radiologist: there is no model value to show or to go back to
+  manual?: boolean;
 }
 
 const CATEGORIES: LesionType[] = ["mass", "distortion", "calcifications", "cyst", "other"];
@@ -72,7 +75,7 @@ function blocks(sections: Section[]) {
   return out;
 }
 
-export default function ReportRows({ sections, original, current, answers, side, onAnswer, onRestore, onAdd, folded, onFold }: Props) {
+export default function ReportRows({ sections, original, current, answers, side, onAnswer, onRestore, onAdd, folded, onFold, manual = false }: Props) {
   // the row opened to change it
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
@@ -111,6 +114,7 @@ export default function ReportRows({ sections, original, current, answers, side,
                         original={original}
                         current={current}
                         side={side}
+                        manual={manual}
                         editing={editing === row.key}
                         onEdit={(open) => setEditing(open ? row.key : null)}
                         onAnswer={(values, confirm) => onAnswer(row, values, confirm)}
@@ -157,13 +161,14 @@ interface RowProps {
   original: Extraction;
   current: Extraction;
   side: WireSide | null;
+  manual: boolean;
   editing: boolean;
   onEdit: (open: boolean) => void;
   onAnswer: (values: unknown[] | null, confirm: boolean) => void;
   onRestore: () => void;
 }
 
-function RowView({ row, state, original, current, side, editing, onEdit, onAnswer, onRestore }: RowProps) {
+function RowView({ row, state, original, current, side, manual, editing, onEdit, onAnswer, onRestore }: RowProps) {
   const id = rowId(row);
   // every row reads as text and opens its controls on a click
   const open = editing;
@@ -171,7 +176,9 @@ function RowView({ row, state, original, current, side, editing, onEdit, onAnswe
   const note = state === "todo" ? (row.note?.(current) ?? null) : null;
 
   if (!open) {
-    const model = state === "corrected" ? linesText(rowLines(row, original, side)) : null;
+    const model = state === "corrected" && !manual ? linesText(rowLines(row, original, side)) : null;
+    // in a manual form a value typed into an empty field is not a correction
+    const entered = manual && state === "corrected" && row.paths.every((p) => isEmpty(getAt(original, p)));
     return (
       <div id={id} className={`rows__row rows__row--${state}`} onClick={() => onEdit(true)}>
         <span className="rows__label">{row.label}</span>
@@ -204,7 +211,7 @@ function RowView({ row, state, original, current, side, editing, onEdit, onAnswe
           ) : (
             // the state word gives way to the row's action on hover
             <>
-              <span className={`rows__state status status--${state}`}>{t(`rows.${state}`)}</span>
+              <span className={`rows__state status status--${entered ? "confirmed" : state}`}>{t(entered ? "rows.entered" : `rows.${state}`)}</span>
               {state === "corrected" ? (
                 <button
                   type="button"
@@ -214,7 +221,7 @@ function RowView({ row, state, original, current, side, editing, onEdit, onAnswe
                     onRestore();
                   }}
                 >
-                  {t("rows.restore")}
+                  {t(entered ? "rows.clear" : "rows.restore")}
                 </button>
               ) : (
                 <button type="button" className="rows__change rows__swap">

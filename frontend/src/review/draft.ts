@@ -1,5 +1,6 @@
 import { toIsoDate } from "../format";
 import type { MaskPatch } from "../viewer/maskTools";
+import type { Extraction } from "./extraction";
 import type { Answers } from "./rows";
 
 // work on a case that is not approved yet, kept so leaving and coming back loses nothing
@@ -9,6 +10,8 @@ export interface Draft {
   // older drafts kept the form in another shape and are not read back
   answers?: Partial<Answers>;
   mask: MaskPatch | null;
+  // the form the answers belong to, when the radiologist fills it in without a report
+  manual?: Extraction;
 }
 
 // TODO: in this browser only until the backend keeps drafts; then the same calls go to the API

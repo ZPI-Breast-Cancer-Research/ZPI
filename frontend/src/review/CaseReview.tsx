@@ -31,6 +31,8 @@ import MaskStrip from "./MaskStrip";
 import ReportOriginal, { scanOf } from "./ReportOriginal";
 import ReportPreview from "./ReportPreview";
 import ReportRows, { rowId } from "./ReportRows";
+import { answersWithout, blankForm, isManual, withLesion, withoutLesion } from "./manual";
+import type { Extraction, WireSide } from "./extraction";
 import { applyAnswers, caseGroups, conclusionGroup, fieldChecks, getAt, lesionGroup, lesionSummary, NO_ANSWERS, observationGroups, pathKey, waiting, type Answers, type Group, type Path, type Row } from "./rows";
 
 const FULL_VIEW_KEY = "maria.review.fullView";
@@ -84,7 +86,13 @@ export default function CaseReview({ data, queue }: Props) {
   const backTo = (location.state as { from?: string } | null)?.from ?? TO_REVIEW;
 
   const report = data.report;
-  const extraction = report?.result.status === "ok" ? report.result.data : null;
+  // a study without a report: the radiologist fills the form in, and can come back to it once saved
+  const savedManual = isManual(report);
+  const [manual, setManual] = useState<Extraction | null>(savedManual ? report!.result.data : null);
+  const openedWith = useRef(manual);
+  // a report attached meanwhile takes the place of a manual form
+  const attached = data.reportPending || (!!report && !savedManual);
+  const extraction = manual ?? (report?.result.status === "ok" ? report.result.data : null);
   const model = useMemo(() => (extraction ? fromExtraction(extraction) : null), [extraction]);
   const lesions = useMemo(() => model?.lesions ?? [], [model]);
   // each lesion: its own fields, then one group for each observation
@@ -162,6 +170,39 @@ export default function CaseReview({ data, queue }: Props) {
   const add = (row: Row) => {
     touch();
     setAnswers((a) => ({ ...a, added: [...new Set([...a.added, row.key])] }));
+  };
+
+  const openManual = () => {
+    touch();
+    setManual(blankForm());
+    setStudyOpen(true);
+  };
+  const cancelManual = () => {
+    if (!window.confirm(t("manual.cancelConfirm"))) return;
+    touch();
+    setManual(null);
+    setAnswers(NO_ANSWERS);
+    setCurrent(null);
+  };
+  const addLesion = (side: WireSide) => {
+    if (!manual) return;
+    touch();
+    const added = withLesion(manual, side);
+    setManual(added.form);
+    // the side was just picked, so it doesn't wait
+    const key = pathKey(["zmiany", manual.zmiany.length, "strona"]);
+    setAnswers((a) => ({ ...a, confirmed: [...a.confirmed, key] }));
+    showLesion(added.id);
+    takeFormBack();
+  };
+  const removeLesion = (i: number) => {
+    if (!manual || !window.confirm(t("manual.lesion.removeConfirm", { n: i + 1 }))) return;
+    touch();
+    const left = withoutLesion(manual, i);
+    setManual(left);
+    setAnswers((a) => answersWithout(a, i));
+    // a complete form stays complete, so it is just sent again
+    setCurrent(left.zmiany[Math.min(i, left.zmiany.length - 1)]?.id ?? null);
   };
 
   const waitingIn = (list: Group[]) => (extraction && currentReport ? list.flatMap((g) => waiting(g, extraction, currentReport, answers)) : []);
@@ -266,32 +307,64 @@ export default function CaseReview({ data, queue }: Props) {
 
   // sent again after any later change
   const sentFor = useRef<string | null>(null);
+  // the backend has a manual form of this study
+  const [stored, setStored] = useState(savedManual);
   const completeKey = `${complete.join(",")}|${JSON.stringify(answers)}`;
+  function takeFormBack() {
+    if (sentFor.current === null) return;
+    sentFor.current = null;
+    save(() => unapproveForm(data.studyId));
+  }
   // these fields wait again; corrections stay
   function unconfirm(list: Group[]) {
     touch();
     const keys = list.flatMap((g) => g.rows.flatMap((r) => r.paths.map(pathKey)));
     setAnswers((a) => ({ ...a, confirmed: a.confirmed.filter((k) => !keys.includes(k)) }));
-    if (sentFor.current !== null) {
-      sentFor.current = null;
-      save(() => unapproveForm(data.studyId));
-    }
+    takeFormBack();
   }
   const unconfirmLesion = () => index >= 0 && unconfirm(groups[index]);
   useEffect(() => {
-    if (!extraction || openFields.length || sentFor.current === completeKey) return;
+    if (!extraction || (manual && attached) || openFields.length || sentFor.current === completeKey) return;
     sentFor.current = completeKey;
     const payload = formPayload.current()!;
-    saveRef.current(() => approveForm(data.studyId, payload));
-  }, [extraction, openFields.length, completeKey, data.studyId]);
+    saveRef.current(
+      () => approveForm(data.studyId, payload),
+      () => manual && setStored(true),
+    );
+  }, [extraction, manual, attached, openFields.length, completeKey, data.studyId]);
+  // the case came from the cache first, or someone else has saved the form meanwhile
+  useEffect(() => {
+    if (!savedManual) return;
+    setStored(true);
+    if (manual) return;
+    const saved = report!.result.data;
+    openedWith.current = saved;
+    setManual(saved);
+    setCurrent(saved?.zmiany[0]?.id ?? null);
+  }, [savedManual, manual, report]);
+  useEffect(() => {
+    if (!manual || !attached) return;
+    touched.current = true;
+    sentFor.current = null;
+    setManual(null);
+    setAnswers(NO_ANSWERS);
+    setCurrent(report?.result.data?.zmiany[0]?.id ?? null);
+    toast(t("manual.reportArrived"));
+  }, [manual, attached, report, toast]);
 
   // verified = the mask approved and every field confirmed, in either order; leaving keeps it
   const verified = maskApproved !== null && openFields.length === 0;
   const wasVerified = useRef(verified);
+  // a manual form was started in a case verified on its mask alone
+  const paused = useRef(false);
   useEffect(() => {
+    if (maskApproved === null) paused.current = false;
     if (verified === wasVerified.current) return;
     wasVerified.current = verified;
-    if (verified) {
+    if (verified && !manual && paused.current) {
+      // the form was given up: the case is as the backend has it
+      paused.current = false;
+    } else if (verified) {
       const payload = { mask: maskApproved ?? "confirmed", edits: mask.edits, ...formPayload.current() };
       // the draft goes only once the backend has the case
       saveRef.current(
@@ -301,10 +374,13 @@ export default function CaseReview({ data, queue }: Props) {
           toast(t("review.verifiedToast", { n: data.studyNumber }), { label: t("review.openOverview"), to: `/badania/${data.studyId}` });
         },
       );
-    } else {
+    } else if (!manual || stored) {
       saveRef.current(() => reopenCase(data.studyId));
+    } else {
+      // starting a manual form doesn't take back a mask that is already approved
+      paused.current = true;
     }
-  }, [verified, owner, data.studyId, data.studyNumber, maskApproved, mask.edits, toast]);
+  }, [verified, manual, stored, owner, data.studyId, data.studyNumber, maskApproved, mask.edits, toast]);
 
   const nextRef = useRef(() => {});
   nextRef.current = goOn;
@@ -372,14 +448,22 @@ export default function CaseReview({ data, queue }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [undoMask]);
 
+  const attachedRef = useRef(attached);
+  attachedRef.current = attached;
   useEffect(() => {
     let cancelled = false;
     loadDraft(owner, data.studyId).then((draft) => {
       if (cancelled) return;
       draftLoaded.current = true;
-      if (!draft || (!draft.answers && !draft.mask)) return;
+      // answers to a manual form mean nothing in the report attached since
+      const outdated = !!draft?.manual && attachedRef.current;
+      if (!draft || ((!draft.answers || outdated) && !draft.mask)) return;
       // older drafts have no added fields
-      if (draft.answers) setAnswers({ edits: draft.answers.edits ?? {}, confirmed: draft.answers.confirmed ?? [], added: draft.answers.added ?? [] });
+      if (draft.manual && !outdated) {
+        setManual(draft.manual);
+        setCurrent(draft.manual.zmiany[0]?.id ?? null);
+      }
+      if (draft.answers && !outdated) setAnswers({ edits: draft.answers.edits ?? {}, confirmed: draft.answers.confirmed ?? [], added: draft.answers.added ?? [] });
       pendingPatch.current = draft.mask;
       setRestoredAt(draft.savedAt);
     });
@@ -402,20 +486,22 @@ export default function CaseReview({ data, queue }: Props) {
     return afterQuiet(async () => {
       // an approved mask is saved for real, so the draft keeps only the form
       const patch = locked ? null : (mask.viewer.current?.getPatch() ?? null);
-      const formLeft = Object.keys(answers.edits).length || answers.confirmed.length || answers.added.length;
+      const formLeft = Object.keys(answers.edits).length || answers.confirmed.length || answers.added.length || manual !== openedWith.current;
       if (!patch && !formLeft) {
         await deleteDraft(owner, data.studyId);
         setSavedAt(null);
       } else {
-        setSavedAt(await saveDraft(owner, data.studyId, { answers, mask: patch }));
+        setSavedAt(await saveDraft(owner, data.studyId, { answers, mask: patch, ...(manual && { manual }) }));
       }
       setRestoredAt(null);
     }, 800);
-  }, [owner, data.studyId, answers, maskInfo, mask.viewer, locked]);
+  }, [owner, data.studyId, answers, manual, maskInfo, mask.viewer, locked]);
 
   function discardDraft() {
     deleteDraft(owner, data.studyId);
     setAnswers(NO_ANSWERS);
+    setManual(openedWith.current);
+    if (manual) setCurrent(openedWith.current?.zmiany[0]?.id ?? null);
     mask.restoreModel();
     touched.current = false;
     setRestoredAt(null);
@@ -589,7 +675,20 @@ export default function CaseReview({ data, queue }: Props) {
               </h2>
               <section ref={reportBox} className="panel" aria-label={t("review.report")}>
                 <div className="review__section">
-                  {report ? (
+                  {manual ? (
+                    <div className="empty-box">
+                      <b>{t("manual.title")}</b>
+                      {t(stored ? "manual.saved" : "manual.body")}
+                      {!stored && (
+                        <>
+                          <br />
+                          <button type="button" className="btn" onClick={cancelManual}>
+                            {t("manual.cancel")}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  ) : report ? (
                     <>
                       <ReportPreview report={report} onOpen={() => setShowOriginal(true)} />
                       {report.result.status === "error" && (
@@ -612,6 +711,9 @@ export default function CaseReview({ data, queue }: Props) {
                       <Link className="btn" to={`/badania?badanie=${data.studyId}`}>
                         {t("review.attachReport")}
                       </Link>
+                      <button type="button" className="btn" onClick={openManual}>
+                        {t("manual.start")}
+                      </button>
                     </div>
                   )}
                 </div>
@@ -647,6 +749,7 @@ export default function CaseReview({ data, queue }: Props) {
                       onAdd={add}
                       folded={folded}
                       onFold={fold}
+                      manual={!!manual}
                     />
                     <div className="part__foot">
                       {studyWaiting.length ? (
@@ -665,9 +768,10 @@ export default function CaseReview({ data, queue }: Props) {
                   <div className="review__section">
                     <div className="empty-box">{t(data.reportPending ? "review.formWaitsRead" : "review.formWaits")}</div>
                   </div>
-                ) : current === null ? (
-                  <FormPart title={t("review.lesions")} state={t("review.lesions.none")} open={lesionOpen} onToggle={() => setLesionOpen(!lesionOpen)}>
-                    <p className="part__empty">{t("review.original.noLesions")}</p>
+                ) : index < 0 ? (
+                  <FormPart title={t("review.lesions")} state={t(manual ? "manual.lesions.none" : "review.lesions.none")} open={lesionOpen} onToggle={() => setLesionOpen(!lesionOpen)}>
+                    <p className="part__empty">{t(manual ? "manual.lesions.empty" : "review.original.noLesions")}</p>
+                    {manual && <AddLesion onAdd={addLesion} />}
                   </FormPart>
                 ) : (
                   currentReport && (
@@ -707,8 +811,14 @@ export default function CaseReview({ data, queue }: Props) {
                         onAdd={add}
                         folded={folded}
                         onFold={fold}
+                        manual={!!manual}
                       />
                       <div className="part__foot">
+                        {manual && (
+                          <button type="button" className="btn" onClick={() => removeLesion(index)}>
+                            {t("manual.lesion.remove", { n: index + 1 })}
+                          </button>
+                        )}
                         {currentOpen.length ? (
                           <button type="button" className="btn btn--confirm" onClick={confirmAll}>
                             {t("review.confirmLesion", { n: index + 1 })}
@@ -719,6 +829,7 @@ export default function CaseReview({ data, queue }: Props) {
                           </button>
                         )}
                       </div>
+                      {manual && <AddLesion onAdd={addLesion} />}
                     </FormPart>
                   )
                 )}
@@ -740,6 +851,7 @@ export default function CaseReview({ data, queue }: Props) {
                       onAdd={add}
                       folded={folded}
                       onFold={fold}
+                      manual={!!manual}
                     />
                     <div className="part__foot">
                       {conclusionWaiting.length ? (
@@ -759,13 +871,13 @@ export default function CaseReview({ data, queue }: Props) {
           </section>
         )}
       </div>
-      {report && (
+      {report && !manual && (
         <ReportOriginal
           scan={scanOf(report)}
           open={showOriginal}
           onClose={() => setShowOriginal(false)}
           lesion={
-            current === null
+            index < 0
               ? null
               : {
                   number: index + 1,
@@ -777,6 +889,20 @@ export default function CaseReview({ data, queue }: Props) {
         />
       )}
     </Page>
+  );
+}
+
+// the side comes first: a lesion without one can't be saved
+function AddLesion({ onAdd }: { onAdd: (side: WireSide) => void }) {
+  return (
+    <div className="part__add">
+      <button type="button" className="link" onClick={() => onAdd("prawa")}>
+        + {t("manual.lesion.addRight")}
+      </button>
+      <button type="button" className="link" onClick={() => onAdd("lewa")}>
+        + {t("manual.lesion.addLeft")}
+      </button>
+    </div>
   );
 }
 
