@@ -103,10 +103,10 @@
   z automatyczną segmentacją i weryfikacją ekspercką\par}
   \vspace{1.8cm}
   \begin{tabular}{c}
-    Kacper Janiszewski, \todo{numer albumu}\\[0.15cm]
-    Jeremi Lizak, \todo{numer albumu}\\[0.15cm]
-    Patrycja Gibek, \todo{numer albumu}\\[0.15cm]
-    Kacper Klasen, \todo{numer albumu}
+    Kacper Janiszewski, 280482\\[0.15cm]
+    Jeremi Lizak, 280516\\[0.15cm]
+    Patrycja Gibek, 280580\\[0.15cm]
+    Kacper Klasen, 280661
   \end{tabular}
   \vspace{1.2cm}
 
@@ -489,80 +489,80 @@ przetwarzania pozostają poza zakresem obecnej wersji.
 
 \section{Wykorzystane technologie}
 
-Tabela~\ref{tab:technologie} przedstawia technologie użyte w projekcie: najpierw główne, a potem biblioteki poszczególnych części systemu.
+Tabela~\ref{tab:technologie} przedstawia technologie użyte w projekcie: najpierw główne, a potem biblioteki poszczególnych części systemu. Kolumna „Licencja” podaje licencję używanej wersji. Orthanc, MinIO i Redis działają jako osobne usługi, uruchamiane z gotowych obrazów bez zmian w ich kodzie.
 
-\begin{longtable}{L{5.2cm}L{9.6cm}}
+\begin{longtable}{L{4.2cm}L{3.3cm}L{6.9cm}}
 \caption{Technologie użyte w projekcie}\label{tab:technologie}\\
 \toprule
-\textbf{Technologia} & \textbf{Zastosowanie} \\
+\textbf{Technologia} & \textbf{Licencja} & \textbf{Zastosowanie} \\
 \midrule
 \endfirsthead
 \toprule
-\textbf{Technologia} & \textbf{Zastosowanie} \\
+\textbf{Technologia} & \textbf{Licencja} & \textbf{Zastosowanie} \\
 \midrule
 \endhead
 \bottomrule
 \endlastfoot
-\multicolumn{2}{l}{\textbf{Główne technologie}} \\*
-React 18, TypeScript 5.9 & interfejs użytkownika działający w przeglądarce \\
-Vite 5 & budowanie i uruchamianie frontendu \\
-Cornerstone3D 4.22 & wyświetlanie serii MRI i edycja maski w trzech płaszczyznach \\
-Python 3.12, Django 5.2 & backend: logika aplikacji, konta i uprawnienia \\
-Django REST Framework 3.18 & API, z którego korzysta frontend \\
-nnU-Net v2 (2.9) & segmentacja zmiany i dotrenowanie modelu \\
-PyTorch & obliczenia modelu segmentacji na GPU \\
-Qwen3-4B & model językowy do ekstrakcji danych z opisu (wybór opisano w sekcji~\ref{sec:badania-ekstrakcji}) \\
-llama.cpp lub LM Studio & lokalny serwer modelu językowego z API zgodnym z OpenAI \\
-PaddleOCR 3 & odczyt tekstu ze skanów opisów \\
-Celery 5.6, Redis 7 & kolejki zadań segmentacji, ekstrakcji, konwersji i treningu \\
-PostgreSQL 16 & dane aplikacji, wyniki, dziennik zdarzeń i rejestr wersji modeli \\
-Orthanc 26.9, DICOMweb & przechowywanie i udostępnianie badań oraz masek DICOM SEG \\
-MinIO (API S3) & magazyn plików: wolumeny NIfTI, maski, skany opisów i wagi modeli \\
-MLflow 2.16 & usługa pomocnicza MLOps \\
-Docker, Docker Compose & uruchamianie usług systemu w kontenerach \\
-nginx 1.27 & jeden punkt wejścia do systemu \\
-pytest, Vitest & testy automatyczne backendu, workerów i frontendu \\
-GitHub Actions & uruchamianie testów i kontroli jakości kodu przy zmianach w repozytorium \\
+\multicolumn{3}{l}{\textbf{Główne technologie}} \\*
+React 18, TypeScript 5.9 & MIT, Apache-2.0 & interfejs użytkownika działający w przeglądarce \\
+Vite 5 & MIT & budowanie i uruchamianie frontendu \\
+Cornerstone3D 4.22 & MIT & wyświetlanie serii MRI i edycja maski w trzech płaszczyznach \\
+Python 3.12, Django 5.2 & PSF-2.0, BSD-3-Clause & backend: logika aplikacji, konta i uprawnienia \\
+Django REST Framework 3.18 & BSD-3-Clause & API, z którego korzysta frontend \\
+nnU-Net v2 (2.9) & Apache-2.0 & segmentacja zmiany i dotrenowanie modelu \\
+PyTorch & BSD-3-Clause & obliczenia modelu segmentacji na GPU \\
+Qwen3-4B & Apache-2.0 & model językowy do ekstrakcji danych z opisu (wybór opisano w sekcji~\ref{sec:badania-ekstrakcji}) \\
+llama.cpp lub LM Studio & MIT; LM Studio: własnościowa & lokalny serwer modelu językowego z API zgodnym z OpenAI \\
+PaddleOCR 3 & Apache-2.0 & odczyt tekstu ze skanów opisów \\
+Celery 5.6, Redis 7 & BSD-3-Clause; Redis: RSALv2 lub SSPLv1 & kolejki zadań segmentacji, ekstrakcji, konwersji i treningu \\
+PostgreSQL 16 & PostgreSQL License & dane aplikacji, wyniki, dziennik zdarzeń i rejestr wersji modeli \\
+Orthanc 26.9, DICOMweb & GPL-3.0, wtyczki AGPL-3.0 & przechowywanie i udostępnianie badań oraz masek DICOM SEG \\
+MinIO (API S3) & AGPL-3.0 & magazyn plików: wolumeny NIfTI, maski, skany opisów i wagi modeli \\
+MLflow 2.16 & Apache-2.0 & usługa pomocnicza MLOps \\
+Docker, Docker Compose & Apache-2.0 & uruchamianie usług systemu w kontenerach \\
+nginx 1.27 & BSD-2-Clause & jeden punkt wejścia do systemu \\
+pytest, Vitest & MIT & testy automatyczne backendu, workerów i frontendu \\
+GitHub Actions & usługa GitHub & uruchamianie testów i kontroli jakości kodu przy zmianach w repozytorium \\
 \midrule
-\multicolumn{2}{l}{\textbf{Frontend -- biblioteki}} \\*
-React Router & nawigacja między ekranami \\
-TanStack React Query & pobieranie i odświeżanie danych z API \\
-Axios & zapytania HTTP do backendu \\
-Cornerstone3D: core, tools & wyświetlanie obrazów i narzędzia edycji maski \\
-Cornerstone3D: adapters, dicom-image-loader & odczyt i zapis DICOM SEG, wczytywanie obrazów DICOM \\
-dcmjs & tworzenie obiektu DICOM SEG z poprawioną maską \\
-vtk.js & podgląd maski w 3D \\
-JSZip & pakowanie plików DICOM do archiwum ZIP przed wysłaniem \\
-Fontsource & kroje pisma dostarczane razem z aplikacją \\
+\multicolumn{3}{l}{\textbf{Frontend -- biblioteki}} \\*
+React Router & MIT & nawigacja między ekranami \\
+TanStack React Query & MIT & pobieranie i odświeżanie danych z API \\
+Axios & MIT & zapytania HTTP do backendu \\
+Cornerstone3D: core, tools & MIT & wyświetlanie obrazów i narzędzia edycji maski \\
+Cornerstone3D: adapters, dicom-image-loader & MIT & odczyt i zapis DICOM SEG, wczytywanie obrazów DICOM \\
+dcmjs & MIT & tworzenie obiektu DICOM SEG z poprawioną maską \\
+vtk.js & BSD-3-Clause & podgląd maski w 3D \\
+JSZip & MIT lub GPL-3.0 & pakowanie plików DICOM do archiwum ZIP przed wysłaniem \\
+Fontsource & OFL-1.1 (kroje pisma) & kroje pisma dostarczane razem z aplikacją \\
 \midrule
-\multicolumn{2}{l}{\textbf{Backend -- biblioteki}} \\*
-django-cors-headers & kontrola dostępu do API z innych domen \\
-django-environ & konfiguracja ze zmiennych środowiskowych \\
-psycopg & połączenie z PostgreSQL \\
-gunicorn & serwer aplikacji \\
-boto3 & dostęp do magazynu plików przez API S3 \\
-requests & komunikacja z Orthanc, MLflow i serwerem LLM \\
+\multicolumn{3}{l}{\textbf{Backend -- biblioteki}} \\*
+django-cors-headers & MIT & kontrola dostępu do API z innych domen \\
+django-environ & MIT & konfiguracja ze zmiennych środowiskowych \\
+psycopg & LGPL-3.0 & połączenie z PostgreSQL \\
+gunicorn & MIT & serwer aplikacji \\
+boto3 & Apache-2.0 & dostęp do magazynu plików przez API S3 \\
+requests & Apache-2.0 & komunikacja z Orthanc, MLflow i serwerem LLM \\
 \midrule
-\multicolumn{2}{l}{\textbf{Segmentacja i trening -- biblioteki}} \\*
-pydicom & odczyt plików i metadanych DICOM \\
-highdicom & obsługa obiektów DICOM SEG \\
-NiBabel & odczyt i zapis wolumenów NIfTI \\
-SimpleITK & zapis mapy prawdopodobieństwa z modelu \\
-NumPy & obliczenia na wolumenach i maskach \\
-SciPy & pomiary zmian i metryki oceny (HD95) \\
+\multicolumn{3}{l}{\textbf{Segmentacja i trening -- biblioteki}} \\*
+pydicom & MIT & odczyt plików i metadanych DICOM \\
+highdicom & MIT & obsługa obiektów DICOM SEG \\
+NiBabel & MIT & odczyt i zapis wolumenów NIfTI \\
+SimpleITK & Apache-2.0 & zapis mapy prawdopodobieństwa z modelu \\
+NumPy & BSD-3-Clause & obliczenia na wolumenach i maskach \\
+SciPy & BSD-3-Clause & pomiary zmian i metryki oceny (HD95) \\
 \midrule
-\multicolumn{2}{l}{\textbf{Ekstrakcja danych z opisu -- biblioteki}} \\*
-PaddlePaddle & silnik obliczeniowy dla PaddleOCR \\
-Pydantic & schemat i walidacja odpowiedzi modelu językowego \\
-Pillow & przetwarzanie obrazów stron opisu \\
+\multicolumn{3}{l}{\textbf{Ekstrakcja danych z opisu -- biblioteki}} \\*
+PaddlePaddle & Apache-2.0 & silnik obliczeniowy dla PaddleOCR \\
+Pydantic & MIT & schemat i walidacja odpowiedzi modelu językowego \\
+Pillow & MIT-CMU & przetwarzanie obrazów stron opisu \\
 \midrule
-\multicolumn{2}{l}{\textbf{Testy i jakość kodu -- biblioteki i narzędzia}} \\*
-pytest-django, pytest-cov & testy backendu i pomiar pokrycia \\
-Testing Library & testy komponentów React \\
-MSW & symulowanie odpowiedzi API w testach \\
-jsdom & środowisko przeglądarki dla testów \\
-ESLint, typescript-eslint & statyczna kontrola kodu frontendu \\
-Ruff & statyczna kontrola i formatowanie kodu w Pythonie \\
+\multicolumn{3}{l}{\textbf{Testy i jakość kodu -- biblioteki i narzędzia}} \\*
+pytest-django, pytest-cov & BSD-3-Clause, MIT & testy backendu i pomiar pokrycia \\
+Testing Library & MIT & testy komponentów React \\
+MSW & MIT & symulowanie odpowiedzi API w testach \\
+jsdom & MIT & środowisko przeglądarki dla testów \\
+ESLint, typescript-eslint & MIT & statyczna kontrola kodu frontendu \\
+Ruff & MIT & statyczna kontrola i formatowanie kodu w Pythonie \\
 \end{longtable}
 
 \section{Założenia dotyczące infrastruktury}
@@ -975,7 +975,7 @@ RNF-02 & Spójność ML & Preprocessing wykorzystywany podczas treningu i infere
 RNF-03 & Niezawodność & Awaria workera nie może powodować utraty zatwierdzonych wyników. Etap powinien otrzymać status błędu z przyczyną lub zostać ponowiony, bez tworzenia zduplikowanych rezultatów. & Wysoki\\
 RNF-04 & Kontrolowana zmiana & Nowa wersja modelu może zostać wdrożona dopiero po przejściu bramki jakości i decyzji uprawnionego administratora. System powinien umożliwiać rollback. & Wysoki\\
 RNF-05 & Audytowalność & Dla wyniku należy przechowywać wersję modelu, informacje o danych wejściowych i wyniku, a także osobę i czas weryfikacji. Wpisy audytowe nie mogą być edytowane z poziomu aplikacji. & Średni\\
-RNF-06 & Wydajność & Dla profilu z jednym GPU, do pięciu równoczesnych radiologów i bez aktywnego treningu, docelowy czas od dodania badania do statusu „Do weryfikacji” wynosi do 10 minut; dla profilu CPU do 60 minut. Odpowiedzi API: poniżej 1 s (p95), otwarcie widoku obrazu: poniżej 5 s. & Średni/Niski\\
+RNF-06 & Wydajność & Przy jednym GPU, do pięciu równoczesnych radiologów i bez aktywnego treningu, docelowy czas od dodania badania do statusu „Do weryfikacji” wynosi do 10 minut. Odpowiedzi API: poniżej 1 s (p95), otwarcie widoku obrazu: poniżej 5 s. & Średni/Niski\\
 RNF-07 & Interoperacyjność & System wykorzystuje DICOM/DICOMweb i DICOM SEG do obsługi obrazów oraz NIfTI do przetwarzania wolumetrycznego i uczenia maszynowego. & Wysoki\\
 RNF-08 & Utrzymywalność & Kod jest podzielony na moduły, kluczowe zachowania są testowane automatycznie, a istotne decyzje architektoniczne są dokumentowane. & Średni\\
 RNF-09 & Responsywność & Przetwarzanie modeli odbywa się asynchronicznie, tak aby użytkownik nie musiał oczekiwać na zakończenie inferencji w ramach pojedynczego żądania HTTP. & Wysoki\\
@@ -1063,12 +1063,11 @@ Q6 & Czas do wyniku & Po dodaniu kompletnego badania przetwarzanie kolejnych eta
   ustalenie, kto, kiedy i jaką operację wykonał oraz jakiego obiektu
   dotyczyła. Wpisy nie mogą być edytowane z poziomu aplikacji; dziennik
   nie przechowuje haseł ani bezpośrednich danych identyfikujących pacjentki.
-  \item Q6: docelowo do 10 minut dla profilu z jednym GPU i do 60 minut
-  dla profilu CPU; API poniżej 1 s (p95), otwarcie obrazu poniżej 5 s.
+  \item Q6: docelowo do 10 minut przy jednym GPU;
+  API poniżej 1 s (p95), otwarcie obrazu poniżej 5 s.
 \end{itemize}
 Podane progi są wartościami projektowymi opisanymi w driverach architektury. Q1--Q6 są celami jakościowymi, a nie deklaracją, że wszystkie
-miary zostały zweryfikowane testami. Przed formalnym odbiorem należy potwierdzić ich status jako kryteriów
-akceptacyjnych i wykonać odpowiednie pomiary. 
+miary zostały zweryfikowane testami.
 
 
 
