@@ -124,7 +124,21 @@
   {\large Wrocław 2026\par}
 \end{titlepage}
 
+% ----------------------------------------------------------------
+% STRESZCZENIE
+% ----------------------------------------------------------------
+\clearpage
 \pagenumbering{Roman}
+\section*{Streszczenie}
+\addcontentsline{toc}{chapter}{Streszczenie}
+Dokument opisuje \system{}, aplikację webową wspomagającą analizę badań rezonansu magnetycznego piersi. System łączy dwa źródła informacji: obrazy MRI, na których model nnU-Net automatycznie zaznacza zmianę, oraz opis radiologiczny, z którego OCR i lokalny model językowy odczytują dane do formularza, między innymi kategorię BI-RADS. Wyniki modeli są propozycją: radiolog sprawdza je, poprawia i zatwierdza w przeglądarce. Zatwierdzone maski mogą posłużyć do dotrenowania modelu, a nową wersję ocenia bramka jakości i wdraża administrator. Modele działają lokalnie, więc dane pacjentek nie opuszczają infrastruktury szpitala.
+
+Dokument przedstawia wymagania, projekt i implementację systemu, badania nad ekstrakcją danych z opisów, testy oraz przebieg prac zespołu. W porównaniu modeli językowych wybrano Qwen3-4B; proste reguły w kodzie poprawiły jego dokładność bardziej niż dodatkowe instrukcje w prompcie. \system{} jest prototypem badawczym i nie służy do stawiania diagnozy.
+
+\medskip
+\noindent\textbf{Słowa kluczowe:} MRI piersi, DICOM, segmentacja, nnU-Net, human-in-the-loop, MLOps
+\clearpage
+
 \tableofcontents
 \listoftables
 \listoffigures
@@ -970,6 +984,46 @@ RNF-11 & Użyteczność & Interfejs i komunikaty błędów po polsku; bieżący 
 \bottomrule
 \end{longtable}
 
+\section{Reguły biznesowe}\label{sec:reguly}
+
+Tabela~\ref{tab:reguly} zawiera zasady, które obowiązują w systemie niezależnie od tego, kto i na którym ekranie wykonuje operację. Ostatnia kolumna wskazuje wymagania funkcjonalne, których dotyczy reguła.
+
+\begin{longtable}{L{1.3cm}L{10.2cm}L{2.9cm}}
+\caption{Reguły biznesowe}\label{tab:reguly}\\
+\toprule
+\textbf{ID} & \textbf{Reguła} & \textbf{Wymagania} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Reguła} & \textbf{Wymagania} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\multicolumn{3}{l}{\textbf{Badania i opisy}} \\*
+RB-01 & To samo badanie może znajdować się w systemie tylko raz. & RF-02 \\
+RB-02 & Segmentacja wymaga trzech faz badania: jednej przed podaniem kontrastu i dwóch po nim. & RF-03, RF-05 \\
+RB-03 & Opis może być przypisany najwyżej do jednego badania. Jeśli badanie ma kilka opisów, obowiązuje przypisany ostatnio. & RF-04 \\
+RB-04 & Nie można usunąć badania, które jest przetwarzane albo zweryfikowane, nawet częściowo. Po usunięciu badania jego opisy pozostają w systemie. & RF-19 \\
+\midrule
+\multicolumn{3}{l}{\textbf{Weryfikacja}} \\*
+RB-05 & Wynik modelu jest tylko propozycją. O ostatecznym wyniku decyduje radiolog lub administrator, który go zatwierdza. & RF-10, RF-11 \\
+RB-06 & Wynik modelu i wynik zatwierdzony są przechowywane osobno. & RF-10, RF-11 \\
+RB-07 & Zatwierdzonej maski ani formularza nie może zastąpić nowy wynik modelu ani nowy opis. Najpierw trzeba cofnąć zatwierdzenie. & RF-20 \\
+\midrule
+\multicolumn{3}{l}{\textbf{Trening i wersje modeli}} \\*
+RB-08 & Do treningu i testów trafiają tylko zatwierdzone maski. & RF-13, RF-14 \\
+RB-09 & Badania jednej pacjentki należą w całości do treningu albo do zbioru testowego, a ten podział jest stały. & RF-14 \\
+RB-10 & Wyłączenie badania z treningu jest trwałe i wymaga podania powodu. & RF-22 \\
+RB-11 & Trening można uruchomić, gdy zebrano wymaganą liczbę nowych poprawek, nie trwa inny trening i żadna wersja nie czeka na decyzję. & RF-13 \\
+RB-12 & Dla każdego modułu w użyciu jest najwyżej jedna wersja, a zmienić ją może tylko administrator. & RF-15, RF-16 \\
+RB-13 & Wersji modelu segmentacji, która nie przeszła bramki jakości, nie można wdrożyć. & RF-15 \\
+RB-14 & Przykładem few-shot może być tylko zweryfikowany opis, a wersję modułu ekstrakcji można zmieniać tylko do chwili jej zaproponowania. & RF-23 \\
+\midrule
+\multicolumn{3}{l}{\textbf{Audyt}} \\*
+RB-15 & Wpisów w dzienniku zdarzeń nie można zmieniać ani usuwać z poziomu aplikacji. & RF-17 \\
+\end{longtable}
+
 \section{Scenariusze jakościowe}
 W projekcie zdefiniowano sześć głównych driverów architektury. Priorytet
 zapisany jako para (ważność, trudność architektoniczna) wykorzystuje skalę
@@ -1791,6 +1845,169 @@ Testami nie są objęte: przeglądarka obrazów (Cornerstone/WebGL nie działa w
 
 Powyższe punkty są ograniczeniami aktualnego stanu implementacji, a nie funkcjami zweryfikowanymi.
 
+
+% ==========================================================================
+\chapter{Przebieg przedsięwzięcia}\label{ch:przebieg}
+% ==========================================================================
+
+\section{Metodyka i etapy prac}
+
+Prace prowadzono iteracyjnie. Zadania zapisywano jako zgłoszenia (\textit{issues}) w serwisie GitHub, z opisem, obszarem i osobą odpowiedzialną. Pierwsze sześć iteracji, od początku października do połowy listopada, oznaczono etykietami sprintów. Później, gdy główne moduły już działały, zespół planował pracę bezpośrednio na podstawie listy zgłoszeń. Etapy prac przedstawia tabela~\ref{tab:etapy}.
+
+\begin{longtable}{L{3.4cm}L{11.2cm}}
+\caption{Etapy prac}\label{tab:etapy}\\
+\toprule
+\textbf{Okres (2026)} & \textbf{Główne prace} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Okres (2026)} & \textbf{Główne prace} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Pierwsza połowa października & Ustalenie celu i zakresu, analiza zbioru MAMA-MIA, szkielet aplikacji (Django, React, PostgreSQL, Redis) i uruchomienie Orthanca. \\
+Druga połowa października & Makiety interfejsu i jego pierwsza wersja, moduł ekstrakcji danych z opisów, dane wzorcowe do jego oceny, przygotowanie danych treningowych dla nnU-Net. \\
+Listopad & Trening modelu bazowego, worker segmentacji i kolejki zadań, weryfikacja i korekta wyników, przebudowa modelu danych, uzgodnienie API z interfejsem, porównanie modeli językowych, automatyczne testy i CI. \\
+Grudzień & Dotrenowanie i bramka jakości, historia badań pacjentki, widok 3D maski, zabezpieczenia i konfiguracja produkcyjna, rozbudowa testów, dokumentacja. \\
+\end{longtable}
+
+\section{Podział ról w zespole}
+
+Każdy członek zespołu odpowiadał za wybrany obszar systemu (tabela~\ref{tab:role-zespol}). Podział nie był sztywny: funkcje obejmujące kilka warstw powstawały wspólnie, a kod każdego obszaru przeglądały także osoby spoza niego.
+
+\begin{longtable}{L{4.0cm}L{10.6cm}}
+\caption{Główne obszary odpowiedzialności członków zespołu}\label{tab:role-zespol}\\
+\toprule
+\textbf{Osoba} & \textbf{Główne obszary} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Osoba} & \textbf{Główne obszary} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Kacper Janiszewski & Ekstrakcja danych z opisów (OCR, model językowy, reguły, eksperymenty), API backendu, wersje modułów, infrastruktura i bezpieczeństwo, CI. \\
+Jeremi Lizak & Segmentacja: dane treningowe, model bazowy, worker segmentacji, dotrenowanie, bramka jakości i publikacja wersji; integracja z Orthankiem i zapis masek w DICOM SEG. \\
+Patrycja Gibek & Makiety i projekt interfejsu, aplikacja frontendowa: lista badań, przeglądarka obrazów, ekran weryfikacji, ekran modeli i ekrany administracyjne. \\
+Kacper Klasen & Przegląd i zmiany schematu bazy danych, panel administracyjny Django, kolejki zadań, prace nad backendem, dokumentacja projektowa. \\
+\end{longtable}
+
+\section{Zarządzanie kodem źródłowym}
+
+Cały kod znajduje się w jednym repozytorium Git w serwisie GitHub, z osobnymi katalogami dla backendu, frontendu, workerów, infrastruktury i dokumentacji. Dzięki temu zmiana obejmująca kilka części systemu, na przykład nowe pole w API i w formularzu, trafia do repozytorium jako jedna całość. Wagi modeli, dane medyczne i hasła nie są przechowywane w repozytorium.
+
+Każda zmiana powstaje na osobnej gałęzi, której nazwa wskazuje obszar i temat, na przykład \code{backend/close-ports}. Do gałęzi głównej \code{master} trafia wyłącznie przez pull request (rysunek~\ref{fig:git}). Reguły repozytorium blokują bezpośredni zapis do tej gałęzi i wymagają akceptacji co najmniej jednej osoby.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.7cm]
+  \node[pstep] (g) {Gałąź robocza\\z \texttt{master}};
+  \node[pstep, right=of g] (p) {Pull request};
+  \node[pstep, right=of p] (c) {Testy i kontrole\\w CI};
+  \node[pstep, right=of c] (r) {Przegląd kodu};
+  \node[pstep, right=of r, fill=c4container!20] (m) {Scalenie\\do \texttt{master}};
+  \draw[flow] (g) -- (p); \draw[flow] (p) -- (c); \draw[flow] (c) -- (r); \draw[flow] (r) -- (m);
+  \draw[flowd] (c.south) -- ++(0,-0.7) -| node[elab, pos=0.25] {błąd} (g.south);
+  \draw[flowd] (r.north) -- ++(0,0.7) -| node[elab, pos=0.25] {uwagi} (g.north);
+\end{tikzpicture}
+\caption{Droga zmiany do gałęzi głównej}\label{fig:git}
+\end{figure}
+
+Do 12 grudnia 2026 roku scalono 116 pull requestów, z czego 104 przejrzała co najmniej jedna osoba inna niż autor. Zmiany sprawdza automatycznie GitHub Actions. W zależności od zmienionych plików uruchamiane są:
+\begin{itemize}
+  \item kontrola stylu i formatowania kodu w Pythonie;
+  \item testy backendu i workera ekstrakcji oraz sprawdzenie, czy migracje odpowiadają modelom danych;
+  \item kontrola kodu, testy i budowanie frontendu;
+  \item testy workerów segmentacji i treningu;
+  \item sprawdzenie konfiguracji bramki i sieci wdrożenia produkcyjnego.
+\end{itemize}
+Osobny przepływ buduje plik PDF tej dokumentacji po każdej zmianie jej źródeł.
+
+\section{Integracja prac zespołu}
+
+Moduły powstawały równolegle, dlatego najwięcej uwagi wymagały miejsca ich styku. Zespół stosował następujące zasady:
+\begin{itemize}
+  \item \textbf{Wspólne kontrakty.} Wynik ekstrakcji ma jeden schemat, z którego korzystają worker, backend i formularz w interfejsie. Schemat bazy danych opisuje \code{docs/database.md}.
+  \item \textbf{Zapisywanie decyzji.} Ważne decyzje techniczne, na przykład sposób zapisu poprawionej maski i zasady bramki jakości, opisano w dziewięciu dokumentach ADR razem z odrzuconymi możliwościami.
+  \item \textbf{Praca na atrapach.} Frontend testowano na nagranych odpowiedziach API, a backend z atrapami modeli, dzięki czemu prace nie czekały na ukończenie innych modułów.
+  \item \textbf{Wspólne środowisko.} Docker Compose uruchamia cały system z tą samą konfiguracją u każdego członka zespołu.
+\end{itemize}
+Najtrudniejsze okazało się uzgodnienie interfejsu z backendem. W połowie listopada porównano odpowiedzi API z oczekiwaniami frontendu, a rozbieżności zapisano jako osobne zgłoszenia i usunięto. Przy tej okazji uproszczono model danych.
+
+\section{Artefakty towarzyszące}
+
+Oprócz kodu źródłowego i tego dokumentu powstały:
+\begin{itemize}
+  \item makiety ekranów aplikacji (\code{docs/design/mockups});
+  \item dokumenty ADR (\code{docs/adr}) oraz dokumentacja techniczna bazy danych, ekstrakcji, testów i bezpieczeństwa (\code{docs});
+  \item dziennik eksperymentów z modelami językowymi (plik \code{EXPERIMENTS.md} w katalogu workera ekstrakcji) i notatniki z analizami (\code{notebook});
+  \item opublikowane wagi modelu bazowego \code{dce3-100ep} w wersji 1.0.0 wraz z opisem modelu.
+\end{itemize}
+\TODO{dopisz materiały przygotowane poza repozytorium, np.\ plakat, prezentację, fiszkę projektową}
+
+% ==========================================================================
+\chapter{Podsumowanie}\label{ch:podsumowanie}
+% ==========================================================================
+
+\section{Stopień realizacji celów}
+
+Powstał działający prototyp, który obejmuje całą drogę badania: od dodania plików, przez segmentację i odczyt opisu, po weryfikację przez radiologa. Stopień realizacji poszczególnych celów przedstawia tabela~\ref{tab:cele}.
+
+\begin{longtable}{L{3.0cm}L{2.7cm}L{8.5cm}}
+\caption{Stopień realizacji celów przedsięwzięcia}\label{tab:cele}\\
+\toprule
+\textbf{Cel} & \textbf{Stopień} & \textbf{Uzasadnienie} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Cel} & \textbf{Stopień} & \textbf{Uzasadnienie} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Automatyczna segmentacja zmiany & zrealizowany, jakość do poprawy & System wyznacza maskę, jej wymiary i niepewność. Model bazowy osiągnął średni Dice 0,67 na 80 przypadkach walidacyjnych MAMA-MIA. Nie oceniono go na danych szpitalnych. \\
+Odczyt danych z opisu & zrealizowany, jakość do poprawy & Działa dla skanów i tekstu. Dokładność pól wybranego modelu wyniosła 0,82 na 12 opisach, na których powstały reguły, i 0,68 na 17 nowych (sekcja~\ref{sec:badania-ekstrakcji}). \\
+Weryfikacja przez radiologa & zrealizowany & Radiolog ogląda obrazy z maską, poprawia maskę i formularz, a także może wypełnić formularz bez opisu. Wynik modelu i wynik zatwierdzony są przechowywane osobno. \\
+Rozwój modeli na podstawie poprawek & częściowo & Dotrenowanie, bramka jakości i decyzja administratora są zaimplementowane i sprawdzone testami, w których nnU-Net zastępuje atrapa. Korzyści z dotrenowania na poprawkach radiologów jeszcze nie potwierdzono. \\
+Ochrona danych pacjentek & zrealizowany w zakresie prototypu & Modele działają lokalnie, dostęp zależy od roli, a operacje trafiają do dziennika zdarzeń. W konfiguracji produkcyjnej z zewnątrz dostępna jest tylko bramka. \\
+Wydajność & niepotwierdzony & Nie wykonano pomiarów czasu przetwarzania ani testów obciążeniowych (Q6). \\
+\end{longtable}
+
+Najważniejszy wniosek z badań dotyczy małych modeli językowych: ich powtarzalne błędy skuteczniej usuwają proste reguły w kodzie niż dodatkowe instrukcje w prompcie. Ocena na nowych opisach pokazała też, że wynik uzyskany na danych użytych do przygotowania reguł był zbyt optymistyczny.
+
+\section{Ograniczenia rozwiązania}
+
+\begin{itemize}
+  \item \textbf{Jakość segmentacji.} Opublikowany model bazowy to jeden model (jeden podział danych, 100 epok). Jego wynik jest nierówny: średni Dice wynosi od 0,53 do 0,84 zależnie od części zbioru MAMA-MIA. Nie sprawdzono go na innych skanerach.
+  \item \textbf{Wymagane fazy badania.} Segmentacja działa tylko dla badań z fazą przed podaniem kontrastu i dwiema fazami po nim.
+  \item \textbf{Rodzaj i liczba opisów.} Ekstrakcję oceniono na niewielkiej liczbie opisów mammografii i USG, ponieważ opisy MRI nie były dostępne. Formularz nie obejmuje więc cech właściwych dla MRI, na przykład krzywej wzmocnienia.
+  \item \textbf{Brak oceny przez użytkowników.} Nie zmierzono, czy system skraca pracę radiologa ani jak często radiolog zgadza się z wynikiem modelu.
+  \item \textbf{Testy.} Brakuje testu całego przepływu w przeglądarce, testów wydajności i testu restartu workera w trakcie zadania (sekcja~\ref{sec:testy}).
+  \item \textbf{Obsługa awarii segmentacji.} Nieudanej segmentacji nie można ponowić; badanie trzeba usunąć i dodać jeszcze raz.
+  \item \textbf{Zasoby.} Trening i segmentacja korzystają z tego samego GPU, więc na jednej karcie nie powinny działać jednocześnie.
+  \item \textbf{Wdrożenie.} System nie pobiera badań z zewnętrznego PACS, nie ma automatycznych kopii zapasowych ani monitorowania usług. Nie jest wyrobem medycznym i nie przeszedł walidacji klinicznej.
+\end{itemize}
+
+\section{Możliwości dalszego rozwoju}
+
+Najpierw należy potwierdzić działanie obecnych funkcji na danych szpitalnych:
+\begin{itemize}
+  \item ocenić segmentację i ekstrakcję na badaniach i opisach MRI ze szpitala;
+  \item sprawdzić system z radiologami, mierząc czas pracy i liczbę poprawek;
+  \item wykonać dotrenowanie na zatwierdzonych maskach i sprawdzić jego efekt;
+  \item dodać brakujące testy, ponawianie segmentacji, kopie zapasowe i monitorowanie.
+\end{itemize}
+
+W dalszej kolejności system można rozszerzyć o:
+\begin{itemize}
+  \item formularz z cechami właściwymi dla MRI;
+  \item zespół kilku modeli nnU-Net zamiast jednego;
+  \item obliczanie obrazów subtrakcyjnych w przeglądarce;
+  \item dotrenowanie modelu językowego (LoRA) na kilkuset poprawionych opisach;
+  \item automatyczne pobieranie badań z PACS i połączenie z systemem HIS/RIS.
+\end{itemize}
 
 % ==========================================================================
 \begin{thebibliography}{99}
