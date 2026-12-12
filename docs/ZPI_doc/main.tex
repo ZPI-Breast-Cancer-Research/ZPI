@@ -1269,168 +1269,38 @@ Dla segmentacji wolumetrycznej wyznaczane są Dice, IoU, HD95, Dice dla małych 
 
 \TODO{wpisz wyniki modelu bazowego (Dataset502) na zbiorze testowym MAMA-MIA: Dice, HD95, liczba przypadków testowych, tabela i rysunek (np.\ rozkład Dice per badanie); przykładowe maski modelu i po korekcie radiologa. Materiałów w dokumentacji markdown na to nie ma}
 
-\section{Testowanie}\label{sec:testy}
+\section{Testowanie i zgodność z wymaganiami jakościowymi}\label{sec:testy}
 
-\subsection{Strategia}
+Backend, workery i frontend mają testy jednostkowe i integracyjne (pytest, vitest), uruchamiane automatycznie w CI przed każdym scaleniem zmian. Modele ML (nnU-Net, LLM) są w testach aplikacyjnych zastąpione atrapami, a jakość rzeczywistych modeli oceniana jest osobno (sekcje~\ref{sec:badania-ekstrakcji} i~\ref{sec:segmentacja-wyniki}). Pokrycie kodu z backendu wynosi ponad \textbf{80\%}. 
 
-Projekt wykorzystuje testy jednostkowe i integracyjne dla backendu, workerów i frontendu; testy uruchamia CI. Modele ML (nnU-Net, LLM) są w testach aplikacyjnych zastąpione atrapami, a jakość rzeczywistych modeli ocenia się osobno na zbiorach testowych i skryptami ewaluacyjnymi (sekcje~\ref{sec:badania-ekstrakcji} i \ref{sec:segmentacja-wyniki}).
-
-\subsection{Organizacja testów}
-
-Python (pytest, pytest-django): każda aplikacja backendu i każdy worker ma katalog \code{tests/} z dwoma poziomami:
-\begin{itemize}
-  \item \texttt{unit/} -- jedna funkcja, klasa lub model w izolacji; baza przez ORM jest dozwolona, usługi zewnętrzne (Orthanc, MinIO, MLflow, LLM) zastąpione atrapami;
-  \item \code{integration/} -- przez endpoint API, zadanie Celery, migracje lub kilka modułów naraz (pipeline, CLI).
-\end{itemize}
-Wspólne fixture'y są w \texttt{conftest.py}, a funkcje budujące dane testowe (opisy, serie DICOM, przypadki MAMA-MIA) w \texttt{factories.py}. Frontend (vitest): testy leżą obok kodu -- \texttt{xxx.test.ts(x)} (logika, projekt \texttt{unit}) oraz \texttt{xxx.integration.test.tsx} (ekrany i moduły API na atrapie backendu MSW z nagranymi odpowiedziami).
-
-\subsection{Jak uruchomić testy}
-
-\begin{small}\begin{verbatim}
-docker compose up -d postgres             # baza dla backendu i czesci workerow
-cd backend && pytest                      # backend (backend/pytest.ini)
-pytest workers/extraction                 # worker ekstrakcji
-pytest workers/segmentation workers/training
-cd frontend && npm test                   # lub test:unit / test:integration
-\end{verbatim}\end{small}
-
-Przydatne opcje: \texttt{-k <fragment nazwy>}, \texttt{-x}, \texttt{--lf}, \texttt{--collect-only -q}. Na Windowsie 4 testy \code{test_build_nnunet_dataset.py} wymagają uprawnień do symlinków. CI (\code{.github/workflows/ci.yml}) uruchamia wszystkie poziomy w zadaniach \texttt{backend-tests}, \texttt{ml-worker-tests} (torch na CPU) i \texttt{frontend}; w dotychczasowej dokumentacji zespołu opisano też kontrolę \texttt{ci-ok} wymaganą przed scaleniem oraz chronioną gałąź główną.
-
-\subsection{Liczba testów}
-
-Stan na 2026-12-03: \textbf{1178 testów} (Python 925, frontend 253). Liczby pochodzą z \texttt{pytest}/\texttt{vitest}, z parametryzacją. \TODO{uruchom \texttt{pytest --collect-only -q} i \texttt{npm test} i zaktualizuj liczby na dzień oddania}
-
-\begin{longtable}{L{3.6cm}L{1.2cm}L{9.9cm}}
-\caption{Testy backendu (558)}\label{tab:test-backend}\\
+\begin{longtable}{L{4.2cm}L{10.5cm}}
+\caption{Pokrycie wymagań jakościowych i przepływów testami}\label{tab:pokrycie-q}\\
 \toprule
-\textbf{Obszar} & \textbf{Testy} & \textbf{Co sprawdzają} \\
+\textbf{Wymaganie} & \textbf{Co sprawdzają testy / czego brakuje} \\
 \midrule
 \endfirsthead
 \toprule
-\textbf{Obszar} & \textbf{Testy} & \textbf{Co sprawdzają} \\
+\textbf{Wymaganie} & \textbf{Co sprawdzają testy / czego brakuje} \\
 \midrule
 \endhead
 \bottomrule
 \endfoot
-\texttt{users} (konta, logowanie, hasła) & 63 & logowanie i pierwsze logowanie z hasłem tymczasowym, zmiana i reset hasła, tworzenie, edycja i blokowanie kont tylko przez admina, profil, model użytkownika \\
-\texttt{patients} (badania, opisy) & 148 & import archiwum DICOM (walidacja ZIP), zadania zlecane po zapisie w bazie, dołączanie i ponowne przetwarzanie opisu, usuwanie (badanie zweryfikowane lub w trakcie przetwarzania chronione, błędy Orthanca i magazynu bez niespójności, audyt bez danych pacjentki), klient Orthanca (każda awaria kończy się nazwanym błędem) \\
-\texttt{review} (weryfikacja) & 144 & kolejka według niepewności, szczegóły przypadku, zatwierdzanie maski i formularza, poprawiona maska jako DICOM SEG (SEG innego badania lub nie-SEG odrzucony), cofnięcie zatwierdzenia, formularz ręczny bez opisu, pomiary maski, audyt tylko dla rzeczywistych zmian \\
-\texttt{mlops} (wersje modeli) & 136 & promocja, odrzucenie (z powodem) i rollback, okresy użycia, start treningu, wersje ekstrakcji (szkic, few-shot, propozycja, wycofanie, promocja), statystyki poprawek, klient MLflow, uprawnienia ról \\
-\texttt{segmentation} (zatwierdzanie maski) & 27 & kto i kiedy zatwierdził, tylko maska czekająca na weryfikację, cofnięcie zatwierdzenia, odpowiedź 409, migracja usuwająca duplikaty wyników \\
-\texttt{config}, \texttt{audit}, \texttt{common}, \texttt{extraction} & 40 & \code{/api/health} przy awarii usług, autoryzacja DICOMweb według roli, dziennik audytu tylko dla admina, magazyn MinIO (błędy z opisem operacji), model i migracja opisów \\
+P1 -- od dodania do weryfikacji & każdy krok osobno; \textbf{brak testu całego przepływu (E2E)} \\
+P2 -- nowa wersja modelu & eksport danych, dotrenowanie (z atrapą nnU-Net), bramka jakości, publikacja, promocja, odrzucenie, rollback \\
+Q1 -- prywatność & allow-lista hostów LLM, brak numeru PESEL, nazwiska i treści opisu w logach workera ekstrakcji, audyt bez danych pacjentki \\
+Q2 -- spójność trening--inferencja & jedna kolejność kanałów; \texttt{model.json} odrzuca model z inną kolejnością \\
+Q3 -- niezawodność & awarie Orthanca i MinIO kończą się nazwanym błędem, ponowienie daje jeden wynik, zatwierdzona maska nie jest nadpisana; \textbf{brak testu restartu workera w trakcie zadania} \\
+Q4 -- kontrolowana zmiana modelu & promocja zamyka okres poprzedniej wersji, wersja w użyciu nie może zostać odrzucona \\
+Q5 -- audytowalność & wpisy audytu dla zatwierdzeń, usunięć, decyzji o modelach, nieudanych logowań i blokad kont \\
+Q6 -- czas do wyniku & \textbf{brak pomiarów wydajności} \\
 \end{longtable}
 
-\begin{longtable}{L{3.6cm}L{1.2cm}L{9.9cm}}
-\caption{Testy workerów (367)}\label{tab:test-workery}\\
-\toprule
-\textbf{Worker} & \textbf{Testy} & \textbf{Co sprawdzają} \\
-\midrule
-\endfirsthead
-\toprule
-\textbf{Worker} & \textbf{Testy} & \textbf{Co sprawdzają} \\
-\midrule
-\endhead
-\bottomrule
-\endfoot
-ekstrakcja, \texttt{unit} & 217 & normalizacja tekstu z OCR, parsowanie odpowiedzi LLM, prompt i few-shot, reguły po modelu (węzły, pola tak/nie, cytaty), kontrola spójności, niepewność, dopasowanie cytatów z literówkami OCR, metryki oceny, allow-lista hostów LLM, zapis eksperymentu bez treści opisu \\
-ekstrakcja, \texttt{integration} & 74 & pełny pipeline OCR $\to$ LLM $\to$ reguły (ponowienie po złej odpowiedzi, błąd LLM jako wynik), klient HTTP serwera LLM, zadanie Celery (ponowienie czyści poprzedni wynik), CLI i ocena na złotym standardzie \\
-segmentacja, \texttt{unit} & 16 & kolejność kanałów, maska $\to$ SEG $\to$ maska bez przesunięć (dwie orientacje serii), SEG z innej fazy lub badania odrzucony, pomiary, niepewność \\
-segmentacja, \texttt{integration} & 11 & \texttt{segmentation.run} z atrapami (zapis SEG, pusta maska, odmowa Orthanca $\to$ status „Błąd”, ponowne uruchomienie zastępuje SEG, zweryfikowana maska nigdy nie jest nadpisana, badanie usunięte w trakcie), konwersja poprawionej maski \\
-trening, \texttt{unit} & 49 & manifest MAMA-MIA, budowa zbioru nnU-Net, metryki Dice i HD95, \texttt{model.json} (odrzuca inną kolejność kanałów, brak etykiety guza, checkpoint pickle, brakujący fold) \\
-\end{longtable}
+Testami nie są objęte: przeglądarka obrazów (Cornerstone/WebGL nie działa w środowisku testowym; testowana jest logika masek), pełny przepływ w przeglądarce (E2E) oraz wydajność. Wymagania Q3 i Q6 pozostają przez to zweryfikowane tylko częściowo.
 
-\begin{longtable}{L{3.6cm}L{1.2cm}L{9.9cm}}
-\caption{Testy frontendu (253)}\label{tab:test-frontend}\\
-\toprule
-\textbf{Obszar} & \textbf{Testy} & \textbf{Co sprawdzają} \\
-\midrule
-\endfirsthead
-\toprule
-\textbf{Obszar} & \textbf{Testy} & \textbf{Co sprawdzają} \\
-\midrule
-\endhead
-\bottomrule
-\endfoot
-\texttt{review} & 76 & ekran weryfikacji (kolejka, oczekiwanie na opis, zatwierdzanie), wiersze formularza i zapis poprawek \\
-\texttt{viewer} & 36 & zasięg i wymiary maski, kontur na przekroju, eksport DICOM SEG zgodny z czytnikiem workera \\
-\texttt{studies} & 30 & lista badań i statusy etapów, import (parowanie opisu ze zdjęciami), dołączanie opisu \\
-\texttt{auth} & 22 & logowanie, pierwsze logowanie, wygaśnięcie sesji, dostęp według roli \\
-\texttt{lesion-overview} & 23 & pomiary maski i porównanie z opisem \\
-\texttt{models} & 26 & ekran wersji modeli, propozycja i decyzja admina, wersje ekstrakcji (szkic, few-shot, błąd zapisu) \\
-\texttt{settings}, \texttt{dashboard}, wspólne & 40 & konta i dziennik, zmiana hasła, pulpit, obsługa błędów API, formaty, tłumaczenia \\
-\end{longtable}
-
-\subsection{Pokrycie kodu}
-
-Pomiar z 2026-12-03 (\texttt{pytest --cov}, \texttt{vitest --coverage}; z pomiaru wyłączono testy, migracje i skrypty danych demo): backend i worker ekstrakcji -- \textbf{93\%} (linie i gałęzie); frontend -- \textbf{69,7\%} linii i 80,3\% gałęzi (bez przeglądarki obrazów \texttt{Viewer.tsx}).
-
-\subsection{Pokrycie wymagań z dokumentu architektury}
-
-\begin{longtable}{L{4.6cm}L{10.1cm}}
-\caption{Pokrycie wymagań jakościowych testami}\label{tab:pokrycie-q}\\
-\toprule
-\textbf{Wymaganie} & \textbf{Pokrycie testami} \\
-\midrule
-\endfirsthead
-\toprule
-\textbf{Wymaganie} & \textbf{Pokrycie testami} \\
-\midrule
-\endhead
-\bottomrule
-\endfoot
-P1 -- badanie od dodania do weryfikacji & każdy krok osobno; \textbf{brak testu całego przepływu (E2E)} \\
-P2 -- nowa wersja modelu & promocja, odrzucenie, rollback, okresy użycia; trening jest zaślepką i nie ma testów \\
-Q1 -- prywatność & allow-lista hostów LLM, zapis eksperymentu bez treści opisu, audyt usunięcia bez danych pacjentki; według \texttt{testing.md} brak testu „brak danych osobowych w logach” \\
-Q2 -- spójność trening--inferencja & jedna kolejność kanałów, \texttt{model.json} odrzuca model z inną kolejnością \\
-Q3 -- niezawodność & każda awaria Orthanca i MinIO kończy się nazwanym błędem (klient Orthanca 100\%, magazyn 97\%), status z powodem, ponowienie daje jeden wynik, zatwierdzona maska nie jest nadpisana; brak testu restartu workera w trakcie zadania \\
-Q4 -- kontrolowana zmiana modelu & promocja zamyka okres poprzedniej wersji, wersja w użyciu nie może być odrzucona \\
-Q5 -- audytowalność & wpisy audytu dla zatwierdzeń, usunięć i decyzji, wersje modeli przy wyniku \\
-Q6 -- czas do wyniku & brak testów wydajności \\
-\end{longtable}
-
-\TODO{rozstrzygnij sprzeczność dokumentów: \texttt{testing.md} stwierdza brak testu „brak danych osobowych w logach” (Q1), a \texttt{cybersecurity.md} opisuje test \code{workers/extraction/tests/integration/test_no_patient_data_in_logs.py}; sprawdź w repozytorium, czy ten plik istnieje, i ujednolić tabelę~\ref{tab:pokrycie-q} oraz sekcję~\ref{ch:sec}}
-
-\subsection{Czego nie testujemy (świadomie lub jeszcze)}
-
-\begin{itemize}
-  \item \textbf{Przeglądarka obrazów} (\texttt{Viewer.tsx}, Cornerstone, WebGL) nie działa w jsdom; testowana jest logika masek obok niej.
-  \item \textbf{Testy E2E} całej aplikacji w przeglądarce są planowane (Playwright na stosie z atrapami modeli).
-  \item \textbf{Prawdziwe modele} -- nnU-Net i LLM są w testach zastąpione atrapami; jakość ocenia się osobno.
-  \item \textbf{Bezpieczeństwo i wydajność} -- według \texttt{testing.md} brak testów limitów zapytań, obciążeniowych i testu Q1 (zob.\ uwaga powyżej).
-\end{itemize}
-
-\section{Analiza zgodności z wymaganiami jakościowymi}
-
-Opisane testy dają częściowe pokrycie wymagań związanych z uwierzytelnianiem, obsługą badań, walidacją danych, weryfikacją wyników i wybranymi zdarzeniami audytowymi. Sama liczba testów nie wystarcza jednak, aby uznać za spełnione wszystkie scenariusze Q1--Q6:
-
-\begin{itemize}
-  \item \textbf{Q1} wymaga dodatkowego sprawdzenia przepływu danych i logów;
-  \item \textbf{Q3} wymaga testów odporności na restart workera;
-  \item \textbf{Q4} wymaga weryfikacji kompletnego cyklu promocji i rollbacku, który zależy od ADR~0005;
-  \item \textbf{Q6} wymaga pomiarów wydajnościowych w określonym środowisku.
-\end{itemize}
-
-\section{Znane ograniczenia i obszary niezweryfikowane}\label{sec:ograniczenia-stanu}
-
-\begin{itemize}
-  \item brak pełnego testu E2E przepływu od importu do zatwierdzenia w przeglądarce;
-  \item testy przeglądarki obrazów (Cornerstone3D/WebGL) nie są wykonywane w jsdom;
-  \item rzeczywiste modele nnU-Net i LLM są zastępowane atrapami w testach aplikacyjnych;
-  \item brak testów obciążeniowych i wydajnościowych (Q6);
-  \item brak (według \texttt{testing.md}) automatycznego testu braku danych identyfikujących w logach (Q1);
-  \item brak testu restartu workera w trakcie zadania;
-  \item proces treningowy i jego testy są nieukończone (zaślepka);
-  \item brak podstaw, by twierdzić, że wszystkie operacje zarządzania kontami i hasłami są audytowane;
-  \item automatyczna integracja z zewnętrznym PACS nie została potwierdzona;
-  \item wyniki ekstrakcji pochodzą z 12 opisów szpitalnych i 17 opisów z internetu, więc mają ograniczoną moc statystyczną;
-  \item pozostają decyzje otwarte (sekcja~\ref{sec:otwarte}) i proponowany ADR~0005.
-\end{itemize}
 
 Powyższe punkty są ograniczeniami aktualnego stanu implementacji, a nie funkcjami zweryfikowanymi.
 
-\section{Materiały demonstracyjne i artefakty}
 
-Diagramy w tym dokumencie są wykonane w TikZ i kompilują się razem z plikiem \texttt{.tex}. \TODO{dołącz zrzuty ekranu działającej aplikacji oraz ewentualne eksporty diagramów z repozytorium (katalog \code{images/}); zrzuty powinny pochodzić z wersji, którą można uruchomić i zademonstrować}
 % ==========================================================================
 \appendix
 \chapter{Wdrożenie i uruchomienie}\label{ch:deploy}
