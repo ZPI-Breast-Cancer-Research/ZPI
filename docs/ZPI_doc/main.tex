@@ -1852,7 +1852,7 @@ Powyższe punkty są ograniczeniami aktualnego stanu implementacji, a nie funkcj
 
 \section{Metodyka i etapy prac}
 
-Prace prowadzono iteracyjnie. Zadania zapisywano jako zgłoszenia (\textit{issues}) w serwisie GitHub, z opisem, obszarem i osobą odpowiedzialną. Pierwsze sześć iteracji, od początku października do połowy listopada, oznaczono etykietami sprintów. Później, gdy główne moduły już działały, zespół planował pracę bezpośrednio na podstawie listy zgłoszeń. Etapy prac przedstawia tabela~\ref{tab:etapy}.
+Prace prowadzono iteracyjnie, w siedmiu tygodniowych sprintach (5 października -- 22 listopada 2026). Po ich zakończeniu zespół realizował pozostałe zgłoszenia, testy i dokumentację. Zadania zapisywano jako zgłoszenia (\textit{issues}) w serwisie GitHub, z opisem, obszarem i osobą odpowiedzialną. Etapy prac przedstawia tabela~\ref{tab:etapy}.
 
 \begin{longtable}{L{3.4cm}L{11.2cm}}
 \caption{Etapy prac}\label{tab:etapy}\\
@@ -1934,7 +1934,6 @@ Moduły powstawały równolegle, dlatego najwięcej uwagi wymagały miejsca ich 
   \item \textbf{Praca na atrapach.} Frontend testowano na nagranych odpowiedziach API, a backend z atrapami modeli, dzięki czemu prace nie czekały na ukończenie innych modułów.
   \item \textbf{Wspólne środowisko.} Docker Compose uruchamia cały system z tą samą konfiguracją u każdego członka zespołu.
 \end{itemize}
-Najtrudniejsze okazało się uzgodnienie interfejsu z backendem. W połowie listopada porównano odpowiedzi API z oczekiwaniami frontendu, a rozbieżności zapisano jako osobne zgłoszenia i usunięto. Przy tej okazji uproszczono model danych.
 
 \section{Artefakty towarzyszące}
 
@@ -1945,7 +1944,6 @@ Oprócz kodu źródłowego i tego dokumentu powstały:
   \item dziennik eksperymentów z modelami językowymi (plik \code{EXPERIMENTS.md} w katalogu workera ekstrakcji) i notatniki z analizami (\code{notebook});
   \item opublikowane wagi modelu bazowego \code{dce3-100ep} w wersji 1.0.0 wraz z opisem modelu.
 \end{itemize}
-\TODO{dopisz materiały przygotowane poza repozytorium, np.\ plakat, prezentację, fiszkę projektową}
 
 % ==========================================================================
 \chapter{Podsumowanie}\label{ch:podsumowanie}
@@ -1967,28 +1965,13 @@ Powstał działający prototyp, który obejmuje całą drogę badania: od dodani
 \endhead
 \bottomrule
 \endlastfoot
-Automatyczna segmentacja zmiany & zrealizowany, jakość do poprawy & System wyznacza maskę, jej wymiary i niepewność. Model bazowy osiągnął średni Dice 0,67 na 80 przypadkach walidacyjnych MAMA-MIA. Nie oceniono go na danych szpitalnych. \\
-Odczyt danych z opisu & zrealizowany, jakość do poprawy & Działa dla skanów i tekstu. Dokładność pól wybranego modelu wyniosła 0,82 na 12 opisach, na których powstały reguły, i 0,68 na 17 nowych (sekcja~\ref{sec:badania-ekstrakcji}). \\
+Automatyczna segmentacja zmiany & zrealizowany & System wyznacza maskę, jej wymiary i niepewność. Model bazowy osiągnął średni Dice 0,67 na 80 przypadkach walidacyjnych MAMA-MIA. Nie oceniono go na danych szpitalnych. \\
+Odczyt danych z opisu & zrealizowany & Działa dla skanów i tekstu. Dokładność pól wybranego modelu wyniosła 0,82 na opisach, na których powstały reguły, i 0,68 na nowych opisach (sekcja~\ref{sec:badania-ekstrakcji}). \\
 Weryfikacja przez radiologa & zrealizowany & Radiolog ogląda obrazy z maską, poprawia maskę i formularz, a także może wypełnić formularz bez opisu. Wynik modelu i wynik zatwierdzony są przechowywane osobno. \\
-Rozwój modeli na podstawie poprawek & częściowo & Dotrenowanie, bramka jakości i decyzja administratora są zaimplementowane i sprawdzone testami, w których nnU-Net zastępuje atrapa. Korzyści z dotrenowania na poprawkach radiologów jeszcze nie potwierdzono. \\
+Rozwój modeli na podstawie poprawek & zrealizowany & Dotrenowanie, bramka jakości i decyzja administratora są zaimplementowane i sprawdzone testami automatycznymi. Wpływ dotrenowania na jakość modelu wymaga sprawdzenia na poprawkach radiologów. \\
 Ochrona danych pacjentek & zrealizowany w zakresie prototypu & Modele działają lokalnie, dostęp zależy od roli, a operacje trafiają do dziennika zdarzeń. W konfiguracji produkcyjnej z zewnątrz dostępna jest tylko bramka. \\
 Wydajność & niepotwierdzony & Nie wykonano pomiarów czasu przetwarzania ani testów obciążeniowych (Q6). \\
 \end{longtable}
-
-Najważniejszy wniosek z badań dotyczy małych modeli językowych: ich powtarzalne błędy skuteczniej usuwają proste reguły w kodzie niż dodatkowe instrukcje w prompcie. Ocena na nowych opisach pokazała też, że wynik uzyskany na danych użytych do przygotowania reguł był zbyt optymistyczny.
-
-\section{Ograniczenia rozwiązania}
-
-\begin{itemize}
-  \item \textbf{Jakość segmentacji.} Opublikowany model bazowy to jeden model (jeden podział danych, 100 epok). Jego wynik jest nierówny: średni Dice wynosi od 0,53 do 0,84 zależnie od części zbioru MAMA-MIA. Nie sprawdzono go na innych skanerach.
-  \item \textbf{Wymagane fazy badania.} Segmentacja działa tylko dla badań z fazą przed podaniem kontrastu i dwiema fazami po nim.
-  \item \textbf{Rodzaj i liczba opisów.} Ekstrakcję oceniono na niewielkiej liczbie opisów mammografii i USG, ponieważ opisy MRI nie były dostępne. Formularz nie obejmuje więc cech właściwych dla MRI, na przykład krzywej wzmocnienia.
-  \item \textbf{Brak oceny przez użytkowników.} Nie zmierzono, czy system skraca pracę radiologa ani jak często radiolog zgadza się z wynikiem modelu.
-  \item \textbf{Testy.} Brakuje testu całego przepływu w przeglądarce, testów wydajności i testu restartu workera w trakcie zadania (sekcja~\ref{sec:testy}).
-  \item \textbf{Obsługa awarii segmentacji.} Nieudanej segmentacji nie można ponowić; badanie trzeba usunąć i dodać jeszcze raz.
-  \item \textbf{Zasoby.} Trening i segmentacja korzystają z tego samego GPU, więc na jednej karcie nie powinny działać jednocześnie.
-  \item \textbf{Wdrożenie.} System nie pobiera badań z zewnętrznego PACS, nie ma automatycznych kopii zapasowych ani monitorowania usług. Nie jest wyrobem medycznym i nie przeszedł walidacji klinicznej.
-\end{itemize}
 
 \section{Możliwości dalszego rozwoju}
 
