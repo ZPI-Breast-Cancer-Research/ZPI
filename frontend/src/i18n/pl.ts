@@ -443,6 +443,7 @@ export const pl = {
   "viewer.solid.failedHelp": "Przeglądarka nie udostępnia grafiki 3D (WebGL). Maska jest dostępna na przekrojach.",
   "viewer.series": "Seria",
   "viewer.series.post": "Po kontraście",
+  "viewer.series.post2": "Po kontraście (2. faza)",
   "viewer.series.sub": "Subtrakcja",
   "viewer.series.pre": "Przed kontrastem",
   "viewer.tools": "Narzędzia",

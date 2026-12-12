@@ -140,6 +140,7 @@ export function WorkSection() {
           value={preferences.series}
           options={[
             ["post", "viewer.series.post"],
+            ["post2", "viewer.series.post2"],
             ["sub", "viewer.series.sub"],
             ["pre", "viewer.series.pre"],
           ]}
