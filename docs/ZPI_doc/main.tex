@@ -293,7 +293,7 @@ Poza zakresem aktualnego rozwiązania pozostają:
   \item automatyczne podejmowanie decyzji klinicznych na podstawie predykcji.
 \end{itemize}
 
-\section{Role i aktorzy}
+\section{Role i aktorzy}\label{sec:role}
 \begin{longtable}{p{0.20\textwidth}p{0.72\textwidth}}
 \toprule
 \textbf{Rola} & \textbf{Zakres odpowiedzialności}\\
@@ -1236,53 +1236,170 @@ Przepływ dotyczy modelu segmentacji. Moduł ekstrakcji nie jest dotrenowywany, 
 % =================================================================
 \chapter{Projekt produktu programowego}
 % =================================================================
-\section{Architektura kontekstowa}
-\system{} jest projektowany do pracy w granicach infrastruktury szpitala.
-Głównymi użytkownikami są radiolog, administrator i badacz. PACS może być
-źródłem obrazów w docelowym środowisku, jednak aktualny przepływ dodawania
-badania do aplikacji wykorzystuje ręczny import archiwum ZIP DICOM. Zespół
-projektowy dostarcza bazową wersję modelu przygotowywaną offline na danych
-publicznych. Dane pacjentek przetwarzane w instalacji docelowej nie powinny
-opuszczać tej infrastruktury.
+\section{Architektura kontekstowa}\label{sec:arch-kontekst}
+Diagram kontekstu (rysunek~\ref{fig:c4-context}) przedstawia \system{} jako całość wraz
+z otoczeniem: osobami, które z niego korzystają, oraz systemami i zasobami zewnętrznymi.
+Użyto notacji C4 na poziomie kontekstu, ponieważ UML nie definiuje osobnego diagramu dla tego
+poziomu opisu. Kolejne sekcje rozwijają ten widok już w notacji UML: architektura logiczna
+pokazuje części systemu, a architektura wdrożeniowa -- ich rozmieszczenie.
 
 \begin{figure}[H]
   \centering
-  \IfFileExists{images/c6-context.png}{\includegraphics[width=0.8\textwidth]{images/c6-context.png}}{\fbox{\parbox{0.75\textwidth}{\centering Brak pliku \texttt{images/c6-context.png}. Należy dodać diagram kontekstu do katalogu \texttt{images}.}}}
-  \caption{Diagram kontekstu systemu (C4 Context) dla systemu \system{}.}
+  \IfFileExists{images/kontekst.drawio.pdf}{\includegraphics[width=\textwidth]{images/kontekst.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/kontekst.drawio.pdf} (eksport z \texttt{docs/uml/kontekst.drawio}).}}}
+  \caption{Diagram kontekstu systemu \system{} (C4, poziom kontekstu).}
   \label{fig:c4-context}
 \end{figure}
 
-\section{Architektura kontenerów}
-Architektura logiczna obejmuje następujące kontenery i usługi:
-\begin{itemize}
-  \item \textbf{Frontend:} aplikacja React oraz przeglądarka obrazów
-  Cornerstone3D.
-  \item \textbf{Proxy:} nginx, stanowiący punkt wejścia do aplikacji,
-  API i DICOMweb; kontroluje dostęp do obrazów.
-  \item \textbf{Backend API:} Django i Django REST Framework; obsługuje
-  użytkowników, badania, weryfikację, wersje modeli i audyt.
-  \item \textbf{Worker segmentacji:} Celery, nnU-Net, konwersja DICOM--NIfTI,
-  inferencja i konwersja poprawionych masek.
-  \item \textbf{Worker ekstrakcji:} OCR, komunikacja z lokalnym modelem
-  językowym i walidacja danych strukturalnych.
-  \item \textbf{Worker treningu:} eksport poprawek do zbioru nnU-Net,
-  dotrenowanie, ewaluacja z bramką jakości i publikacja nowej wersji modelu.
-  \item \textbf{Redis:} broker zadań asynchronicznych.
-  \item \textbf{PostgreSQL:} metadane badań, wyniki, statusy, użytkownicy
-  i audyt.
-  \item \textbf{Orthanc:} archiwum DICOM i źródło obrazów dla przeglądarki.
-  \item \textbf{MinIO:} magazyn plików NIfTI, masek, opisów, próbek i artefaktów.
-  \item \textbf{MLflow:} usługa pomocnicza do śledzenia eksperymentów;
-  rejestr wersji modeli jest prowadzony w PostgreSQL.
-  \item \textbf{Serwer LLM:} lokalny serwer modelu językowego.
-\end{itemize}
+Najważniejszym elementem diagramu jest granica szpitala. Cała instalacja \system{} działa
+w infrastrukturze szpitala, a dane pacjentek, czyli obrazy, opisy i wyniki, nie opuszczają tej
+granicy. Z tej zasady wynikają decyzje opisane w dalszej części rozdziału: lokalny model
+językowy zamiast usługi w chmurze oraz sieci bez dostępu do internetu w środowisku produkcyjnym
+(sekcja~\ref{sec:arch-wdrozenie}).
+
+Wewnątrz granicy z systemem pracują trzy role: radiolog, badacz i administrator. Wszystkie
+korzystają z aplikacji webowej przez HTTPS, a zakres ich uprawnień opisuje
+sekcja~\ref{sec:role}. Poza granicą szpitala znajduje się zespół projektowy. Trenuje on model
+bazowy segmentacji offline na publicznym zbiorze MAMA-MIA i dostarcza do instalacji wyłącznie
+jego wersję, czyli wagi wraz z manifestem. Dane pacjentek nie trafiają do zespołu ani do
+zbioru treningowego modelu bazowego; dotrenowanie na poprawkach radiologów odbywa się
+w instalacji szpitalnej.
+
+Docelowym źródłem badań jest PACS szpitala, przesyłający badania do systemu protokołem DICOM
+C-STORE. Automatyczna integracja z PACS pozostaje poza zakresem obecnej wersji, dlatego
+oznaczono ją na diagramie linią przerywaną. Obecnie badania są dodawane przez radiologa jako
+archiwa ZIP z plikami DICOM.
+
+\section{Architektura logiczna}\label{sec:arch-logiczna}
+Architekturę logiczną przedstawia diagram komponentów UML (rysunek~\ref{fig:komponenty-system}).
+Rozwija on diagram kontekstu: pokazuje części, z których składa się \system{}, interfejsy
+udostępniane przez każdą z nich oraz zależności między nimi. Komponent dostarczający interfejs
+jest połączony z kółkiem linią ciągłą, a komponent, który go wymaga, wskazuje to kółko przerywaną
+strzałką zależności. Stereotyp «subsystem» oznacza komponent złożony z mniejszych komponentów,
+a pakiet ,,Dane i usługi'' grupuje usługi przechowujące dane i udostępniające model językowy.
 
 \begin{figure}[H]
   \centering
-  \IfFileExists{images/c6-container-view3.png}{\includegraphics[width=0.95\textwidth]{images/c6-container-view3.png}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/c6-container-view3.png}. Należy dodać diagram kontenerów do katalogu \texttt{images}.}}}
-  \caption{Diagram kontenerów i głównych zależności systemu \system{} (środowisko Docker). Przepływy danych opisuje tabela~\ref{tab:przeplywy}.}
-  \label{fig:c4-containers}
+  \IfFileExists{images/komponenty-system.drawio.pdf}{\includegraphics[width=\textwidth]{images/komponenty-system.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/komponenty-system.drawio.pdf}.}}}
+  \caption{Diagram komponentów systemu \system{}.}
+  \label{fig:komponenty-system}
 \end{figure}
+
+System ma postać monolitu modułowego uzupełnionego o workery przetwarzania w tle. Backend jest
+jedną aplikacją Django podzieloną na moduły (\texttt{users}, \texttt{patients},
+\texttt{segmentation}, \texttt{extraction}, \texttt{mlops}, \texttt{audit}, \texttt{common}).
+Workery Celery korzystają z tego samego kodu i tej samej bazy danych, więc nie są niezależnymi
+mikroserwisami. Komponenty pogrupowano na diagramie według odpowiedzialności, a nie w warstwy:
+workery odczytują i zapisują dane bezpośrednio, z pominięciem API, więc podział na warstwę
+prezentacji, logiki i danych nie oddawałby rzeczywistych zależności.
+
+Komponenty systemu i ich odpowiedzialność:
+\begin{itemize}
+  \item \textbf{Aplikacja webowa} -- jednostronicowa aplikacja React z przeglądarką obrazów
+  Cornerstone3D, uruchamiana w przeglądarce użytkownika.
+  \item \textbf{Gateway} -- serwer nginx, jedyny punkt wejścia do systemu. Udostępnia aplikację
+  webową, kieruje żądania \texttt{/api/*} do backendu, a żądania \texttt{/dicom-web} do Orthanc
+  dopiero wtedy, gdy backend potwierdzi ważną sesję użytkownika (mechanizm
+  \texttt{auth\_request}). Przeglądarka nie otrzymuje więc danych dostępowych do archiwum obrazów.
+  \item \textbf{Backend} -- Django i Django REST Framework. Udostępnia REST API, obsługuje sesje
+  i uprawnienia ról, import badań, weryfikację wyników, rejestr wersji modeli i dziennik audytu.
+  \item \textbf{Przetwarzanie w tle} -- workery Celery wykonujące długotrwałe operacje: worker
+  segmentacji (inferencja nnU-Net na GPU; ten sam kod w osobnym procesie konwertuje poprawione
+  maski), worker treningu (dotrenowanie, ewaluacja z bramką jakości, publikacja wag) oraz worker
+  ekstrakcji (OCR PaddleOCR i ekstrakcja pól modelem językowym).
+  \item \textbf{Orthanc} -- archiwum obrazów DICOM z interfejsami REST i DICOMweb.
+  \item \textbf{PostgreSQL} -- metadane badań, wyniki i ich statusy, wersje modeli, konta
+  użytkowników i dziennik audytu.
+  \item \textbf{Redis} -- broker kolejek zadań Celery.
+  \item \textbf{MinIO} -- magazyn obiektów z interfejsem S3 na wolumeny NIfTI, maski, pliki
+  opisów i wagi modeli.
+  \item \textbf{Serwer LLM} -- lokalny serwer modelu językowego (llama.cpp) z API zgodnym
+  z OpenAI.
+\end{itemize}
+
+Aplikacja webowa wymaga tylko interfejsu HTTPS gatewaya i nie łączy się bezpośrednio z żadną
+inną usługą. Backend korzysta z API Orthanc, bazy danych, kolejek zadań i magazynu S3. Workery
+korzystają z bazy danych, kolejek i magazynu S3; worker segmentacji i worker treningu
+dodatkowo z API Orthanc, a worker ekstrakcji z API serwera LLM. Workery nie wywołują REST API
+backendu: zadanie otrzymują z kolejki, a wynik zapisują w bazie danych, skąd backend udostępnia
+go aplikacji webowej. Aplikacja odświeża statusy, cyklicznie odpytując API. Szczegóły tego
+mechanizmu opisuje sekcja~\ref{sec:async}.
+
+Na diagramie ujęto również docelowe źródło badań -- PACS szpitala, przesyłający badania do
+Orthanc protokołem DICOM C-STORE. W obecnej wersji ten kanał nie jest udostępniany (port DICOM
+Orthanc nie jest publikowany), a badania są dodawane przez import archiwum ZIP. Na diagramie
+pominięto usługę MLflow obecną w konfiguracji Docker Compose: system korzysta z niej wyłącznie
+przy sprawdzaniu stanu usług, a rejestr wersji modeli prowadzi w PostgreSQL.
+
+\section{Architektura wdrożeniowa}\label{sec:arch-wdrozenie}
+Rozmieszczenie komponentów w środowisku produkcyjnym przedstawia diagram wdrożenia UML
+(rysunek~\ref{fig:wdrozenie}). Węzły oznaczono stereotypami: «device» dla urządzeń fizycznych,
+«executionEnvironment» dla środowiska uruchomieniowego, «container» dla kontenerów Dockera
+i «network» dla sieci Dockera. Wewnątrz kontenerów umieszczono wdrożone na nich artefakty, czyli
+obrazy Dockera, oraz wolumeny przechowujące dane. Porty, kolejki i przydział GPU zapisano jako
+wartości oznaczone w nawiasach klamrowych. Diagram odpowiada profilowi produkcyjnemu, czyli
+uruchomieniu z plikami \texttt{docker-compose.yml} i \texttt{docker-compose.prod.yml}.
+
+\begin{figure}[H]
+  \centering
+  \IfFileExists{images/wdrozenie.drawio.pdf}{\includegraphics[angle=90,width=\textwidth,height=0.82\textheight,keepaspectratio]{images/wdrozenie.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/wdrozenie.drawio.pdf}.}}}
+  \caption{Diagram wdrożenia systemu \system{} w profilu produkcyjnym.}
+  \label{fig:wdrozenie}
+\end{figure}
+
+Cały system działa na jednym serwerze szpitala z systemem Linux i kartą graficzną NVIDIA,
+w środowisku Docker Engine zarządzanym przez Docker Compose. Użytkownik pracuje na stacji
+roboczej w sieci szpitala i łączy się z serwerem wyłącznie przez HTTPS. Karta graficzna jest
+udostępniana kontenerom przez NVIDIA Container Toolkit; korzystają z niej worker segmentacji,
+worker treningu i serwer LLM.
+
+Komponenty z diagramu logicznego działają w osobnych kontenerach:
+\begin{itemize}
+  \item \texttt{gateway} -- obraz z serwerem nginx i zbudowaną aplikacją webową oraz certyfikatem
+  TLS szpitala. Port 443 obsługuje HTTPS, a port 80 przekierowuje na HTTPS. Bez certyfikatu
+  szpitala kontener tworzy przy starcie certyfikat samopodpisany, przeznaczony tylko do testów.
+  \item \texttt{backend} -- aplikacja Django uruchomiona na serwerze gunicorn (port 8000, dwa
+  procesy).
+  \item \texttt{worker-segmentation}, \texttt{worker-segmentation-convert},
+  \texttt{worker-training}, \texttt{worker-extraction} -- workery Celery, każdy obsługujący
+  własną kolejkę. Konwersja poprawionych masek działa w osobnym kontenerze z tego samego obrazu
+  co segmentacja, aby krótkie zadania CPU nie czekały za inferencją na GPU. Worker treningu ma
+  powiększoną pamięć współdzieloną (8~GB) na potrzeby nnU-Net. Modele OCR są dołączane do obrazu
+  workera ekstrakcji podczas budowania.
+  \item \texttt{postgres}, \texttt{redis}, \texttt{minio}, \texttt{orthanc} -- usługi danych;
+  dane PostgreSQL, MinIO i Orthanc są przechowywane w trwałych wolumenach.
+  \item \texttt{llm-server} -- serwer llama.cpp z modelem w formacie GGUF przechowywanym
+  w wolumenie.
+\end{itemize}
+Przy starcie systemu działają ponadto dwa kontenery jednorazowe: \texttt{minio-init} tworzy
+kubełki w MinIO, a \texttt{llm-model} kopiuje plik modelu językowego z MinIO do wolumenu serwera
+LLM. Workery należą do profilu Compose \texttt{ml}, a serwer LLM do profilu \texttt{llm}; są
+uruchamiane tylko wtedy, gdy przy starcie wskazano te profile.
+
+Sieci Dockera ograniczają komunikację zgodnie z wymaganiem, aby dane pacjentek nie opuszczały
+infrastruktury szpitala:
+\begin{itemize}
+  \item na hoście publikowane są wyłącznie porty gatewaya, więc pozostałe usługi, w tym Orthanc,
+  PostgreSQL i Redis, są osiągalne tylko z wnętrza sieci Dockera i nie można ominąć logowania
+  w aplikacji;
+  \item sieć \texttt{default}, łącząca wszystkie kontenery poza serwerem LLM, jest siecią
+  wewnętrzną (\texttt{internal}) bez wyjścia do internetu;
+  \item sieć \texttt{public}, jedyna z dostępem poza środowisko Dockera, obejmuje tylko gateway;
+  \item serwer LLM znajduje się wyłącznie w wewnętrznej sieci \texttt{llm}, którą współdzieli
+  tylko z workerem ekstrakcji.
+\end{itemize}
+W efekcie nawet przejęty kontener nie może wysłać danych na zewnątrz. Zgodność konfiguracji
+z tą zasadą sprawdza w CI skrypt \texttt{infra/checks/production\_network.py}, a dostęp do
+internetu jest potrzebny jedynie podczas budowania obrazów.
+
+Przy jednej karcie graficznej trening nie jest uruchamiany równolegle z segmentacją i wymaga
+wolnej pamięci karty określonej parametrem \texttt{RETRAIN\_MIN\_GPU\_MB}. W instalacji z kilkoma
+kartami każda kolejka może otrzymać własne urządzenie (\texttt{CUDA\_VISIBLE\_DEVICES}).
+
+Środowisko deweloperskie różni się od produkcyjnego: aplikacja webowa jest serwowana przez serwer
+Vite, backend działa na serwerze deweloperskim Django z kodem montowanym z dysku, plik
+\texttt{docker-compose.dev-ports.yml} udostępnia usługi na adresie \texttt{127.0.0.1}, a model
+językowy może działać w programie LM Studio na komputerze dewelopera. Sposób uruchomienia
+systemu opisuje rozdział~\ref{ch:deploy}.
 
 \section{Przepływ danych między komponentami}
 Dane obrazowe są przechowywane w Orthanc. Backend przyjmuje archiwum ZIP,
@@ -1314,7 +1431,7 @@ Frontend / proxy & Żądania odczytu obrazów i DICOMweb & Backend, nginx i Orth
 \bottomrule
 \end{longtable}
 
-\section{Przetwarzanie asynchroniczne}
+\section{Przetwarzanie asynchroniczne}\label{sec:async}
 Długotrwałe operacje ML nie są wykonywane synchronicznie w żądaniu HTTP.
 Backend zleca zadania przez Redis, a odpowiednie workery Celery pobierają
 je z osobnych kolejek:
