@@ -982,8 +982,6 @@ Kontrolowana zmiana modelu & Ogranicza ryzyko niekontrolowanego zastępowania mo
 \chapter{Implementacja}\label{ch:impl}
 % ==========================================================================
 
-Opis implementacji opiera się na dokumentacji technicznej repozytorium i na stanie z 3 grudnia 2026 r. Tam, gdzie materiały potwierdzają jedynie część przepływu, wskazano to wprost. \TODO{przed oddaniem porównaj opis z aktualną gałęzią główną repozytorium}
-
 \section{Zakres zaimplementowanych funkcji}
 
 \begin{longtable}{L{3.7cm}L{2.3cm}L{8.7cm}}
@@ -1389,36 +1387,6 @@ Diagramy w tym dokumencie są wykonane w TikZ i kompilują się razem z plikiem 
 \chapter{Wdrożenie i uruchomienie}\label{ch:deploy}
 % ==========================================================================
 
-\section{Profile wdrożenia}
-
-System jest przeznaczony do pracy w całości w infrastrukturze szpitala, w trzech profilach sprzętowych: CPU, 1~GPU i 2~GPU. Dotrenowanie musi dać się wyłączyć konfiguracją bez zmian w kodzie. Wymagania wydajnościowe (Q6): od dodania badania do statusu „Do weryfikacji” najwyżej 10 minut na badanie przy profilu z 1~GPU (profil CPU: najwyżej 60 minut), odpowiedzi API poniżej 1~s (p95), otwarcie badania w przeglądarce obrazów poniżej 5~s; do pięciu radiologów pracujących jednocześnie. Pomiarów tych wymagań jeszcze nie wykonano (sekcja~\ref{sec:testy}).
-
-\section{Konfiguracja}
-
-Usługi uruchamiane są przez Docker Compose. Na zewnątrz wystawiona jest wyłącznie bramka (\code{GATEWAY_HOST_PORT}); pozostałe usługi działają w sieci wewnętrznej. Do pracy lokalnej plik \code{docker-compose.dev-ports.yml} wystawia je na \texttt{127.0.0.1}. Docker Compose nie uruchomi się bez ustawionych \code{REDIS_PASSWORD}, \code{ORTHANC_USER}, \code{ORTHANC_PASSWORD} i \code{CACHE_URL}; wartości z \code{.env.example} są przykładowe. Zmienne istotne dla bezpieczeństwa zestawiono w tabeli~\ref{tab:env}.
-
-\section{Dane demonstracyjne}
-
-Lokalna instancja Orthanca uruchamia się bez badania demonstracyjnego; przykładowe badanie wgrywa osobny skrypt (\code{infra/orthanc/load-test-study.sh}). Skrypty \code{seed_demo_data} i \code{_demo_dicom} służą wyłącznie do danych demo i nie są częścią aplikacji.
-
-\section{Polecenia testowe}
-
-\begin{small}
-\begin{verbatim}
-# Backend
-docker compose up -d postgres
-cd backend && pytest
-
-# Worker ekstrakcji
-pytest workers/extraction
-
-# Workery segmentacji i treningu
-pytest workers/segmentation workers/training
-
-# Frontend
-cd frontend && npm test
-\end{verbatim}
-\end{small}
 
 \TODO{wklej z README repozytorium instrukcję szybkiego startu (klonowanie, kopiowanie \texttt{.env.example}, \texttt{docker compose up}, utworzenie pierwszego administratora, adres aplikacji) oraz lokalizację plików wag modelu bazowego}
 
