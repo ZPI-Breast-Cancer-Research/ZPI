@@ -695,18 +695,23 @@ H-16 & Jako radiolog chcę porównać wymiar z maski z wymiarem z opisu, żeby w
 H-17 & Jako radiolog chcę zobaczyć wcześniejsze badania pacjentki, żeby ocenić zmianę w czasie. & RF-21 \\
 \midrule
 \multicolumn{3}{l}{\textbf{E4. Rozwój modeli}} \\*
-H-18 & Jako badacz chcę uruchomić i zatrzymać dotrenowanie na poprawkach radiologów, żeby ulepszać model. & RF-13 \\
-H-19 & Jako badacz chcę wyłączyć badanie z treningu, żeby złe dane nie pogorszyły modelu. & RF-22 \\
-H-20 & Jako badacz chcę przygotować wersję modułu ekstrakcji i zaproponować ją administratorowi, żeby poprawić odczyt opisów. & RF-23 \\
-H-21 & Jako administrator chcę zobaczyć metryki i wynik bramki jakości, żeby zdecydować o wdrożeniu wersji. & RF-14, RF-15, RF-18 \\
-H-22 & Jako administrator chcę przywrócić poprzednią wersję, żeby szybko wycofać gorszy model. & RF-16 \\
+H-18 & Jako badacz chcę porównać metryki wersji modelu segmentacji i zobaczyć ich historię, żeby ocenić, czy nowa wersja jest lepsza. & RF-14, RF-18 \\
+H-19 & Jako badacz chcę uruchomić i zatrzymać dotrenowanie na poprawkach radiologów, żeby ulepszać model. & RF-13 \\
+H-20 & Jako badacz chcę śledzić postęp treningu, żeby wiedzieć, kiedy nowa wersja będzie gotowa do oceny. & RF-13 \\
+H-21 & Jako badacz chcę wyłączyć badanie z treningu, żeby złe dane nie pogorszyły modelu. & RF-22 \\
+H-22 & Jako badacz chcę przygotować wersję modułu ekstrakcji i zaproponować ją administratorowi z uzasadnieniem, z możliwością wycofania propozycji, żeby poprawić odczyt opisów. & RF-23 \\
+H-23 & Jako badacz chcę przeglądać, dodawać i usuwać przykłady few-shot w szkicu wersji, żeby model lepiej odczytywał opisy. & RF-23 \\
+H-24 & Jako badacz chcę ponownie uruchomić odczyt opisu czekającego na przypisanie do badania, żeby skorzystać z nowszej wersji modułu ekstrakcji. & RF-29 \\
+H-25 & Jako administrator chcę zobaczyć metryki i wynik bramki jakości, żeby zdecydować o wdrożeniu wersji. & RF-14, RF-15, RF-18 \\
+H-26 & Jako administrator chcę przywrócić poprzednią wersję, żeby szybko wycofać gorszy model. & RF-16 \\
 \midrule
 \multicolumn{3}{l}{\textbf{E5. Administracja i audyt}} \\*
-H-23 & Jako użytkownik chcę zalogować się i zmienić hasło, żeby chronić dostęp do danych. & RF-01 \\
-H-24 & Jako administrator chcę tworzyć konta, nadawać role, blokować konta i resetować hasła, żeby dostęp miały tylko uprawnione osoby. & RF-24 \\
-H-25 & Jako administrator chcę przeglądać dziennik zdarzeń, żeby ustalić, kto i kiedy wykonał operację. & RF-17, RF-25 \\
+H-27 & Jako użytkownik chcę zalogować się i zmienić hasło, żeby chronić dostęp do danych. & RF-01 \\
+H-28 & Jako administrator chcę tworzyć konta, nadawać role, blokować konta i resetować hasła, żeby dostęp miały tylko uprawnione osoby. & RF-24 \\
+H-29 & Jako administrator chcę przeglądać dziennik zdarzeń, żeby ustalić, kto i kiedy wykonał operację. & RF-17, RF-25 \\
 \end{longtable}
 
+\newpage
 \section{Wymagania funkcjonalne}
 
 \begin{longtable}{p{0.09\textwidth}p{0.21\textwidth}p{0.51\textwidth}p{0.10\textwidth}}
@@ -725,7 +730,7 @@ RF-09 & Podgląd badania & System umożliwia przeglądanie obrazów MRI wraz z n
 RF-10 & Korekta maski & System umożliwia radiologowi zaakceptowanie maski lub jej ręczną korektę, a następnie zapis poprawionej maski jako DICOM SEG i zweryfikowanej etykiety. & Wysoki\\
 RF-11 & Weryfikacja formularza & System umożliwia zaakceptowanie lub skorygowanie ustrukturyzowanych pól dotyczących zmiany oraz zapis różnic między wynikiem automatycznym a wersją zatwierdzoną. & Wysoki\\
 RF-12 & Przegląd zmiany & System prezentuje w jednym widoku obraz z maską, pomiary ilościowe, dane z opisu, status weryfikacji i wersje modeli odpowiedzialne za wynik. & Wysoki\\
-RF-13 & Dotrenowanie modelu & System udostępnia proces dotrenowania modelu segmentacji na zatwierdzonych poprawkach, uruchamiany przez badacza lub administratora po zebraniu wymaganej liczby nowych poprawek. Trwający trening można zatrzymać. & Średni\\
+RF-13 & Dotrenowanie modelu & System udostępnia proces dotrenowania modelu segmentacji na zatwierdzonych poprawkach, uruchamiany przez badacza lub administratora po zebraniu wymaganej liczby nowych poprawek. System pokazuje postęp trwającego treningu i pozwala go zatrzymać. & Średni\\
 RF-14 & Ewaluacja modelu & System ocenia model kandydujący na wydzielonym zbiorze testowym i zapisuje metryki, z zachowaniem rozdziału danych treningowych i testowych. & Średni\\
 RF-15 & Promocja i odrzucenie & Uprawniony administrator może zatwierdzić wersję, która przeszła bramkę jakości, albo odrzucić ją z podaniem powodu. & Średni\\
 RF-16 & Przywracanie wersji & System umożliwia przywrócenie poprzedniej wersji modelu przez zmianę wskazania aktywnej wersji w rejestrze. & Średni\\
@@ -735,12 +740,13 @@ RF-19 & Usuwanie danych & Radiolog lub administrator może usunąć badanie i op
 RF-20 & Cofnięcie zatwierdzenia & System umożliwia cofnięcie zatwierdzenia maski lub formularza i odnotowuje je w dzienniku zdarzeń. & Wysoki\\
 RF-21 & Historia badań & System pokazuje wcześniejsze badania pacjentki oraz wymiary zmiany w czasie. & Średni\\
 RF-22 & Wyłączenie z treningu & Badacz lub administrator może trwale wyłączyć badanie z treningu, podając powód. & Średni\\
-RF-23 & Wersje modułu ekstrakcji & Badacz lub administrator przygotowuje szkic wersji modułu ekstrakcji i go proponuje, a administrator zatwierdza go lub odrzuca. & Średni\\
+RF-23 & Wersje modułu ekstrakcji & Badacz lub administrator przygotowuje szkic wersji modułu ekstrakcji: wybiera model językowy oraz dodaje i usuwa przykłady few-shot ze zweryfikowanych opisów. Szkic proponuje z uzasadnieniem i może wycofać propozycję, a administrator zatwierdza ją lub odrzuca. & Średni\\
 RF-24 & Zarządzanie kontami & Administrator tworzy konta, zmienia role, blokuje konta i resetuje hasła. & Wysoki\\
 RF-25 & Podgląd dziennika & Administrator może przeglądać dziennik zdarzeń. & Średni\\
 RF-26 & Status przetwarzania & System pokazuje bieżący etap i status przetwarzania badania, a w razie błędu jego przyczynę. & Wysoki\\
 RF-27 & Wyszukiwanie badań & System umożliwia wyszukanie badania po numerze lub ID pacjentki oraz filtrowanie listy po statusie. & Średni\\
 RF-28 & Wersja robocza weryfikacji & System zachowuje w przeglądarce niezatwierdzone zmiany maski i formularza do czasu wylogowania, aby można było wrócić do przerwanej pracy. & Średni\\
+RF-29 & Ponowny odczyt opisu & Badacz lub administrator może ponownie zlecić odczyt opisu, który nie został zweryfikowany. Radiolog może to zrobić po nieudanym odczycie. & Średni\\
 \bottomrule
 \end{longtable}
 
