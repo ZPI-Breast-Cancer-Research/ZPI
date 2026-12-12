@@ -17,6 +17,7 @@
 \usepackage{enumitem}
 \usepackage{xcolor}
 \usepackage{listings}
+\usepackage{amssymb}
 \usepackage{tikz}
 \usepackage{float}
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.multipart,fit,calc}
@@ -818,7 +819,7 @@ H-30 & Jako administrator chcę widzieć stan składników systemu, żeby szybko
 
 \section{Model domenowy}\label{sec:domena}
 
-Model domenowy (rysunek~\ref{fig:domena}) pokazuje główne pojęcia, którymi posługuje się system, i relacje między nimi. Znaczenie pojęć wyjaśnia tabela~\ref{tab:domena}. Model nie opisuje tabel bazy danych, ich schemat przedstawia rysunek~\ref{fig:c7-erd}. Pacjentka nie ma osobnej tabeli, bo system odczytuje jej identyfikator i wiek z plików DICOM w archiwum obrazów.
+Model domenowy (rysunek~\ref{fig:domena}) pokazuje główne pojęcia, którymi posługuje się system, i relacje między nimi. Trójkąt przy nazwie relacji wskazuje kierunek jej czytania, na przykład trening tworzy wersję modułu. Znaczenie pojęć wyjaśnia tabela~\ref{tab:domena}. Model nie opisuje tabel bazy danych, ich schemat przedstawia rysunek~\ref{fig:c7-erd}. Pacjentka nie ma osobnej tabeli, bo system odczytuje jej identyfikator i wiek z plików DICOM w archiwum obrazów.
 
 \begin{figure}[H]
 \centering
@@ -830,46 +831,57 @@ Model domenowy (rysunek~\ref{fig:domena}) pokazuje główne pojęcia, którymi p
 \node[cls] (pac) at (0,0) {\textbf{Pacjentka}\nodepart{two}ID pacjentki\\wiek};
 \node[cls] (bad) at (5.4,0) {\textbf{Badanie}\nodepart{two}data\\rola w treningu};
 \node[cls] (faz) at (10.8,0) {\textbf{Faza badania}\nodepart{two}przed/po kontraście};
-\node[cls] (opi) at (0,-4) {\textbf{Opis}\nodepart{two}źródło\\treść\\status};
-\node[cls] (seg) at (5.4,-4) {\textbf{Wynik segmentacji}\nodepart{two}maska modelu\\maska zatwierdzona\\pomiary\\niepewność};
-\node[cls] (wer) at (10.8,-4) {\textbf{Wersja modułu}\nodepart{two}rodzaj modułu\\status\\metryki};
-\node[cls] (form) at (0,-7.6) {\textbf{Formularz}\nodepart{two}pola z modelu\\pola zatwierdzone};
-\node[cls] (uz) at (5.4,-7.6) {\textbf{Użytkownik}\nodepart{two}login\\rola};
-\node[cls] (tre) at (10.8,-7.6) {\textbf{Trening}\nodepart{two}status\\postęp};
-\node[cls] (zm) at (0,-10.8) {\textbf{Zmiana}\nodepart{two}położenie\\wymiary\\cechy};
-\node[cls] (zd) at (5.4,-10.8) {\textbf{Wpis w dzienniku}\nodepart{two}rodzaj\\czas};
-\draw (pac.east) -- node[lab, above=1pt] {ma} (bad.west);
+\node[cls] (opi) at (0,-4.5) {\textbf{Opis}\nodepart{two}źródło\\treść\\status};
+\node[cls] (seg) at (5.4,-4.5) {\textbf{Wynik segmentacji}\nodepart{two}maska modelu\\maska zatwierdzona\\pomiary\\niepewność};
+\node[cls] (wer) at (10.8,-4.5) {\textbf{Wersja modułu}\nodepart{two}rodzaj modułu\\status\\metryki};
+\node[cls] (form) at (0,-8.6) {\textbf{Formularz}\nodepart{two}pola z modelu\\pola zatwierdzone};
+\node[cls] (uz) at (5.4,-8.6) {\textbf{Użytkownik}\nodepart{two}login\\rola};
+\node[cls] (tre) at (10.8,-8.6) {\textbf{Trening}\nodepart{two}status\\postęp};
+\node[cls] (zm) at (0,-11.9) {\textbf{Zmiana}\nodepart{two}położenie\\wymiary\\cechy};
+\node[cls] (zd) at (5.4,-11.9) {\textbf{Wpis w dzienniku}\nodepart{two}rodzaj\\czas};
+\node[cls, text width=3.7cm] (prz) at (11.35,-11.9) {\textbf{Przypadek treningowy}\nodepart{two}trening lub test\\użyta maska};
+% badanie
+\draw (pac.east) -- node[lab, above=1pt] {ma\,$\blacktriangleright$} (bad.west);
 \node[m, above right] at (pac.east) {1}; \node[m, above left] at (bad.west) {1..*};
-\draw[comp] (bad.east) -- node[lab, above=1pt] {składa się z} (faz.west);
+\draw[comp] (bad.east) -- node[lab, above=1pt] {składa się z\,$\blacktriangleright$} (faz.west);
 \node[m, below right=1pt and 4pt] at (bad.east) {1}; \node[m, below left] at (faz.west) {1..*};
-\draw ([xshift=-0.8cm]bad.south) -- ++(0,-0.75) coordinate (k1) -- node[lab] {jest opisane w} ([xshift=-0.8cm]opi.north |- k1) -- ([xshift=-0.8cm]opi.north);
-\node[m, below left] at ([xshift=-0.8cm]bad.south) {0..1}; \node[m, above left] at ([xshift=-0.8cm]opi.north) {0..*};
-\draw (bad.south) -- node[lab, pos=0.4] {ma} (seg.north);
-\node[m, below right] at (bad.south) {1}; \node[m, above right] at (seg.north) {0..1};
-\draw ([xshift=0.8cm]opi.north) -- ++(0,0.55) coordinate (k2) -- node[lab, pos=0.25] {odczytany przez} (k2 -| wer.north) -- (wer.north);
-\node[m, above right] at ([xshift=0.8cm]opi.north) {0..*}; \node[m, above right] at (wer.north) {0..2};
-\draw (seg.east) -- node[lab, above=1pt] {utworzony przez} (wer.west);
+\draw ([xshift=-0.8cm]bad.south) -- ++(0,-0.6) coordinate (k1) -- node[lab] {$\blacktriangleleft$\,jest opisane w} ([xshift=-1.1cm]opi.north |- k1) -- ([xshift=-1.1cm]opi.north);
+\node[m, below left] at ([xshift=-0.8cm]bad.south) {0..1}; \node[m, above left] at ([xshift=-1.1cm]opi.north) {0..*};
+\draw[comp] (bad.south) -- node[lab, pos=0.27] {ma\,$\blacktriangledown$} (seg.north);
+\node[m, below right=4pt and 1pt] at (bad.south) {1}; \node[m, above right] at (seg.north) {0..1};
+% opis - wersja modulu: OCR i ekstrakcja
+\draw ([xshift=0.1cm]opi.north) -- ++(0,1.25) coordinate (k2) -- node[lab, pos=0.24] {tekst odczytany przez\,$\blacktriangleright$} ([xshift=0.8cm]wer.north |- k2) -- ([xshift=0.8cm]wer.north);
+\node[m, above right] at ([xshift=0.1cm]opi.north) {0..*}; \node[m, above right] at ([xshift=0.8cm]wer.north) {0..1};
+\draw ([xshift=1.1cm]opi.north) -- ++(0,0.65) coordinate (k3) -- node[lab, pos=0.21] {dane odczytane przez\,$\blacktriangleright$} ([xshift=-0.8cm]wer.north |- k3) -- ([xshift=-0.8cm]wer.north);
+\node[m, above right] at ([xshift=1.1cm]opi.north) {0..*}; \node[m, above right] at ([xshift=-0.8cm]wer.north) {0..1};
+\draw (seg.east) -- node[lab, above=1pt] {$\blacktriangleleft$\,tworzy} (wer.west);
 \node[m, below right] at (seg.east) {0..*}; \node[m, below left] at (wer.west) {0..1};
-\draw[comp] (opi.south) -- node[lab] {zawiera dane w} (form.north);
+% formularz
+\draw[comp] (opi.south) -- node[lab] {ma\,$\blacktriangledown$} (form.north);
 \node[m, below right=4pt and 1pt] at (opi.south) {1}; \node[m, above right] at (form.north) {0..1};
-\draw[comp] (form.south) -- node[lab] {opisuje} (zm.north);
+\draw[comp] (form.south) -- node[lab] {opisuje\,$\blacktriangledown$} (zm.north);
 \node[m, below right=4pt and 1pt] at (form.south) {1}; \node[m, above right] at (zm.north) {0..*};
-\draw (seg.south) -- node[lab] {zatwierdza} (uz.north);
+% uzytkownik
+\draw (seg.south) -- node[lab, pos=0.27] {zatwierdza\,$\blacktriangle$} (uz.north);
 \node[m, below left] at (seg.south) {0..*}; \node[m, above left] at (uz.north) {0..1};
-\draw (form.east) -- node[lab, above=1pt] {zatwierdza} (uz.west);
+\draw (form.east) -- node[lab, above=1pt] {$\blacktriangleleft$\,zatwierdza} (uz.west);
 \node[m, below right] at (form.east) {0..*}; \node[m, below left] at (uz.west) {0..1};
-\draw (uz.east) -- node[lab, above=1pt] {uruchamia} (tre.west);
+\draw (uz.east) -- node[lab, above=1pt] {uruchamia\,$\blacktriangleright$} (tre.west);
 \node[m, below right] at (uz.east) {0..1}; \node[m, below left] at (tre.west) {0..*};
-\draw ([xshift=0.9cm]uz.north) -- ++(0,0.55) coordinate (k3) -- node[lab, pos=0.55] {decyduje o} ([xshift=-1.1cm]wer.south |- k3) -- ([xshift=-1.1cm]wer.south);
-\node[m, above right] at ([xshift=0.9cm]uz.north) {0..1}; \node[m, below left] at ([xshift=-1.1cm]wer.south) {0..*};
-\draw ([xshift=-0.3cm]tre.north) -- node[lab, pos=0.3] {ulepsza} ([xshift=-0.3cm]wer.south);
-\node[m, above left] at ([xshift=-0.3cm]tre.north) {0..*}; \node[m, below left] at ([xshift=-0.3cm]wer.south) {0..1};
-\draw ([xshift=1.1cm]tre.north) -- node[lab, pos=0.55] {tworzy} ([xshift=1.1cm]wer.south);
-\node[m, above right] at ([xshift=1.1cm]tre.north) {0..1}; \node[m, below right] at ([xshift=1.1cm]wer.south) {0..1};
-\draw (bad.north) -- ++(0,0.6) coordinate (k4) -- node[lab] {jest używane w} (12.95,0 |- k4) -- (12.95,0 |- tre.east) -- (tre.east);
-\node[m, above right] at (bad.north) {0..*}; \node[m, below right] at (tre.east) {0..*};
-\draw (uz.south) -- node[lab] {wywołuje} (zd.north);
+\draw ([xshift=0.5cm]uz.north) -- ++(0,1.25) coordinate (k4) -- node[lab, pos=0.6] {proponuje\,$\blacktriangleright$} ([xshift=-1.3cm]wer.south |- k4) -- ([xshift=-1.3cm]wer.south);
+\node[m, above right] at ([xshift=0.5cm]uz.north) {0..1}; \node[m, below left] at ([xshift=-1.3cm]wer.south) {0..*};
+\draw ([xshift=1.2cm]uz.north) -- ++(0,0.65) coordinate (k5) -- node[lab, pos=0.5] {decyduje o\,$\blacktriangleright$} ([xshift=-0.6cm]wer.south |- k5) -- ([xshift=-0.6cm]wer.south);
+\node[m, above right] at ([xshift=1.2cm]uz.north) {0..1}; \node[m, below left] at ([xshift=-0.6cm]wer.south) {0..*};
+\draw (uz.south) -- node[lab] {wywołuje\,$\blacktriangledown$} (zd.north);
 \node[m, below right] at (uz.south) {0..1}; \node[m, above right] at (zd.north) {0..*};
+% trening
+\draw ([xshift=0.45cm]tre.north) -- node[lab, pos=0.4] {zaczyna od\,$\blacktriangle$} ([xshift=0.45cm]wer.south);
+\node[m, above left] at ([xshift=0.45cm]tre.north) {0..*}; \node[m, below left] at ([xshift=0.45cm]wer.south) {0..1};
+\draw ([xshift=1.35cm]tre.north) -- node[lab, pos=0.62] {tworzy\,$\blacktriangle$} ([xshift=1.35cm]wer.south);
+\node[m, above right] at ([xshift=1.35cm]tre.north) {0..1}; \node[m, below right] at ([xshift=1.35cm]wer.south) {0..1};
+\draw (bad.north) -- ++(0,0.6) coordinate (k6) -- node[lab] {jest używane w\,$\blacktriangleright$} (13.1,0 |- k6) -- (13.1,0 |- tre.east) -- coordinate[pos=0.45] (as) (tre.east);
+\node[m, above right] at (bad.north) {0..*}; \node[m, above right] at (tre.east) {0..*};
+\draw[densely dashed] (as) -- (as |- prz.north);
 \end{tikzpicture}
 \caption{Model domenowy systemu MARIA}\label{fig:domena}
 \end{figure}
@@ -895,6 +907,7 @@ Formularz & Dane odczytane z opisu. Pola odczytane przez model i pola zatwierdzo
 Zmiana & Pojedyncza zmiana w piersi opisana w formularzu. \\
 Wersja modułu & Wersja modułu segmentacji, OCR lub ekstrakcji. Dla każdego modułu w użyciu jest najwyżej jedna. \\
 Trening & Jedno dotrenowanie modelu segmentacji. Zaczyna się od wersji będącej w użyciu, a udane kończy się utworzeniem nowej. \\
+Przypadek treningowy & Użycie badania w konkretnym treningu: do uczenia albo do testu, wraz z użytą maską. \\
 Użytkownik & Osoba z kontem w systemie: radiolog, badacz lub administrator. \\
 Wpis w dzienniku & Zapis istotnej operacji, na przykład zatwierdzenia maski lub nieudanego logowania. \\
 \end{longtable}
