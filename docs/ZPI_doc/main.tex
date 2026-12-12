@@ -1028,7 +1028,7 @@ Kontrolowana zmiana modelu & Ogranicza ryzyko niekontrolowanego zastępowania mo
 % ==========================================================================
 \chapter{Implementacja}\label{ch:impl}
 % ==========================================================================
-
+\TODO{Trzeba poprawić to za bardzo się skupia na tym że działa jak dziennik, za mało skupia się na rozwiązaniach nie trywialnych }
 \section{Zakres zaimplementowanych funkcji}
 
 \begin{longtable}{L{3.7cm}L{2.3cm}L{8.7cm}}
@@ -1049,7 +1049,7 @@ Segmentacja (nnU-Net) i zapis DICOM SEG & wdrożone & Konwersja DICOM $\to$ NIfT
 Ekstrakcja danych z opisu (OCR + lokalny LLM) & wdrożone & Potok z regułami po modelu; wybrano Qwen3-4B (sekcja~\ref{sec:badania-ekstrakcji}). \\
 Przeglądarka MRI i edycja maski & wdrożone & Trzy płaszczyzny, narzędzia edycji (ADR 0001, 0002). \\
 Odczyt maski z DICOM SEG w przeglądarce & wdrożone & ADR 0003. \\
-Zapis poprawionej maski jako DICOM SEG & częściowo & ADR 0004 przyjęty; zapis z przeglądarki zależy od połączenia dwóch ścieżek zatwierdzania maski. \TODO{potwierdź aktualny stan T-06b/T-07} \\
+Zapis poprawionej maski jako DICOM SEG & częściowo & ADR 0004 przyjęty; zapis z przeglądarki zależy od połączenia dwóch ścieżek zatwierdzania maski. \\
 Kolejka weryfikacji i role & wdrożone & Sortowanie wg niepewności, uprawnienia ról. \\
 Audyt zdarzeń & częściowo & Zatwierdzenia, usunięcia, decyzje o modelach, nieudane logowania i blokady kont; pełny audyt zarządzania kontami nie jest potwierdzony. \\
 Rejestr wersji modeli, promocja, rollback & częściowo & Cykl życia wersji i okresy użycia w bazie; podmiana modelu w workerze to ADR 0005 (proponowana). \\
@@ -1093,54 +1093,30 @@ Potwierdzone jest rejestrowanie: zatwierdzeń wyników, usunięć zasobów, decy
 \chapter{Wyniki i analiza badań, demonstracja produktu programowego}\label{ch:wyniki}
 % ==========================================================================
 
-\section{Scenariusz demonstracyjny pracy radiologa}\label{sec:demo}
+\section{Demonstracja produktu: typowe zadania według aktorów}\label{sec:demo}
 
-Poniższy scenariusz odpowiada przepływowi P1. W trakcie demonstracji należy odróżniać kroki działające w uruchomionej wersji od zależnych od konfiguracji lub nieukończonych modułów.
+Główne przepływy użytkownika (P1 i P2) opisano w sekcji~\ref{sec:historyjki}, a współpracę komponentów w tle przedstawia rysunek~\ref{fig:seq-p1}. Tabela~\ref{tab:demo-aktorzy} zestawia typowe zadania wykonywane w aplikacji, pogrupowane według typu zadania i aktora, wraz z ekranem, na którym są realizowane. Dostęp do ekranów wynika z uprawnień ról: radiolog weryfikuje i dodaje badania, badacz przegląda modele, uruchamia dotrenowanie i przygotowuje nowe wersje, a administrator ma dostęp do wszystkich funkcji, w tym do decyzji o wersjach modeli i zarządzania kontami.
 
-\subsection{Przebieg scenariusza}
-
-\begin{enumerate}
-  \item Radiolog dodaje badanie jako archiwum DICOM i/lub treść opisu radiologicznego i wysyła je do analizy.
-  \item Backend sprawdza serie i wymagane fazy DCE. W przypadku braków lub gdy badanie już istnieje, zwraca błąd z przyczyną.
-  \item Po pozytywnej walidacji system zapisuje metadane badania i ewentualny plik opisu. Zadania segmentacji i ekstrakcji są zlecane po zatwierdzeniu transakcji.
-  \item Zadania wykonują się w tle; na liście badań widać bieżący etap i jego status.
-  \item Worker segmentacji pobiera serie, konwertuje DICOM do NIfTI, wykonuje inferencję, oblicza niepewność i pomiary, zapisuje maskę i tworzy obiekt DICOM SEG.
-  \item Worker ekstrakcji pobiera opis, wykonuje OCR (dla skanu), wywołuje lokalny model i waliduje otrzymany JSON.
-  \item Gdy oba etapy zakończą się poprawnie, badanie otrzymuje status „Do weryfikacji”.
-  \item Radiolog otwiera badanie, przegląda obrazy, maskę i formularz; akceptuje lub poprawia maskę i dane z opisu.
-  \item Poprawiona maska jest przesyłana i zapisywana; system sprawdza, czy obiekt dotyczy właściwego badania i ma prawidłowy typ.
-  \item Worker konwertuje zatwierdzoną maskę do NIfTI na siatce modelu i zapisuje ją jako etykietę treningową; baza przechowuje ścieżkę, pomiary, status i osobę zatwierdzającą.
-\end{enumerate}
-
-\subsection{Przypadki prezentowane podczas demonstracji}
-
-\begin{itemize}
-  \item poprawne logowanie i ograniczenie widoków zgodnie z rolą;
-  \item import archiwum ZIP DICOM i pojawienie się badania w aplikacji;
-  \item komunikat walidacyjny dla niekompletnego lub nieprawidłowego archiwum;
-  \item podgląd obrazów MRI i dostępnej maski segmentacji;
-  \item korekta maski i zapis obiektu DICOM SEG;
-  \item wprowadzenie lub poprawienie ustrukturyzowanych danych opisu;
-  \item podgląd historii weryfikacji i zdarzeń audytowych, które rzeczywiście są rejestrowane.
-\end{itemize}
-
-Nie należy prezentować jako działających funkcji automatycznego importu z PACS ani pełnego dotrenowania i promocji modelu, jeśli nie zostały uruchomione i potwierdzone w bieżącej wersji.
-
-\subsection{Zadania na demonstracji według aktorów}
-
-\begin{table}[H]
-\centering
-\caption{Zadania demonstracyjne według aktorów}
-\begin{tabularx}{\textwidth}{L{2.6cm}X}
+\begin{longtable}{L{2.5cm}L{2.2cm}L{2.6cm}L{7.2cm}}
+\caption{Typowe zadania w aplikacji według typu i aktora}\label{tab:demo-aktorzy}\\
 \toprule
-\textbf{Aktor} & \textbf{Zadania do pokazania} \\
+\textbf{Typ zadania} & \textbf{Aktor} & \textbf{Ekran} & \textbf{Zadania} \\
 \midrule
-Radiolog & logowanie, dodanie badania, lista badań ze statusami, kolejka weryfikacji, przeglądarka z trzema płaszczyznami, korekta maski, zatwierdzenie maski i formularza \\
-Administrator & założenie konta i hasło tymczasowe, ekran wersji modeli (porównanie, promocja, odrzucenie z powodem), dziennik audytu \\
-Badacz & podgląd wyników i metryk (tylko odczyt) \\
+\endfirsthead
+\toprule
+\textbf{Typ zadania} & \textbf{Aktor} & \textbf{Ekran} & \textbf{Zadania} \\
+\midrule
+\endhead
 \bottomrule
-\end{tabularx}
-\end{table}
+\endfoot
+Przyjęcie badania & radiolog & Badania & import archiwum ZIP DICOM (przeciągnięcie folderu, pliku \texttt{.zip} lub plików), dołączenie opisu jako skanu lub tekstu, podgląd etapów przetwarzania na liście badań, komunikat z przyczyną dla badania niekompletnego (np.\ brak fazy kontrastu) \\
+Weryfikacja wyniku & radiolog & Pulpit, Weryfikacja & kolejka badań uporządkowana według niepewności, przeglądarka obrazów w trzech płaszczyznach z serią subtrakcyjną i maską, korekta maski pędzlem i gumką, widok 3D z zaznaczeniem dorysowanych i wymazanych fragmentów, sprawdzenie pól formularza oznaczonych do weryfikacji wobec oryginału opisu, zatwierdzenie maski i formularza oraz cofnięcie zatwierdzenia \\
+Przegląd zmiany & radiolog & Przegląd zmiany & pomiary zmiany z zatwierdzonej maski, porównanie z danymi z opisu, historia badań pacjentki i zmiana wymiarów w czasie \\
+Rozwój modelu segmentacji & badacz, administrator & Modele & podgląd wersji w użyciu i jej metryk, uruchomienie dotrenowania po zebraniu wymaganej liczby poprawek i śledzenie postępu, wynik bramki jakości, zaproponowanie nowej wersji \\
+Rozwój modelu ekstrakcji & badacz, administrator & Modele (ekstrakcja) & szkic nowej wersji: wybór modelu językowego z serwera LLM, prompt i przykłady few-shot ze zweryfikowanych opisów, zaproponowanie wersji \\
+Decyzja o wersji modelu & administrator & Modele & zatwierdzenie zaproponowanej wersji, odrzucenie z obowiązkowym powodem, przywrócenie wcześniejszej wersji segmentacji (rollback) \\
+Administracja & administrator & Ustawienia systemu & założenie konta z hasłem tymczasowym i rolą, blokada i odblokowanie konta, reset hasła, dziennik zdarzeń, stan usług systemu \\
+\end{longtable}
 
 \TODO{wstaw zrzuty ekranu z działającej aplikacji: import badania, lista badań, przeglądarka obrazów, formularz weryfikacji, ekran modeli (katalog \code{images/}, \texttt{\textbackslash includegraphics})}
 
