@@ -354,7 +354,13 @@ Rozdział przedstawia podstawy, na których oparto projekt: sposób obrazowania 
 
 \section{Analiza obrazów MRI piersi}
 
-Badania MRI piersi w protokole dynamicznym (DCE) obejmują wiele serii i faz czasowych: fazę przed podaniem środka kontrastowego (\emph{pre}) oraz kolejne fazy po kontraście (\emph{post}). Automatyczna analiza takiego badania wymaga poprawnego powiązania serii z fazami, zachowania geometrii obrazów (pozycja, orientacja, rozdzielczość) i przygotowania danych wolumetrycznych w postaci akceptowanej przez model. Opis radiologiczny badania posługuje się kategoriami skali BI-RADS \cite{birads}. Z tych powodów architektura MARII oddziela warstwę przechowywania obrazów DICOM od warstwy przetwarzania wolumetrycznego, a badanie, w którym brakuje wymaganej fazy albo kilka serii pasuje do jednej fazy, jest odrzucane już przy przyjęciu.
+Podstawą badania MRI piersi jest protokół dynamiczny (DCE): tę samą objętość obrazuje się przed podaniem środka kontrastowego (faza \emph{pre}) oraz kilkakrotnie po jego podaniu (fazy \emph{post}) \cite{mann2019}. Zmiany złośliwe zwykle wzmacniają się szybko i silnie, a w kolejnych fazach ich sygnał często się wypłukuje. Dlatego przebieg wzmocnienia w czasie pomaga odróżnić je od zmian łagodnych \cite{kuhl1999}. Wzmocnienie najlepiej widać na obrazie subtrakcyjnym, czyli różnicy fazy po kontraście i fazy przed kontrastem.
+
+Z budowy takiego badania wynikają wymagania wobec automatycznej analizy. Każdą serię trzeba przypisać do właściwej fazy, ponieważ model otrzymuje fazy jako osobne kanały wejściowe. Trzeba też zachować geometrię obrazów (pozycję, orientację i rozdzielczość), aby maska i obliczone z niej wymiary odpowiadały rzeczywistemu położeniu i wielkości zmiany. Z tych powodów architektura MARII oddziela przechowywanie obrazów DICOM od przetwarzania wolumetrycznego, a badanie, w którym brakuje wymaganej fazy albo kilka serii pasuje do jednej fazy, jest odrzucane już przy przyjęciu.
+
+Model segmentacji MARII korzysta z trzech faz: przed kontrastem oraz dwóch pierwszych po kontraście. Te same trzy fazy radiolog może obejrzeć w przeglądarce, a także serię subtrakcyjną, jeżeli jest w badaniu. System nie analizuje krzywych wzmocnienia.
+
+Wynik badania radiolog przedstawia w opisie, w którym ocenia zmiany w skali BI-RADS \cite{birads}. Ekstrakcję danych z takich opisów omówiono w dalszej części rozdziału.
 
 \section{Metody automatycznej segmentacji}
 
@@ -608,7 +614,7 @@ akceptacyjnych i wykonać odpowiednie pomiary.
   \item System zapisuje obrazy w archiwum obrazów (PACS), sprawdza, czy badanie ma wymagane fazy (przed i po kontraście), i potwierdza przyjęcie. Badanie pojawia się na liście ze statusem „W kolejce”.
   \item System przetwarza badanie w tle, etapami: przygotowanie obrazów, segmentacja zmiany, ekstrakcja danych z opisu. Na liście badań widać bieżący etap i jego status.
   \item Po przetworzeniu badanie trafia do kolejki weryfikacji, uporządkowanej według niepewności modelu: najmniej pewne wyniki są na górze.
-  \item Użytkownik otwiera badanie i widzi serie (przed kontrastem, po kontraście, subtrakcja) z nałożoną maską, objętość i wymiary zmiany oraz formularz z polami z opisu. Pola, w których model i reguły dają różne wyniki, są oznaczone do sprawdzenia.
+  \item Użytkownik otwiera badanie i widzi serie (przed kontrastem, dwie fazy po kontraście oraz subtrakcję, jeżeli jest w badaniu) z nałożoną maską, objętość i wymiary zmiany oraz formularz z polami z opisu. Pola, w których model i reguły dają różne wyniki, są oznaczone do sprawdzenia.
   \item Użytkownik poprawia maskę (pędzel, gumka) i pola formularza albo potwierdza je bez zmian, po czym zatwierdza badanie.
   \item System zapisuje wynik zatwierdzony obok wyniku modelu, przelicza pomiary z zatwierdzonej maski, porównuje je z danymi z opisu i zapamiętuje, kto i kiedy zweryfikował badanie oraz które wersje modeli zostały użyte. Badanie otrzymuje status „Zweryfikowane”, a poprawki są liczone jako dane do dotrenowania modeli (P2).
 \end{enumerate}
@@ -1175,7 +1181,7 @@ Główne przepływy użytkownika (P1 i P2) opisano w sekcji~\ref{sec:historyjki}
 \bottomrule
 \endfoot
 Przyjęcie badania & radiolog & Badania & import archiwum ZIP DICOM (przeciągnięcie folderu, pliku \texttt{.zip} lub plików), dołączenie opisu jako skanu lub tekstu, podgląd etapów przetwarzania na liście badań, komunikat z przyczyną dla badania niekompletnego (np.\ brak fazy kontrastu) \\
-Weryfikacja wyniku & radiolog & Pulpit, Weryfikacja & kolejka badań uporządkowana według niepewności, przeglądarka obrazów w trzech płaszczyznach z serią subtrakcyjną i maską, korekta maski pędzlem i gumką, widok 3D z zaznaczeniem dorysowanych i wymazanych fragmentów, sprawdzenie pól formularza oznaczonych do weryfikacji wobec oryginału opisu, zatwierdzenie maski i formularza oraz cofnięcie zatwierdzenia \\
+Weryfikacja wyniku & radiolog & Pulpit, Weryfikacja & kolejka badań uporządkowana według niepewności, przeglądarka obrazów w trzech płaszczyznach z wyborem fazy badania i maską, korekta maski pędzlem i gumką, widok 3D z zaznaczeniem dorysowanych i wymazanych fragmentów, sprawdzenie pól formularza oznaczonych do weryfikacji wobec oryginału opisu, zatwierdzenie maski i formularza oraz cofnięcie zatwierdzenia \\
 Przegląd zmiany & radiolog & Przegląd zmiany & pomiary zmiany z zatwierdzonej maski, porównanie z danymi z opisu, historia badań pacjentki i zmiana wymiarów w czasie \\
 Rozwój modelu segmentacji & badacz, administrator & Modele & podgląd wersji w użyciu i jej metryk, uruchomienie dotrenowania po zebraniu wymaganej liczby poprawek i śledzenie postępu, wynik bramki jakości, zaproponowanie nowej wersji \\
 Rozwój modelu ekstrakcji & badacz, administrator & Modele (ekstrakcja) & szkic nowej wersji: wybór modelu językowego z serwera LLM, prompt i przykłady few-shot ze zweryfikowanych opisów, zaproponowanie wersji \\
@@ -1289,6 +1295,20 @@ Testami nie są objęte: przeglądarka obrazów (Cornerstone/WebGL nie działa w
 
 Powyższe punkty są ograniczeniami aktualnego stanu implementacji, a nie funkcjami zweryfikowanymi.
 
+
+% ==========================================================================
+\begin{thebibliography}{9}
+\addcontentsline{toc}{chapter}{\bibname}
+\bibitem{mann2019} Mann R.~M., Cho N., Moy L., \emph{Breast MRI: State of the Art}, Radiology, 2019, 292(3), s.~520--536, \url{https://doi.org/10.1148/radiol.2019182947}.
+\bibitem{kuhl1999} Kuhl C.~K., Mielcareck P., Klaschik S. i in., \emph{Dynamic Breast MR Imaging: Are Signal Intensity Time Course Data Useful for Differential Diagnosis of Enhancing Lesions?}, Radiology, 1999, 211(1), s.~101--110, \url{https://doi.org/10.1148/radiology.211.1.r99ap395}.
+\bibitem{birads} D'Orsi C.~J., Sickles E.~A., Mendelson E.~B., Morris E.~A. i in., \emph{ACR BI-RADS Atlas, Breast Imaging Reporting and Data System}, wyd.~5, American College of Radiology, Reston 2013.
+\bibitem{nnunet} Isensee F., Jaeger P.~F., Kohl S.~A.~A., Petersen J., Maier-Hein K.~H., \emph{nnU-Net: a self-configuring method for deep learning-based biomedical image segmentation}, Nature Methods, 2021, 18(2), s.~203--211, \url{https://doi.org/10.1038/s41592-020-01008-z}.
+\bibitem{mamamia} Garrucho L. i in., \emph{A large-scale multicenter breast cancer DCE-MRI benchmark dataset with expert segmentations}, Scientific Data, 2025, 12, art.~453, \url{https://doi.org/10.1038/s41597-025-04707-4}.
+\bibitem{dicom} National Electrical Manufacturers Association, \emph{Digital Imaging and Communications in Medicine (DICOM) Standard}, NEMA PS3 / ISO 12052, \url{https://www.dicomstandard.org/}.
+\bibitem{orthanc} Jodogne S., \emph{The Orthanc Ecosystem for Medical Imaging}, Journal of Digital Imaging, 2018, 31(3), s.~341--352, \url{https://doi.org/10.1007/s10278-018-0082-y}.
+\bibitem{ohif} Ziegler E., Urban T., Brown D. i in., \emph{Open Health Imaging Foundation Viewer: An Extensible Open-Source Framework for Building Web-Based Imaging Applications to Support Cancer Research}, JCO Clinical Cancer Informatics, 2020, 4, s.~336--345, \url{https://doi.org/10.1200/CCI.19.00131}.
+\bibitem{cornerstone} \emph{Cornerstone3D}, dokumentacja biblioteki, \url{https://www.cornerstonejs.org/}.
+\end{thebibliography}
 
 % ==========================================================================
 \appendix
