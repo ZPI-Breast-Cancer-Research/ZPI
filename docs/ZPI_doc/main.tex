@@ -1650,12 +1650,66 @@ przechowywać identyfikator powiązanego przebiegu MLflow.
 \subsection{Cykl human-in-the-loop}
 
 \begin{figure}[H]
-  \centering
-  \includegraphics[width=0.95\textwidth]{images/c5-human-in-loop.png}
-  \caption{Cykl human-in-the-loop: weryfikacja wyników
-  przez radiologa, gromadzenie korekt i kontrolowana aktualizacja
-  modeli w systemie \system{}.}
-  \label{fig:hitl-cycle}
+\centering
+\begin{tikzpicture}[
+  ac/.style={rectangle, rounded corners=6pt, draw, thick, fill=blue!6, font=\scriptsize, align=center, text width=2.75cm, minimum height=0.85cm, inner sep=2pt},
+  de/.style={diamond, draw, thick, fill=white, minimum size=4.5mm, inner sep=0pt},
+  tr/.style={-{Straight Barb[length=1.4mm]}, rounded corners=3pt},
+  lb/.style={font=\tiny, align=center, fill=white, inner sep=1pt},
+  ini/.style={circle, fill=black, minimum size=2.6mm, inner sep=0pt}]
+% tory
+\draw[thick] (0,0.85) rectangle (15.6,-14.6);
+\draw[thick] (0,0) -- (15.6,0);
+\foreach \x in {4.2,8.1,11.8} \draw (\x,0.85) -- (\x,-14.6);
+\foreach \x/\t in {2.1/Radiolog,6.15/System,9.95/{Badacz lub\\administrator},13.65/Administrator} \node[font=\scriptsize\bfseries, align=center] at (\x,0.42) {\t};
+% weryfikacja
+\node[ini] (i) at (2.4,-0.4) {};
+\node[de] (m1) at (2.4,-1.15) {};
+\node[ac] (a1) at (2.4,-2.2) {Dodanie badania};
+\node[ac] (a2) at (6.15,-2.2) {Wyznaczenie maski i~niepewności};
+\node[ac] (a3) at (6.15,-3.6) {Kolejka weryfikacji:\\najpierw niepewne};
+\node[ac] (a4) at (2.4,-3.6) {Sprawdzenie maski,\\w~razie potrzeby\\poprawa};
+\node[ac] (a5) at (2.4,-5.0) {Zatwierdzenie\\maski};
+\node[ac] (a6) at (6.15,-5.0) {Zapis maski obok\\wyniku modelu};
+\node[de] (d1) at (6.15,-6.3) {};
+% trening
+\node[ac] (b1) at (9.95,-6.3) {Uruchomienie dotrenowania};
+\node[ac] (b2) at (6.15,-7.7) {Dotrenowanie\\na poprawkach};
+\node[ac] (b3) at (6.15,-9.1) {Ocena nowej wersji\\(bramka jakości)};
+\node[de] (d2) at (6.15,-10.4) {};
+\node[ac] (b4) at (6.15,-11.8) {Odrzucenie\\nowej wersji};
+\node[ac] (c1) at (13.5,-10.4) {Porównanie wersji\\i~decyzja};
+\node[de] (d3) at (13.5,-11.6) {};
+\node[ac] (c2) at (13.5,-12.9) {Wdrożenie\\nowej wersji};
+\node[de] (m3) at (13.5,-14.0) {};
+\node[de] (m2) at (0.45,-6.3) {};
+\node[de] (m4) at (0.45,-11.8) {};
+\draw[tr] (i) -- (m1);
+\draw[tr] (m1) -- (a1);
+\draw[tr] (a1) -- (a2);
+\draw[tr] (a2) -- (a3);
+\draw[tr] (a3) -- (a4);
+\draw[tr] (a4) -- (a5);
+\draw[tr] (a5) -- (a6);
+\draw[tr] (a6) -- (d1);
+\draw[tr] (d1) -- node[lb] {[próg\\osiągnięty]} (b1);
+\draw[tr] (d1) -- node[lb] {[za mało nowych poprawek]} (m2);
+\draw[tr] (b1.south) |- (b2.east);
+\draw[tr] (b2) -- (b3);
+\draw[tr] (b3) -- (d2);
+\draw[tr] (d2) -- node[lb, pos=0.45] {[bramka spełniona]} (c1);
+\draw[tr] (d2) -- node[lb] {[bramka niespełniona]} (b4);
+\draw[tr] (b4) -- (m4);
+\draw[tr] (c1) -- (d3);
+\draw[tr] (d3) -- node[lb] {[wdrożenie]} (c2);
+\draw[tr] (c2) -- (m3);
+\draw[tr] (d3.east) -- node[lb, above=1pt, pos=0.55] {[rezygnacja]} (15.3,-11.6) -- (15.3,-14.0) -- (m3.east);
+\draw[tr] (m3) -| (m4);
+\draw[tr] (m4) -- (m2);
+\draw[tr] (m2) |- (m1);
+\end{tikzpicture}
+\caption{Cykl human-in-the-loop dla modelu segmentacji (diagram aktywności)}
+\label{fig:hitl-cycle}
 \end{figure}
 
 Cykl human-in-the-loop łączy automatyczną analizę obrazów
@@ -1670,8 +1724,8 @@ poprawek. Worker treningu eksportuje zatwierdzone maski do zbioru nnU-Net,
 dotrenowuje bieżącą wersję produkcyjną w osobnym procesie, a następnie
 ocenia nową wersję i wersję bazową na tych samych przypadkach (bramka
 jakości). Wersja, która nie przejdzie bramki, jest od razu oznaczana jako
-odrzucona; pozostałe są publikowane w rejestrze i czekają na propozycję
-oraz decyzję administratora. Nowa wersja nigdy nie trafia do produkcji
+odrzucona; pozostałe są publikowane w rejestrze i czekają na decyzję
+administratora. Nowa wersja nigdy nie trafia do produkcji
 automatycznie, a w przypadku regresji można przywrócić wcześniejszą.
 
 \section{Projekt interfejsu i API}
@@ -1871,7 +1925,7 @@ Główne przepływy użytkownika (P1 i P2) opisano w sekcji~\ref{sec:historyjki}
 Przyjęcie badania & radiolog & Badania & import archiwum ZIP DICOM (przeciągnięcie folderu, pliku \texttt{.zip} lub plików), dołączenie opisu jako skanu lub tekstu, podgląd etapów przetwarzania na liście badań, komunikat z przyczyną dla badania niekompletnego (np.\ brak fazy kontrastu) \\
 Weryfikacja wyniku & radiolog & Pulpit, Weryfikacja & kolejka badań uporządkowana według niepewności, przeglądarka obrazów w trzech płaszczyznach z wyborem fazy badania i maską, korekta maski pędzlem i gumką, widok 3D z zaznaczeniem dorysowanych i wymazanych fragmentów, sprawdzenie pól formularza oznaczonych do weryfikacji wobec oryginału opisu, zatwierdzenie maski i formularza oraz cofnięcie zatwierdzenia \\
 Przegląd zmiany & radiolog & Przegląd zmiany & pomiary zmiany z zatwierdzonej maski, porównanie z danymi z opisu, historia badań pacjentki i zmiana wymiarów w czasie \\
-Rozwój modelu segmentacji & badacz, administrator & Modele & podgląd wersji w użyciu i jej metryk, uruchomienie dotrenowania po zebraniu wymaganej liczby poprawek i śledzenie postępu, wynik bramki jakości, zaproponowanie nowej wersji \\
+Rozwój modelu segmentacji & badacz, administrator & Modele & podgląd wersji w użyciu i jej metryk, uruchomienie dotrenowania po zebraniu wymaganej liczby poprawek i śledzenie postępu, wynik bramki jakości, decyzja administratora o wdrożeniu nowej wersji \\
 Rozwój modelu ekstrakcji & badacz, administrator & Modele (ekstrakcja) & szkic nowej wersji: wybór modelu językowego z serwera LLM, prompt i przykłady few-shot ze zweryfikowanych opisów, zaproponowanie wersji \\
 Decyzja o wersji modelu & administrator & Modele & zatwierdzenie zaproponowanej wersji, odrzucenie z obowiązkowym powodem, przywrócenie wcześniejszej wersji segmentacji (rollback) \\
 Administracja & administrator & Ustawienia systemu & założenie konta z hasłem tymczasowym i rolą, blokada i odblokowanie konta, reset hasła, dziennik zdarzeń, stan usług systemu \\
