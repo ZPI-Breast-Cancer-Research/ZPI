@@ -1477,7 +1477,7 @@ rysunek~\ref{fig:seq-p1}.
 \node[font=\tiny\itshape,anchor=north west] at (5.8,-5.5) {równolegle};
 \sm{OR}{WS}{-6.3}{pobiera serie\\\textit{[WADO-RS]}}
 \sm{WS}{OR}{-7.6}{zapisuje maskę jako\\DICOM SEG \textit{[STOW-RS]}}
-\sm{WE}{LLM}{-8.7}{ekstrakcja pól\\\textit{[LLM Studio]}}
+\sm{WE}{LLM}{-8.7}{ekstrakcja pól\\\textit{[API zgodne z OpenAI]}}
 \smr{LLM}{WE}{-9.5}{JSON z polami}
 \node[seqnote,text width=8cm] at (8.4,-10.7) {Oba etapy gotowe (zapis wyniku w PostgreSQL i MinIO) $\Rightarrow$ status „Do weryfikacji”};
 \sm{R}{UI}{-11.8}{otwiera badanie\\z kolejki}
@@ -1490,6 +1490,53 @@ rysunek~\ref{fig:seq-p1}.
 \node[seqnote,text width=6.2cm] at (11.5,-18.2) {Sprawdzenie geometrii, SEG $\to$ NIfTI na siatce modelu, pomiary; zapis w MinIO i PostgreSQL};
 \end{tikzpicture}
 \caption{Diagram sekwencji przepływu P1 (uproszczony)}\label{fig:seq-p1}
+\end{figure}
+
+Przepływ P2 --- od uruchomienia treningu, przez bramkę jakości, po decyzję administratora
+i użycie nowej wersji --- przedstawia rysunek~\ref{fig:seq-p2}. Trening może uruchomić także
+administrator.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[seqp/.append style={text width=1.45cm,minimum height=0.85cm}]
+% podpisy na białym tle, bo przechodzą nad liniami życia
+\renewcommand{\sm}[4]{\draw[->] (#1.south |- 0,#3) -- node[above=1pt,align=center,font=\scriptsize,fill=white,inner sep=0.8pt] {#4} (#2.south |- 0,#3);}
+\renewcommand{\smr}[4]{\draw[->,densely dashed] (#1.south |- 0,#3) -- node[above=1pt,align=center,font=\scriptsize,fill=white,inner sep=0.8pt] {#4} (#2.south |- 0,#3);}
+\node[seqp] (B) at (0,0) {Badacz};
+\node[seqp] (A) at (2.0,0) {Admini\-strator};
+\node[seqp] (UI) at (4.0,0) {Aplikacja webowa};
+\node[seqp] (API) at (6.2,0) {API};
+\node[seqp] (WT) at (8.4,0) {Worker treningu};
+\node[seqp] (S3) at (10.5,0) {MinIO};
+\node[seqp] (OR) at (12.5,0) {Orthanc};
+\node[seqp] (WS) at (14.5,0) {Worker segm.};
+\foreach \p in {B,A,UI,API,WT,S3,OR,WS} \draw[gray,densely dashed] (\p.south) -- ++(0,-17.9);
+\sm{B}{UI}{-1.1}{uruchamia trening}
+\sm{UI}{API}{-1.9}{POST training/\\start/}
+\node[seqnote,text width=4.6cm] at (6.2,-2.5) {Sprawdza próg poprawek,\\ustala badania treningowe i testowe};
+\sm{API}{WT}{-3.75}{zleca trening\\(kolejka, po commicie)}
+\sm{S3}{WT}{-4.7}{wagi wersji\\w użyciu}
+\sm{OR}{WT}{-5.4}{serie badań}
+\sm{S3}{WT}{-6.35}{zatwierdzone\\maski}
+\node[seqnote,text width=5.6cm] at (8.4,-7.15) {Dotrenowanie z dodatkiem danych \mbox{MAMA-MIA},\\ocena nowej i obecnej wersji na tych samych\\przypadkach, bramka jakości;\\postęp zapisywany w PostgreSQL};
+\sm{WT}{S3}{-8.35}{publikuje wagi}
+\node[seqnote,text width=5.6cm] at (8.4,-8.95) {Zapisuje wersję w rejestrze (PostgreSQL)\\z metrykami i wynikiem bramki};
+\draw[gray] (-0.95,-9.5) rectangle (15.45,-18.1);
+\draw[gray,fill=boxgray] (-0.95,-9.5) -- (0.05,-9.5) -- (0.05,-9.75) -- (-0.1,-9.95) -- (-0.95,-9.95) -- cycle;
+\node[font=\tiny\bfseries] at (-0.5,-9.72) {alt};
+\node[font=\tiny\itshape,anchor=west,fill=white,inner sep=1pt] at (0.2,-9.75) {[bramka spełniona]};
+\sm{A}{UI}{-10.6}{otwiera ekran\\modeli}
+\sm{UI}{API}{-11.35}{GET segmentation/}
+\smr{API}{UI}{-12.3}{metryki obu wersji,\\wynik bramki}
+\sm{A}{UI}{-13.25}{wdraża wersję,\\podaje powód}
+\sm{UI}{API}{-14.15}{POST \textit{wersja}/\\promote/}
+\node[seqnote,text width=5.0cm] at (6.2,-14.85) {Nowa wersja w użyciu, poprzednia\\w archiwum, wpis w dzienniku audytu};
+\node[seqnote,text width=3.4cm] at (13.5,-14.85) {Przy następnym zadaniu\\odczytuje z rejestru\\wersję w użyciu};
+\sm{S3}{WS}{-15.85}{wagi nowej wersji}
+\draw[gray,densely dashed] (-0.95,-16.35) -- (15.45,-16.35);
+\node[font=\tiny\itshape,anchor=west,fill=white,inner sep=1pt] at (-0.8,-16.6) {[bramka niespełniona]};
+\node[seqnote,text width=7.4cm] at (6.2,-17.35) {Wersja zapisana jako odrzucona wraz z powodem,\\nie można jej wdrożyć; w użyciu pozostaje obecna};
+\end{tikzpicture}
+\caption{Diagram sekwencji przepływu P2 (uproszczony)}\label{fig:seq-p2}
 \end{figure}
 
 
@@ -2190,7 +2237,7 @@ Potwierdzone jest rejestrowanie: zatwierdzeń wyników, usunięć zasobów, decy
 
 \section{Demonstracja produktu: typowe zadania według aktorów}\label{sec:demo}
 
-Główne przepływy użytkownika (P1 i P2) opisano w sekcji~\ref{sec:historyjki}, a współpracę komponentów w tle przedstawia rysunek~\ref{fig:seq-p1}. Tabela~\ref{tab:demo-aktorzy} zestawia typowe zadania wykonywane w aplikacji, pogrupowane według typu zadania i aktora, wraz z ekranem, na którym są realizowane. Dostęp do ekranów wynika z uprawnień ról: radiolog weryfikuje i dodaje badania, badacz przegląda modele, uruchamia dotrenowanie i przygotowuje nowe wersje, a administrator ma dostęp do wszystkich funkcji, w tym do decyzji o wersjach modeli i zarządzania kontami.
+Główne przepływy użytkownika (P1 i P2) opisano w sekcji~\ref{sec:historyjki}, a współpracę komponentów w tle przedstawiają rysunki~\ref{fig:seq-p1} i~\ref{fig:seq-p2}. Tabela~\ref{tab:demo-aktorzy} zestawia typowe zadania wykonywane w aplikacji, pogrupowane według typu zadania i aktora, wraz z ekranem, na którym są realizowane. Dostęp do ekranów wynika z uprawnień ról: radiolog weryfikuje i dodaje badania, badacz przegląda modele, uruchamia dotrenowanie i przygotowuje nowe wersje, a administrator ma dostęp do wszystkich funkcji, w tym do decyzji o wersjach modeli i zarządzania kontami.
 
 \begin{longtable}{L{2.5cm}L{2.2cm}L{2.6cm}L{7.2cm}}
 \caption{Typowe zadania w aplikacji według typu i aktora}\label{tab:demo-aktorzy}\\
