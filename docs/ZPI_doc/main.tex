@@ -833,7 +833,7 @@ H-30 & Jako administrator chcę widzieć stan składników systemu, żeby szybko
 
 \section{Model domenowy}\label{sec:domena}
 
-Model domenowy (rysunek~\ref{fig:domena}) pokazuje główne pojęcia, którymi posługuje się system, i relacje między nimi. Trójkąt przy nazwie relacji wskazuje kierunek jej czytania, na przykład trening tworzy wersję modułu. Znaczenie pojęć wyjaśnia tabela~\ref{tab:domena}. Model nie opisuje tabel bazy danych, ich schemat przedstawia rysunek~\ref{fig:c7-erd}. Pacjentka nie ma osobnej tabeli, bo system odczytuje jej identyfikator i wiek z plików DICOM w archiwum obrazów.
+Model domenowy (rysunek~\ref{fig:domena}) pokazuje główne pojęcia, którymi posługuje się system, i relacje między nimi. Trójkąt przy nazwie relacji wskazuje kierunek jej czytania, na przykład trening tworzy wersję modułu. Znaczenie pojęć wyjaśnia tabela~\ref{tab:domena}. Model nie opisuje tabel bazy danych, ich schemat przedstawia sekcja~\ref{sec:baza}. Pacjentka nie ma osobnej tabeli, bo system odczytuje jej identyfikator i wiek z plików DICOM w archiwum obrazów.
 
 \begin{figure}[H]
 \centering
@@ -1369,76 +1369,215 @@ rysunek~\ref{fig:seq-p1}.
 \end{figure}
 
 
-\section{Model danych i przechowywanie}
-Model danych rozdziela metadane i stan procesu od plików obrazowych.
-Obrazy DICOM są przechowywane w Orthanc, a duże pliki pośrednie i artefakty
-w MinIO. PostgreSQL przechowuje identyfikatory, statusy, wyniki, relacje
-i metadane aplikacyjne. Wynik modelu i wynik zaakceptowany przez radiologa
-są przechowywane oddzielnie, aby zachować parę predykcja--korekta.
+\section{Projekt bazy danych}\label{sec:baza}
+System przechowuje dane w trzech miejscach. Baza PostgreSQL zawiera konta, statusy, wyniki i wersje modeli. Obrazy DICOM i dane pacjentek są w archiwum Orthanc, a pozostałe pliki, na przykład maski i skany opisów, w magazynie MinIO. W bazie zapisane są tylko identyfikatory i ścieżki tych plików.
 
-\subsection{Główne encje}
-\begin{longtable}{p{0.23\textwidth}p{0.67\textwidth}}
+\subsection{Tabele i relacje}
+Baza aplikacji ma dziewięć tabel (tabela~\ref{tab:db-tabele}). Relacje między nimi przedstawia rysunek~\ref{fig:c7-erd}. Pominięto tabele pomocnicze, które tworzą Django i MLflow.
+
+\begin{longtable}{L{4.2cm}L{10.4cm}}
+\caption{Tabele bazy danych}\label{tab:db-tabele}\\
 \toprule
-\textbf{Encja / tabela} & \textbf{Znaczenie}\\
+\textbf{Tabela} & \textbf{Zawartość} \\
 \midrule
-\texttt{studies} & Badanie w Orthanc; zawiera identyfikator i ścieżkę lub identyfikator badania w Orthanc (\texttt{orthanc\_path}).\\
-\texttt{reports} & Opis powiązany z badaniem. Przechowuje źródło (\texttt{scan}, \texttt{text}, \texttt{manual}), status, dane OCR, wynik wygenerowany, wynik zaakceptowany oraz wersje OCR i ekstrakcji.\\
-\texttt{segmentation\_results} & Wynik segmentacji dla badania. Przechowuje status, ścieżkę maski wygenerowanej, ścieżkę maski zaakceptowanej, niepewność i wersję modelu.\\
-\texttt{module\_version} & Wersja modułu (\texttt{seg}, \texttt{ocr}, \texttt{ext}); przechowuje konfigurację, status, zbiór danych, metryki, identyfikator przebiegu MLflow oraz informacje o osobach proponujących i podejmujących decyzję.\\
-\texttt{module\_usage\_period} & Okres, w którym dana wersja modułu była używana. Przy rollbacku ta sama wersja może mieć kilka okresów użycia.\\
-\texttt{users\_user} & Użytkownicy systemu wraz z rolą i danymi konta.\\
-\texttt{audit\_auditlog} & Dziennik wybranych działań użytkowników i systemu.\\
+\endfirsthead
+\toprule
+\textbf{Tabela} & \textbf{Zawartość} \\
+\midrule
+\endhead
 \bottomrule
+\endlastfoot
+\code{studies} & Badania: identyfikator w archiwum Orthanc i rola w treningu. \\
+\code{reports} & Opisy badań: źródło, odczytany tekst, formularz wypełniony przez model i formularz zatwierdzony przez radiologa. \\
+\code{segmentation_results} & Wyniki segmentacji: maska modelu, maska zatwierdzona, niepewność i pomiary. \\
+\code{module_version} & Wersje modułów segmentacji, OCR i ekstrakcji: konfiguracja, status, metryki i wynik bramki jakości. \\
+\code{module_usage_period} & Okresy, w których wersja była w użyciu. Przywrócona wersja ma więcej niż jeden okres. \\
+\code{training_run} & Przebiegi dotrenowania: status, postęp, wersja bazowa i wersja, która powstała. \\
+\code{training_case} & Badania użyte w danym dotrenowaniu, z ich rolą i sumami kontrolnymi plików. \\
+\code{users_user} & Konta użytkowników, ich role i numery PWZ. \\
+\code{audit_auditlog} & Dziennik zdarzeń: kto, kiedy i co zrobił. \\
 \end{longtable}
 
-\subsection{Relacje między encjami}
-\begin{itemize}
-  \item badanie może mieć powiązane opisy;
-  \item badanie ma co najwyżej jeden bieżący rekord wyniku segmentacji
-  w przedstawionym schemacie;
-  \item wynik segmentacji wskazuje wersję modelu, która go wygenerowała;
-  \item opis wskazuje wersję OCR i wersję ekstrakcji, jeżeli odpowiednie
-  etapy były wykonywane;
-  \item użytkownik jest powiązany z zatwierdzeniem wyniku, decyzją dotyczącą
-  wersji modelu oraz wpisami audytowymi;
-  \item wersja modułu może mieć wiele okresów użycia.
-\end{itemize}
+Schematy zapisano jako diagramy klas UML, w których każda klasa ze stereotypem «table» odpowiada jednej tabeli. Nazwa przy relacji to kolumna klucza obcego. Romb oznacza, że rekordy podrzędne są usuwane razem z nadrzędnym.
 
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=\textwidth]{c7-erd2.png}
-  \caption{Schemat logiczny relacji encji (ERD) bazy danych systemu MARIA.}
-  \label{fig:c7-erd}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  tbl/.style={rectangle split, rectangle split parts=2, draw, thick, rectangle split part fill={blue!12,white}, font=\fontsize{7}{8.6}\selectfont, align=center, inner sep=3pt},
+  rl/.style={font=\fontsize{7}{8.6}\selectfont\itshape, fill=white, inner sep=1pt},
+  m/.style={font=\fontsize{7}{8.6}\selectfont, inner sep=2pt},
+  comp/.style={{Diamond[length=3mm, width=1.8mm]}-},
+  ov/.style={draw, thick, fill=blue!12, font=\fontsize{6.4}{8}\selectfont, align=center, inner sep=3pt, minimum height=0.85cm}]
+\node[ov, text width=2.8cm] (a) at (5.85,1.9) {\guillemotleft table\guillemotright\\\textbf{audit\_auditlog}};
+\node[ov, text width=15.3cm] (u) at (5.85,0) {\guillemotleft table\guillemotright\\\textbf{users\_user}};
+\node[ov, text width=2.8cm] (r) at (0,-2.9) {\guillemotleft table\guillemotright\\\textbf{reports}};
+\node[ov, text width=2.8cm] (s) at (3.9,-2.9) {\guillemotleft table\guillemotright\\\textbf{studies}};
+\node[ov, text width=2.8cm] (g) at (7.8,-2.9) {\guillemotleft table\guillemotright\\\textbf{segmentation\_results}};
+\node[ov, text width=2.8cm] (p) at (11.7,-2.9) {\guillemotleft table\guillemotright\\\textbf{module\_usage\_period}};
+\node[ov, text width=2.8cm] (c) at (3.9,-5.6) {\guillemotleft table\guillemotright\\\textbf{training\_case}};
+\node[ov, text width=2.8cm] (t) at (7.8,-5.6) {\guillemotleft table\guillemotright\\\textbf{training\_run}};
+\node[ov, text width=15.3cm] (v) at (5.85,-8.4) {\guillemotleft table\guillemotright\\\textbf{module\_version}};
+\draw (5.85,0 |- a.south) -- node[rl, pos=0.5] {user\_id} (5.85,0 |- u.north);
+\node[m, anchor=north west] at (5.85,0 |- a.south) {0..*}; \node[m, anchor=south west] at (5.85,0 |- u.north) {0..1};
+\draw (-1.75,0 |- u.south) -- node[rl, rotate=90, pos=0.5] {proposed\_by\_id} (-1.75,0 |- v.north);
+\node[m, anchor=north west] at (-1.75,0 |- u.south) {0..1}; \node[m, anchor=south west] at (-1.75,0 |- v.north) {0..*};
+\draw (13.4,0 |- u.south) -- node[rl, rotate=90, pos=0.5] {decided\_by\_id} (13.4,0 |- v.north);
+\node[m, anchor=north east] at (13.4,0 |- u.south) {0..1}; \node[m, anchor=south east] at (13.4,0 |- v.north) {0..*};
+\draw (-0.6,0 |- u.south) -- node[rl, pos=0.36] {accepted\_by\_id} (-0.6,0 |- r.north);
+\node[m, anchor=north west] at (-0.6,0 |- u.south) {0..1}; \node[m, anchor=south west] at (-0.6,0 |- r.north) {0..*};
+\draw (0.6,0 |- u.south) -- node[rl, pos=0.64] {requested\_by\_id} (0.6,0 |- r.north);
+\node[m, anchor=north west] at (0.6,0 |- u.south) {0..1}; \node[m, anchor=south west] at (0.6,0 |- r.north) {0..*};
+\draw (7.8,0 |- u.south) -- node[rl, pos=0.5] {accepted\_by\_id} (7.8,0 |- g.north);
+\node[m, anchor=north west] at (7.8,0 |- u.south) {0..1}; \node[m, anchor=south west] at (7.8,0 |- g.north) {0..*};
+\draw (11.7,0 |- u.south) -- node[rl, pos=0.5] {decided\_by\_id} (11.7,0 |- p.north);
+\node[m, anchor=north west] at (11.7,0 |- u.south) {0..1}; \node[m, anchor=south west] at (11.7,0 |- p.north) {0..*};
+\draw (s.west) -- (r.east); \node[m, anchor=south east] at (s.west) {0..1}; \node[m, anchor=north west] at (r.east) {0..*};
+\draw[comp] (s.east) -- (g.west); \node[m, anchor=south west] at (s.east) {~1}; \node[m, anchor=north east] at (g.west) {0..1};
+\draw[comp] (t.west) -- (c.east); \node[m, anchor=south east] at (t.west) {1~}; \node[m, anchor=north west] at (c.east) {0..*};
+\draw (3.9,0 |- s.south) -- node[rl, pos=0.5] {study\_id} (3.9,0 |- c.north);
+\node[m, anchor=north west] at (3.9,0 |- s.south) {0..1}; \node[m, anchor=south west] at (3.9,0 |- c.north) {0..*};
+\draw (-0.6,0 |- r.south) -- node[rl, pos=0.4] {model\_id} (-0.6,0 |- v.north);
+\node[m, anchor=north west] at (-0.6,0 |- r.south) {0..*}; \node[m, anchor=south west] at (-0.6,0 |- v.north) {0..1};
+\draw (0.6,0 |- r.south) -- node[rl, pos=0.6] {ocr\_model\_id} (0.6,0 |- v.north);
+\node[m, anchor=north west] at (0.6,0 |- r.south) {0..*}; \node[m, anchor=south west] at (0.6,0 |- v.north) {0..1};
+\draw (7.2,0 |- t.south) -- node[rl, pos=0.35] {base\_version\_id} (7.2,0 |- v.north);
+\node[m, anchor=north west] at (7.2,0 |- t.south) {0..*}; \node[m, anchor=south west] at (7.2,0 |- v.north) {0..1};
+\draw (8.4,0 |- t.south) -- node[rl, pos=0.62] {result\_version\_id} (8.4,0 |- v.north);
+\node[m, anchor=north west] at (8.4,0 |- t.south) {0..1}; \node[m, anchor=south west] at (8.4,0 |- v.north) {0..1};
+\draw (6.9,0 |- g.south) -- ++(0,-0.65) -| node[rl, pos=0.93] {model\_id} (5.85,0 |- v.north); \node[m, anchor=north west] at (6.9,0 |- g.south) {0..*}; \node[m, anchor=south west] at (5.85,0 |- v.north) {0..1};
+\draw (9.75,0 |- u.south) -- node[rl, rotate=90, pos=0.5] {requested\_by\_id} (9.75,0 |- t.east) -- (t.east); \node[m, anchor=north west] at (9.75,0 |- u.south) {0..1}; \node[m, anchor=north west] at (t.east) {0..*};
+\draw (11.7,0 |- p.south) -- node[rl, pos=0.5] {module\_version\_id} (11.7,0 |- v.north);
+\node[m, anchor=north west] at (11.7,0 |- p.south) {0..*}; \node[m, anchor=south west] at (11.7,0 |- v.north) {~1};
+\path (11.7,0 |- v.north) node[diamond, fill, inner xsep=0pt, inner ysep=0pt, minimum width=1.8mm, minimum height=3mm, anchor=south] {};
+\end{tikzpicture}
+\caption{Tabele bazy danych i relacje między nimi}\label{fig:c7-erd}
 \end{figure}
 
-\subsection{Rozdzielenie danych i plików}
-\noindent
-\begin{minipage}{\textwidth}
-  \centering
-  \small
-  \begin{tabular}{
-    >{\raggedright\arraybackslash}p{0.18\textwidth}
-    >{\raggedright\arraybackslash}p{0.36\textwidth}
-    >{\raggedright\arraybackslash}p{0.34\textwidth}
-  }
-    \toprule
-    \textbf{Magazyn} & \textbf{Przechowywane dane} & \textbf{Rola} \\
-    \midrule
-    Orthanc & DICOM, DICOM SEG & Archiwum obrazów, źródło danych dla przeglądarki. \\
-    PostgreSQL & Metadane, statusy, użytkownicy, wyniki i audyt & Spójny stan aplikacji i relacje. \\
-    MinIO & NIfTI, maski, skany opisów, eksporty zbiorów, wagi modeli i artefakty MLflow & Magazyn dużych plików i artefaktów. \\
-    \bottomrule
-  \end{tabular}
-\end{minipage}
+\subsection{Kolumny tabel}
+Rysunki~\ref{fig:db-konta}--\ref{fig:db-modele} pokazują wszystkie kolumny. Zapis [0..1] oznacza, że wartość może być pusta, PK to klucz główny, FK klucz obcy, a \textit{unique} wartość niepowtarzalna. Typ \code{jsonb} mają dane zapisywane i odczytywane w całości, na przykład formularz opisu. Ich budowę sprawdza kod aplikacji.
 
-\subsection{Zasady spójności}
-Predykcja modelu i korekta eksperta są przechowywane osobno, lecz pozostają
-ze sobą powiązane. Dzięki temu możliwe jest odtworzenie pary danych uczących.
-Operacje zlecające zadania asynchroniczne powinny być wykonywane po
-zatwierdzeniu transakcji zapisującej stan badania. Weryfikacja obiektu
-DICOM SEG obejmuje sprawdzenie jego typu oraz powiązania z właściwym
-badaniem. Usuwanie zasobów z różnych magazynów powinno obsługiwać błędy
-bez pozostawiania niespójnego stanu.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  tbl/.style={rectangle split, rectangle split parts=2, draw, thick, rectangle split part fill={blue!12,white}, font=\fontsize{7}{8.6}\selectfont, align=center, inner sep=3pt},
+  rl/.style={font=\fontsize{7}{8.6}\selectfont\itshape, fill=white, inner sep=1pt},
+  m/.style={font=\fontsize{7}{8.6}\selectfont, inner sep=2pt},
+  comp/.style={{Diamond[length=3mm, width=1.8mm]}-}]
+\node[tbl, text width=6.0cm, anchor=north west] (u) at (0,0) {\guillemotleft table\guillemotright\\\textbf{users\_user}\nodepart[align=left]{two}\textbf{id}: bigint \{PK\}\\password: varchar(128)\\last\_login: timestamptz [0..1]\\is\_superuser: boolean\\\textbf{username}: varchar(150) \{unique\}\\first\_name: varchar(150)\\last\_name: varchar(150)\\email: varchar(254)\\is\_staff: boolean\\is\_active: boolean\\date\_joined: timestamptz\\role: varchar(20)\\is\_first\_login: boolean\\\textbf{pwz}: varchar(20) [0..1] \{unique\}};
+\node[tbl, text width=6.0cm, anchor=north west] (a) at (9.75,0) {\guillemotleft table\guillemotright\\\textbf{audit\_auditlog}\nodepart[align=left]{two}\textbf{id}: bigint \{PK\}\\timestamp: timestamptz\\\textbf{user\_id}: bigint [0..1] \{FK\}\\fallback\_login: varchar(150) [0..1]\\fallback\_name: varchar(150) [0..1]\\kind: varchar(50)\\object: varchar(255)\\detail: text [0..1]\\ip\_address: inet [0..1]};
+\draw (a.west -| u.east) -- node[rl] {user\_id} (a.west);
+\node[m, anchor=south west] at (a.west -| u.east) {0..1}; \node[m, anchor=south east] at (a.west) {0..*};
+\end{tikzpicture}
+\caption{Schemat tabel kont i dziennika zdarzeń}\label{fig:db-konta}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  tbl/.style={rectangle split, rectangle split parts=2, draw, thick, rectangle split part fill={blue!12,white}, font=\fontsize{7}{8.6}\selectfont, align=center, inner sep=3pt},
+  rl/.style={font=\fontsize{7}{8.6}\selectfont\itshape, fill=white, inner sep=1pt},
+  m/.style={font=\fontsize{7}{8.6}\selectfont, inner sep=2pt},
+  comp/.style={{Diamond[length=3mm, width=1.8mm]}-}]
+\node[tbl, text width=6.0cm, anchor=north west] (r) at (0,0) {\guillemotleft table\guillemotright\\\textbf{reports}\nodepart[align=left]{two}\textbf{id}: bigint \{PK\}\\\textbf{study\_id}: bigint [0..1] \{FK\}\\\textbf{model\_id}: bigint [0..1] \{FK\}\\\textbf{ocr\_model\_id}: bigint [0..1] \{FK\}\\status: varchar(20)\\uncertainty: double precision [0..1]\\report\_path: varchar(500) [0..1]\\file\_name: varchar(255)\\source: varchar(10)\\generated\_report: jsonb [0..1]\\accepted\_report: jsonb [0..1]\\field\_checks: jsonb [0..1]\\failed\_step: varchar(3)\\error: text\\ocr\_text: text\\ocr\_confidence: double precision [0..1]\\ocr\_seconds: double precision [0..1]\\ocr\_engine\_version: varchar(50)\\page\_rotations: jsonb\\warnings: jsonb\\llm\_seconds: double precision [0..1]\\attempts: smallint\\schema\_version: varchar(10)\\created\_at: timestamptz\\assigned\_at: timestamptz [0..1]\\updated\_at: timestamptz\\\textbf{accepted\_by\_id}: bigint [0..1] \{FK\}\\accepted\_at: date [0..1]\\\textbf{requested\_by\_id}: bigint [0..1] \{FK\}};
+\node[tbl, text width=6.0cm, anchor=north west] (s) at (9.75,0) {\guillemotleft table\guillemotright\\\textbf{studies}\nodepart[align=left]{two}\textbf{id}: bigint \{PK\}\\\textbf{orthanc\_path}: varchar(255) [0..1] \{unique\}\\training\_role: varchar(10) [0..1]};
+\node[tbl, text width=6.0cm, anchor=north west] (g) at ([yshift=-1.2cm]s.south west) {\guillemotleft table\guillemotright\\\textbf{segmentation\_results}\nodepart[align=left]{two}\textbf{id}: bigint \{PK\}\\\textbf{study\_id}: bigint \{FK, unique\}\\\textbf{model\_id}: bigint [0..1] \{FK\}\\status: varchar(20)\\error: text\\uncertainty: double precision [0..1]\\generated\_path: varchar(500) [0..1]\\accepted\_path: varchar(500) [0..1]\\input\_series\_ids: jsonb\\\textbf{accepted\_by\_id}: bigint [0..1] \{FK\}\\accepted\_at: date [0..1]\\model\_seg\_series\_uid: varchar(64)\\model\_seg\_sop\_uid: varchar(64)\\approved\_seg\_series\_uid: varchar(64)\\approved\_seg\_sop\_uid: varchar(64)\\measurements: jsonb [0..1]\\created\_at: timestamptz\\updated\_at: timestamptz};
+\draw (s.west) -- node[rl] {study\_id} (s.west -| r.east);
+\node[m, anchor=south east] at (s.west) {0..1}; \node[m, anchor=south west] at (s.west -| r.east) {0..*};
+\draw[comp] (s.south) -- node[rl] {study\_id} (g.north);
+\node[m, anchor=north west] at ([xshift=2pt]s.south) {1}; \node[m, anchor=south west] at ([xshift=2pt]g.north) {0..1};
+\end{tikzpicture}
+\caption{Schemat tabel badań, opisów i wyników segmentacji}\label{fig:db-badania}
+\end{figure}
+
+Kolumny statusów i rodzajów przyjmują tylko wartości z tabeli~\ref{tab:db-wartosci}, czego pilnuje aplikacja.
+
+\begin{longtable}{L{5.7cm}L{8.9cm}}
+\caption{Dozwolone wartości wybranych kolumn}\label{tab:db-wartosci}\\
+\toprule
+\textbf{Kolumna} & \textbf{Wartości} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Kolumna} & \textbf{Wartości} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\code{studies.training_role} & train, test, excluded \\
+\code{reports.source} & scan (skan), text (plik tekstowy), manual (formularz ręczny) \\
+\code{reports.status} & UPLOADED, PENDING, PROCESSING, COMPLETED, FAILED, APPROVED, CORRECTED, REJECTED \\
+\code{segmentation_results.status} & te same co dla opisu, bez UPLOADED \\
+\code{module_version.module} & seg (segmentacja), ocr (odczyt skanu), ext (ekstrakcja) \\
+\code{module_version.status} & new, training, candidate, production, archived, rejected \\
+\code{training_run.status} & queued, running, succeeded, failed, cancelled \\
+\code{training_run.trigger} & manual, scheduled \\
+\code{training_case.role} & train, test \\
+\code{users_user.role} & radiologist, researcher, admin \\
+\end{longtable}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  tbl/.style={rectangle split, rectangle split parts=2, draw, thick, rectangle split part fill={blue!12,white}, font=\fontsize{7}{8.6}\selectfont, align=center, inner sep=3pt},
+  rl/.style={font=\fontsize{7}{8.6}\selectfont\itshape, fill=white, inner sep=1pt},
+  m/.style={font=\fontsize{7}{8.6}\selectfont, inner sep=2pt},
+  comp/.style={{Diamond[length=3mm, width=1.8mm]}-}]
+\node[tbl, text width=6.0cm, anchor=north west] (v) at (0,0) {\guillemotleft table\guillemotright\\\textbf{module\_version}\nodepart[align=left]{two}\textbf{id}: bigint \{PK\}\\module: varchar(3)\\name: varchar(100)\\version: varchar(50)\\status: varchar(20)\\\textbf{proposed\_by\_id}: bigint [0..1] \{FK\}\\proposed\_at: timestamptz [0..1]\\reason: text\\restore: boolean\\\textbf{decided\_by\_id}: bigint [0..1] \{FK\}\\ocr\_engine: varchar(50)\\ocr\_settings: jsonb\\llm\_model: varchar(200)\\prompt\_version: varchar(20)\\structured\_output: boolean\\few\_shot\_examples: jsonb\\weights\_uri: varchar(300)\\dataset: varchar(100)\\metrics: jsonb\\metrics\_cases: integer [0..1]\\gate: jsonb [0..1]\\mlflow\_run\_id: varchar(64)\\created\_at: timestamptz};
+\node[tbl, text width=6.0cm, anchor=north west] (p) at (9.75,0) {\guillemotleft table\guillemotright\\\textbf{module\_usage\_period}\nodepart[align=left]{two}\textbf{id}: bigint \{PK\}\\\textbf{module\_version\_id}: bigint \{FK\}\\started\_at: timestamptz\\ended\_at: timestamptz [0..1]\\\textbf{decided\_by\_id}: bigint [0..1] \{FK\}};
+\node[tbl, text width=6.0cm, anchor=north west] (t) at ([yshift=-0.4cm]p.south west) {\guillemotleft table\guillemotright\\\textbf{training\_run}\nodepart[align=left]{two}\textbf{id}: bigint \{PK\}\\module: varchar(10)\\status: varchar(20)\\version: varchar(50)\\\textbf{base\_version\_id}: bigint [0..1] \{FK\}\\\textbf{result\_version\_id}: bigint [0..1] \{FK, unique\}\\trigger: varchar(20)\\\textbf{requested\_by\_id}: bigint [0..1] \{FK\}\\celery\_task\_id: varchar(64)\\created\_at: timestamptz\\started\_at: timestamptz [0..1]\\finished\_at: timestamptz [0..1]\\heartbeat\_at: timestamptz [0..1]\\epoch: integer [0..1]\\epochs: integer [0..1]\\error: text};
+\node[tbl, text width=6.0cm, anchor=north west] (c) at ([yshift=-0.95cm]t.south west) {\guillemotleft table\guillemotright\\\textbf{training\_case}\nodepart[align=left]{two}\textbf{id}: bigint \{PK\}\\\textbf{run\_id}: bigint \{FK\}\\\textbf{study\_id}: bigint [0..1] \{FK\}\\role: varchar(10)\\mask\_status: varchar(20)\\accepted\_path: varchar(500)\\mask\_sha256: varchar(64)\\images\_sha256: jsonb\\excluded\_reason: text};
+\draw[comp] (p.west -| v.east) -- node[rl] {module\_version\_id} (p.west);
+\node[m, anchor=south west] at ([xshift=8pt]p.west -| v.east) {1}; \node[m, anchor=south east] at (p.west) {0..*};
+\coordinate (t1) at ([yshift=1.2cm]t.west); \coordinate (t2) at ([yshift=-0.2cm]t.west);
+\draw (t1 -| v.east) -- node[rl] {base\_version\_id} (t1); \draw (t2 -| v.east) -- node[rl] {result\_version\_id} (t2);
+\node[m, anchor=south west] at (t1 -| v.east) {0..1}; \node[m, anchor=south east] at (t1) {0..*};
+\node[m, anchor=south west] at (t2 -| v.east) {0..1}; \node[m, anchor=south east] at (t2) {0..1};
+\draw[comp] (t.south) -- node[rl] {run\_id} (c.north);
+\node[m, anchor=north west] at ([xshift=2pt]t.south) {1}; \node[m, anchor=south west] at ([xshift=2pt]c.north) {0..*};
+\end{tikzpicture}
+\caption{Schemat tabel wersji modułów i treningu}\label{fig:db-modele}
+\end{figure}
+
+\subsection{Spójność danych}
+Poprawności danych pilnują ograniczenia w bazie:
+\begin{itemize}
+  \item badanie z archiwum Orthanc może być zapisane tylko raz i ma najwyżej jeden wynik segmentacji;
+  \item nazwa wersji nie może się powtórzyć w ramach modułu;
+  \item w użyciu jest najwyżej jedna wersja każdego modułu;
+  \item dla modułu może czekać lub trwać najwyżej jedno dotrenowanie;
+  \item badanie występuje w danym dotrenowaniu najwyżej raz;
+  \item login i numer PWZ są niepowtarzalne.
+\end{itemize}
+Pozostałych zasad pilnuje aplikacja:
+\begin{itemize}
+  \item wynik modelu i wynik zatwierdzony są w osobnych kolumnach, więc zawsze można je porównać;
+  \item status wersji i okres jej użycia zmieniają się w jednej transakcji;
+  \item segmentacja, ekstrakcja i dotrenowanie są zlecane dopiero po zatwierdzeniu transakcji, która zapisała ich dane;
+  \item przy usuwaniu badania najpierw znikają pliki, a potem rekordy; jeśli usunięcie plików się nie uda, rekordy zostają i operację można powtórzyć.
+\end{itemize}
+Usunięcie badania usuwa jego wynik segmentacji, ale nie opisy: zostają w systemie bez przypisanego badania. Po usunięciu konta zatwierdzone wyniki i wpisy dziennika zostają, a puste staje się tylko wskazanie użytkownika.
+
+\subsection{Pliki poza bazą danych}
+Tabela~\ref{tab:db-pliki} pokazuje, gdzie są przechowywane pliki i które kolumny na nie wskazują.
+
+\begin{longtable}{L{3.1cm}L{5.2cm}L{6.1cm}}
+\caption{Pliki poza bazą danych}\label{tab:db-pliki}\\
+\toprule
+\textbf{Miejsce} & \textbf{Pliki} & \textbf{Powiązanie z bazą} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Miejsce} & \textbf{Pliki} & \textbf{Powiązanie z bazą} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Orthanc & obrazy DICOM z danymi pacjentek i maski DICOM SEG & \code{studies.orthanc_path}; kolumny \code{*_seg_*_uid} w \code{segmentation_results} \\
+MinIO: \code{masks} & maski NIfTI i mapy prawdopodobieństwa & \code{generated_path} i \code{accepted_path} w \code{segmentation_results} \\
+MinIO: \code{reports} & skany i pliki tekstowe opisów & \code{reports.report_path} \\
+MinIO: \code{models} & wagi opublikowanych wersji modelu segmentacji i plik modelu językowego & \code{module_version.weights_uri} (segmentacja) \\
+MinIO: \code{mlflow} & artefakty MLflow & \code{module_version.mlflow_run_id} \\
+\end{longtable}
 
 \section{Projekt modułów uczenia maszynowego i MLOps}\label{sec:ml}
 \subsection{Segmentacja}
