@@ -135,12 +135,12 @@
             <mxPoint x="36" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="t_w_b" edge="1" parent="1" source="weryf" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="badania" value="zatwierdź&lt;br&gt;[kolejka pusta]">
+        <mxCell id="t_w_b" edge="1" parent="1" source="weryf" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="badania" value="dalej&lt;br&gt;[kolejka pusta]">
           <mxGeometry relative="1" x="0.2" as="geometry">
             <mxPoint x="-40" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="t_w_w" edge="1" parent="1" source="weryf" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.2;exitY=1;exitDx=0;exitDy=0;entryX=0.8;entryY=1;entryDx=0;entryDy=0;" target="weryf" value="zatwierdź [są kolejne]&lt;br&gt;/ następne badanie">
+        <mxCell id="t_w_w" edge="1" parent="1" source="weryf" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.2;exitY=1;exitDx=0;exitDy=0;entryX=0.8;entryY=1;entryDx=0;entryDy=0;" target="weryf" value="dalej [są kolejne]&lt;br&gt;/ następne badanie">
           <mxGeometry relative="1" as="geometry">
             <mxPoint y="14" as="offset" />
             <Array as="points">
@@ -149,7 +149,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="t_b_o" edge="1" parent="1" source="badania" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.2414;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;" target="przeglad" value="przegląd&lt;br&gt;[zweryfikowane]">
+        <mxCell id="t_b_o" edge="1" parent="1" source="badania" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.2414;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;" target="przeglad" value="przegląd&lt;br&gt;[zweryfikowane, &lt;i&gt;review&lt;/i&gt;]">
           <mxGeometry relative="1" x="-0.2" as="geometry">
             <mxPoint y="-16" as="offset" />
             <Array as="points">
@@ -191,9 +191,19 @@
             <mxPoint x="42" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="t_s_o" edge="1" parent="1" source="mod_seg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.9;exitY=0;exitDx=0;exitDy=0;entryX=0.9;entryY=1;entryDx=0;entryDy=0;" target="przeglad" value="najsłabsze&lt;br&gt;badanie">
+        <mxCell id="t_s_o" edge="1" parent="1" source="mod_seg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.9;exitY=0;exitDx=0;exitDy=0;entryX=0.9;entryY=1;entryDx=0;entryDy=0;" target="przeglad" value="najsłabsze badanie&lt;br&gt;&lt;i&gt;[review]&lt;/i&gt;">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="36" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_s_b" edge="1" parent="1" source="mod_seg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.1;exitY=0;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="badania" value="najsłabsze badanie&lt;br&gt;[bez &lt;i&gt;review&lt;/i&gt;]">
+          <mxGeometry relative="1" x="-0.2" as="geometry">
+            <mxPoint x="44" as="offset" />
+            <Array as="points">
+              <mxPoint x="1200" y="540" />
+              <mxPoint x="1040" y="540" />
+              <mxPoint x="1040" y="175" />
+            </Array>
           </mxGeometry>
         </mxCell>
         <mxCell id="t_u_s" edge="1" parent="1" source="ustaw" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="mod_seg" value="stan systemu:&lt;br&gt;dotrenowanie">

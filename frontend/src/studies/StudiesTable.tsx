@@ -79,7 +79,7 @@ export function matches(row: StudyRow, filter: Filter, query = "", part: Part = 
 function action(row: StudyRow, search: string, reviews: boolean): { label: MessageKey; to: string } {
   if (reviews && row.image === "to_review") return { label: "studies.action.review", to: `/weryfikacja/${row.id}` };
   if (reviews && row.report === "to_review") return { label: "studies.action.reviewReport", to: `/weryfikacja/${row.id}` };
-  if (row.image?.startsWith("verified") || row.image === "saving") return { label: "studies.action.overview", to: `/badania/${row.id}` };
+  if (reviews && (row.image?.startsWith("verified") || row.image === "saving")) return { label: "studies.action.overview", to: `/badania/${row.id}` };
   // details stay on this list, so the filter stays too
   const params = new URLSearchParams(search);
   params.set("badanie", row.id);

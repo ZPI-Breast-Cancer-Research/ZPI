@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import type { User } from "../auth/api";
 import { t } from "../i18n";
-import type { Proposal } from "./api";
+import type { Proposal, WeakCase } from "./api";
 import extraction from "../test/fixtures/models-extraction.json";
 import segmentation from "../test/fixtures/models-segmentation.json";
 import { admin, renderScreen, researcher } from "../test/render";
@@ -23,9 +23,11 @@ const proposal: Proposal = {
   gate: null,
 };
 
-function renderModels(user: User, { route = "/modele", withProposal = false } = {}) {
+function renderModels(user: User, { route = "/modele", withProposal = false, weakest = segmentation.inUse.weakest as WeakCase[] | null } = {}) {
   server.use(
-    http.get("/api/models/segmentation/", () => HttpResponse.json({ ...segmentation, proposal: withProposal ? proposal : null })),
+    http.get("/api/models/segmentation/", () =>
+      HttpResponse.json({ ...segmentation, inUse: { ...segmentation.inUse, weakest }, proposal: withProposal ? proposal : null }),
+    ),
     http.get("/api/models/extraction/", () => HttpResponse.json(extraction)),
   );
   renderScreen(
@@ -47,6 +49,14 @@ describe("ModelsPage", () => {
   it("reads the extraction model the backend sends today", async () => {
     renderModels(researcher, { route: "/modele/ekstrakcja" });
     expect(await screen.findByRole("heading", { name: t("models.ext.inUse", { v: extraction.version, model: extraction.llmModel }) })).toBeInTheDocument();
+  });
+
+  it.each([
+    { user: researcher, href: "/badania?badanie=s42" },
+    { user: admin, href: "/badania/s42" },
+  ])("links the weakest study for the $user.role to $href", async ({ user, href }) => {
+    renderModels(user, { weakest: [{ studyId: "s42", studyNumber: "0042", dice: 0.31 }] });
+    expect(await screen.findByRole("link", { name: t("models.weakest.study", { n: "0042" }) })).toHaveAttribute("href", href);
   });
 
   it("says when the models can't be loaded", async () => {
