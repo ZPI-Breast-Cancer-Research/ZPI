@@ -40,9 +40,11 @@ export default function App() {
           <Route
             path="badania/:studyId"
             element={
-              <Suspense fallback={<Loading title={t("overview.title")} label={t("overview.loading")} />}>
-                <LesionOverviewPage />
-              </Suspense>
+              <RequireRole permission="review" title={t("overview.title")}>
+                <Suspense fallback={<Loading title={t("overview.title")} label={t("overview.loading")} />}>
+                  <LesionOverviewPage />
+                </Suspense>
+              </RequireRole>
             }
           />
           <Route
