@@ -890,7 +890,7 @@ PU-21 & Zdecyduj o wdrożeniu wersji modelu & Administrator & Wdrożenie albo od
 PU-22 & Przywróć poprzednią wersję & Administrator & Wycofanie wersji, która działa gorzej & RF-16 \\
 PU-23 & Zarządzaj kontami & Administrator & Tworzenie i blokowanie kont, nadawanie ról, reset haseł & RF-24 \\
 PU-24 & Przeglądaj dziennik zdarzeń & Administrator & Ustalenie, kto i kiedy wykonał operację & RF-17, RF-25 \\
-PU-25 & Sprawdź stan systemu & Administrator & Wykrycie składnika, który nie działa: ekran ustawień pokazuje stan bazy danych, Orthanc i MLflow; stanu workerów, serwera LLM i PACS system nie sprawdza (stan „nieznany”) & RF-30 \\
+PU-25 & Sprawdź stan systemu & Administrator & Wykrycie składnika, który nie działa: ekran ustawień pokazuje stan archiwum obrazów (Orthanc) i rejestru modeli (MLflow); workerów, serwera LLM i PACS system nie sprawdza (stan „Nie sprawdzono”) & RF-30 \\
 \end{longtable}
 
 \section{Historyjki użytkownika}\label{sec:epiki}
@@ -1081,7 +1081,7 @@ RF-26 & Status przetwarzania & System pokazuje bieżący etap i status przetwarz
 RF-27 & Wyszukiwanie badań & System umożliwia wyszukanie badania po numerze lub ID pacjentki oraz filtrowanie listy po statusie. & Średni\\
 RF-28 & Wersja robocza weryfikacji & System zachowuje w przeglądarce niezatwierdzone zmiany maski i formularza do czasu wylogowania, aby można było wrócić do przerwanej pracy. & Średni\\
 RF-29 & Ponowny odczyt opisu & Badacz lub administrator może ponownie zlecić odczyt opisu, który nie został zweryfikowany. Radiolog może to zrobić po nieudanym odczycie. & Średni\\
-RF-30 & Stan systemu & System pokazuje administratorowi stan swoich składników, między innymi archiwum obrazów i rejestru MLflow. Składnik, którego system nie sprawdza, ma stan „nieznany”. & Średni\\
+RF-30 & Stan systemu & System pokazuje administratorowi stan swoich składników, między innymi archiwum obrazów i rejestru MLflow. Składnik, którego system nie sprawdza, ma stan „Nie sprawdzono”. & Średni\\
 \bottomrule
 \end{longtable}
 
@@ -3220,6 +3220,23 @@ Rozwój modelu ekstrakcji & badacz, administrator & Modele (ekstrakcja) & szkic 
 Decyzja o wersji modelu & administrator & Modele & wdrożenie nowej wersji segmentacji po dotrenowaniu albo zgłoszonej wersji ekstrakcji, odrzucenie z obowiązkowym powodem, przywrócenie wcześniejszej wersji segmentacji (rollback) \\
 Administracja & administrator & Ustawienia systemu & założenie konta z hasłem tymczasowym i rolą, blokada i odblokowanie konta, reset hasła, dziennik zdarzeń, stan usług systemu \\
 \end{longtable}
+
+Rysunki~\ref{fig:ekran-admin} i~\ref{fig:ekran-stan} przedstawiają ekran ustawień systemu
+administratora. Dane na zrzutach pochodzą z bazy demonstracyjnej.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/ekran-admin1.png}
+  \caption{Ustawienia systemu: konta i role oraz dziennik zdarzeń z filtrami}
+  \label{fig:ekran-admin}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/ekran-stan-systemu.png}
+  \caption{Ustawienia systemu: stan składników (PU-25)}
+  \label{fig:ekran-stan}
+\end{figure}
 
 \section{Wyniki ekstrakcji danych z opisów}\label{sec:badania-ekstrakcji}
 
