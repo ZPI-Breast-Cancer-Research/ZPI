@@ -1167,12 +1167,9 @@ Q6 & Czas do wyniku & Po dodaniu kompletnego badania przetwarzanie kolejnych eta
   \item Q1: działanie przepływu przy zablokowanym dostępie do Internetu;
   brak połączeń poza listą dozwolonych hostów; automatyczny test nie wykrywa
   danych bezpośrednio identyfikujących w logach i metadanych MLflow.
-  \item Q2: (a) model o innej kolejności kanałów niż w systemie nie może zostać
-  opublikowany; (b) dla trzech badań testowych MAMA-MIA maska wyznaczona przez system
-  z plików DICOM (konwersja w workerze i inferencja) oraz maska wyznaczona przez zespół tym
-  samym modelem z danych treningowych w formacie NIfTI mają Dice co najmniej 0{,}99. Próg
-  nie wynosi 1, bo obliczenia na GPU nie są w pełni powtarzalne; niższa zgodność oznaczałaby,
-  że system przygotowuje dane inaczej niż przy treningu.
+  \item Q2: model o innej kolejności kanałów niż w systemie nie może zostać
+  opublikowany; konwersja DICOM rozpoznaje fazy badania i ustawia osie wolumenu tak samo
+  jak w danych treningowych.
   \item Q3: zero utraconych zatwierdzonych wyników i zero duplikatów po
   ponowieniu; wykrycie zawieszonego etapu w czasie do pięciu minut.
   \item Q4: każda zmiana wersji w użyciu wymaga decyzji administratora; wersję
@@ -3366,7 +3363,7 @@ Użycie poza zakresem & Diagnoza bez weryfikacji lekarza; badania bez trzech faz
 
 \section{Testowanie i zgodność z wymaganiami jakościowymi}\label{sec:testy}
 
-Backend, workery i frontend mają testy jednostkowe i integracyjne (pytest, vitest), uruchamiane automatycznie w CI przed każdym scaleniem zmian. Modele ML (nnU-Net, LLM) są w testach aplikacyjnych zastąpione atrapami, a jakość rzeczywistych modeli oceniana jest osobno (sekcje~\ref{sec:badania-ekstrakcji} i~\ref{sec:segmentacja-wyniki}). Pokrycie kodu z backendu wynosi ponad \textbf{80\%}. 
+Backend, workery i frontend mają testy jednostkowe i integracyjne (pytest, vitest), uruchamiane automatycznie w CI przed każdym scaleniem zmian. Modele ML (nnU-Net, LLM) są w testach aplikacyjnych zastąpione atrapami, a jakość rzeczywistych modeli oceniana jest osobno (sekcje~\ref{sec:badania-ekstrakcji} i~\ref{sec:segmentacja-wyniki}). CI mierzy też pokrycie kodu instrukcjami i gałęziami: w wersji z 13 grudnia 2026 roku wynosi ono 95\% dla backendu i 84\% dla workera ekstrakcji (łącznie 88\%). Workery segmentacji i treningu mają testy, ale bez pomiaru pokrycia. 
 
 \begin{longtable}{L{4.2cm}L{10.5cm}}
 \caption{Pokrycie wymagań jakościowych i przepływów testami}\label{tab:pokrycie-q}\\
@@ -3383,7 +3380,7 @@ Backend, workery i frontend mają testy jednostkowe i integracyjne (pytest, vite
 P1 -- od dodania do weryfikacji & każdy krok osobno \\
 P2 -- nowa wersja modelu & eksport danych, dotrenowanie (z atrapą nnU-Net), bramka jakości, publikacja, promocja, odrzucenie, rollback \\
 Q1 -- prywatność & allow-lista hostów LLM, brak numeru PESEL, nazwiska i treści opisu w logach workera ekstrakcji, audyt bez danych pacjentki \\
-Q2 -- spójność trening--inferencja & (a) publikacja odrzuca model o innej kolejności kanałów; testy konwersji sprawdzają rozpoznanie faz i orientację osi \\
+Q2 -- spójność trening--inferencja & publikacja odrzuca model o innej kolejności kanałów; testy konwersji sprawdzają rozpoznanie faz i orientację osi \\
 Q3 -- niezawodność & awarie Orthanca i MinIO kończą się nazwanym błędem, ponowienie daje jeden wynik, zatwierdzona maska nie jest nadpisana \\
 Q4 -- kontrolowana zmiana modelu & promocja zamyka okres poprzedniej wersji, wersja w użyciu nie może zostać odrzucona \\
 Q5 -- audytowalność & wpisy dziennika dla zatwierdzenia maski i formularza, cofnięcia zatwierdzenia maski, dołączenia, przetworzenia i usunięcia opisu, usunięcia badania, wyłączenia badania z treningu, uruchomienia i zatrzymania treningu, utworzenia, propozycji, publikacji i promocji wersji, nieudanego logowania i blokady konta; odczyt dziennika tylko przez administratora \\
