@@ -10,7 +10,7 @@
         <mxCell id="be_icon" parent="be" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="1258" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="config" parent="be" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Konfiguracja&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[config/ · ustawienia, trasy URL, aplikacja Celery, stan usług]&lt;/font&gt;" vertex="1">
+        <mxCell id="config" parent="be" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Konfiguracja&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[config/ · ustawienia, trasy URL, aplikacja Celery, stan usług]&lt;/font&gt;" vertex="1">
           <mxGeometry height="64" width="380" x="390" y="44" as="geometry" />
         </mxCell>
         <mxCell id="config_icon" parent="config" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
@@ -19,31 +19,31 @@
         <mxCell id="main" parent="be" style="shape=folder;tabWidth=170;tabHeight=22;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=2;container=1;collapsible=0;fillColor=none;strokeColor=#777777;fontStyle=1;fontSize=12;" value="Moduły aplikacji" vertex="1">
           <mxGeometry height="520" width="900" x="20" y="140" as="geometry" />
         </mxCell>
-        <mxCell id="patients" parent="main" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Badania i opisy&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[patients/ · import ZIP, opisy, klient Orthanc]&lt;/font&gt;" vertex="1">
+        <mxCell id="patients" parent="main" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Badania i opisy&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[patients/ · import ZIP, opisy, klient Orthanc]&lt;/font&gt;" vertex="1">
           <mxGeometry height="74" width="240" x="30" y="60" as="geometry" />
         </mxCell>
         <mxCell id="patients_icon" parent="patients" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="218" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="review" parent="main" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Weryfikacja&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[review/ · kolejka, zatwierdzanie; bez własnych tabel]&lt;/font&gt;" vertex="1">
+        <mxCell id="review" parent="main" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Weryfikacja&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[review/ · kolejka, zatwierdzanie; bez własnych tabel]&lt;/font&gt;" vertex="1">
           <mxGeometry height="74" width="240" x="320" y="60" as="geometry" />
         </mxCell>
         <mxCell id="review_icon" parent="review" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="218" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="mlops" parent="main" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Modele&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[mlops/ · rejestr wersji, treningi, decyzje]&lt;/font&gt;" vertex="1">
+        <mxCell id="mlops" parent="main" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Modele&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[mlops/ · rejestr wersji, treningi, decyzje]&lt;/font&gt;" vertex="1">
           <mxGeometry height="74" width="240" x="630" y="60" as="geometry" />
         </mxCell>
         <mxCell id="mlops_icon" parent="mlops" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="218" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="seg" parent="main" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Segmentacja&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[segmentation/ · wynik, zapis poprawionej maski]&lt;/font&gt;" vertex="1">
+        <mxCell id="seg" parent="main" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Segmentacja&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[segmentation/ · wynik, zapis poprawionej maski]&lt;/font&gt;" vertex="1">
           <mxGeometry height="74" width="240" x="170" y="260" as="geometry" />
         </mxCell>
         <mxCell id="seg_icon" parent="seg" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="218" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="ext" parent="main" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Ekstrakcja&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[extraction/ · wynik, zlecanie przetwarzania]&lt;/font&gt;" vertex="1">
+        <mxCell id="ext" parent="main" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Ekstrakcja&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[extraction/ · wynik, zlecanie przetwarzania]&lt;/font&gt;" vertex="1">
           <mxGeometry height="74" width="240" x="530" y="260" as="geometry" />
         </mxCell>
         <mxCell id="ext_icon" parent="ext" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
@@ -52,19 +52,19 @@
         <mxCell id="cross" parent="be" style="shape=folder;tabWidth=170;tabHeight=22;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=2;container=1;collapsible=0;fillColor=none;strokeColor=#777777;fontStyle=1;fontSize=12;" value="Moduły przekrojowe" vertex="1">
           <mxGeometry height="520" width="290" x="970" y="140" as="geometry" />
         </mxCell>
-        <mxCell id="users" parent="cross" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Użytkownicy&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[users/ · konta, role, uprawnienia, sesja]&lt;/font&gt;" vertex="1">
+        <mxCell id="users" parent="cross" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Użytkownicy&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[users/ · konta, role, uprawnienia, sesja]&lt;/font&gt;" vertex="1">
           <mxGeometry height="74" width="250" x="20" y="60" as="geometry" />
         </mxCell>
         <mxCell id="users_icon" parent="users" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="228" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="audit" parent="cross" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Audyt&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[audit/ · dziennik zdarzeń]&lt;/font&gt;" vertex="1">
+        <mxCell id="audit" parent="cross" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Audyt&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[audit/ · dziennik zdarzeń]&lt;/font&gt;" vertex="1">
           <mxGeometry height="74" width="250" x="20" y="240" as="geometry" />
         </mxCell>
         <mxCell id="audit_icon" parent="audit" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="228" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="common" parent="cross" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Usługi wspólne&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[common/ · magazyn S3, obsługa błędów]&lt;/font&gt;" vertex="1">
+        <mxCell id="common" parent="cross" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Usługi wspólne&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[common/ · magazyn S3, obsługa błędów]&lt;/font&gt;" vertex="1">
           <mxGeometry height="74" width="250" x="20" y="400" as="geometry" />
         </mxCell>
         <mxCell id="common_icon" parent="common" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
@@ -76,25 +76,25 @@
         <mxCell id="wk_icon" parent="wk" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="948" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="ws" parent="wk" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Worker segmentacji&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[segmentation.run, segmentation.correction_from_dicom_seg]&lt;/font&gt;" vertex="1">
+        <mxCell id="ws" parent="wk" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Worker segmentacji&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[segmentation.run, segmentation.correction_from_dicom_seg]&lt;/font&gt;" vertex="1">
           <mxGeometry height="80" width="240" x="40" y="66" as="geometry" />
         </mxCell>
         <mxCell id="ws_icon" parent="ws" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="218" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="wext" parent="wk" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Worker ekstrakcji&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[extraction.run]&lt;/font&gt;" vertex="1">
+        <mxCell id="wext" parent="wk" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Worker ekstrakcji&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[extraction.run]&lt;/font&gt;" vertex="1">
           <mxGeometry height="80" width="240" x="340" y="66" as="geometry" />
         </mxCell>
         <mxCell id="wext_icon" parent="wext" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="218" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="wtrain" parent="wk" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Worker treningu&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[training.run]&lt;/font&gt;" vertex="1">
+        <mxCell id="wtrain" parent="wk" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Worker treningu&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[training.run]&lt;/font&gt;" vertex="1">
           <mxGeometry height="80" width="260" x="640" y="66" as="geometry" />
         </mxCell>
         <mxCell id="wtrain_icon" parent="wtrain" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="238" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="redis" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="«broker»&lt;br&gt;&lt;b&gt;Redis&lt;/b&gt;" vertex="1">
+        <mxCell id="redis" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="«broker»&lt;br&gt;&lt;b&gt;Redis&lt;/b&gt;" vertex="1">
           <mxGeometry height="64" width="220" x="20" y="900" as="geometry" />
         </mxCell>
         <mxCell id="redis_icon" parent="redis" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
