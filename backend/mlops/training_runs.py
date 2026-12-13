@@ -96,9 +96,12 @@ def refusal(module: str = ModelVersion.ModuleChoices.SEG) -> TrainingRefused | N
     running = active_run(module)
     if running is not None:
         return TrainingRefused("busy", f"Trening wersji {running.version} już trwa.")
-    candidate = ModelVersion.objects.filter(module=module, status=Version.CANDIDATE).first()
-    if candidate is not None:
-        return TrainingRefused("candidate_waiting", f"Wersja {candidate.version} czeka na decyzję.")
+    # a published segmentation version waits as NEW, only extraction versions are proposed
+    waiting = ModelVersion.objects.filter(
+        module=module, status__in=(Version.NEW, Version.CANDIDATE)
+    ).first()
+    if waiting is not None:
+        return TrainingRefused("candidate_waiting", f"Wersja {waiting.version} czeka na decyzję.")
     count = new_corrections(module)
     if count < threshold():
         return TrainingRefused(
