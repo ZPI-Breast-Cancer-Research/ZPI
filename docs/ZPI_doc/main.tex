@@ -2227,8 +2227,9 @@ poszczególnych ekranach przyciski działań zależą od dalszych uprawnień: do
 decyduje backend, który sprawdza te same uprawnienia przy każdym żądaniu API.
 
 Wejście do weryfikacji bez wskazanego badania otwiera pierwsze badanie z kolejki, a gdy
-kolejka jest pusta -- listę badań zweryfikowanych tego dnia. Zatwierdzenie badania prowadzi
-do następnego w kolejce. Sesja może zakończyć się na dwa sposoby: wylogowanie usuwa
+kolejka jest pusta -- listę badań zweryfikowanych tego dnia. Przycisk „Dalej” prowadzi
+do następnego badania w kolejce, także gdy bieżące nie zostało zatwierdzone; zostaje ono wtedy
+w kolejce. Sesja może zakończyć się na dwa sposoby: wylogowanie usuwa
 niezapisane szkice weryfikacji z komputera, natomiast wygaśnięcie sesji je zachowuje, aby
 radiolog po ponownym zalogowaniu nie stracił pracy. Wygaśnięcie aplikacja rozpoznaje po
 odpowiedzi 401 lub 403 z API, potwierdzonej zapytaniem o profil użytkownika.
