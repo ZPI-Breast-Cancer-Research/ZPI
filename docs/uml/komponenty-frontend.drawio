@@ -10,13 +10,13 @@
         <mxCell id="spa_icon" parent="spa" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="1228" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="comp" parent="spa" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Kompozycja aplikacji&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[main.tsx, App.tsx · React Router 6]&lt;/font&gt;" vertex="1">
+        <mxCell id="comp" parent="spa" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Kompozycja aplikacji&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[main.tsx, App.tsx · React Router 6]&lt;/font&gt;" vertex="1">
           <mxGeometry height="74" width="340" x="430" y="56" as="geometry" />
         </mxCell>
         <mxCell id="comp_icon" parent="comp" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="318" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="pages" parent="spa" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Strony (pages/)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[/logowanie, /pulpit, /badania, /badania/:id, /weryfikacja/:id?, /modele, /modele/ekstrakcja, /konto, /ustawienia]&lt;/font&gt;" vertex="1">
+        <mxCell id="pages" parent="spa" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Strony (pages/)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[/logowanie, /pulpit, /badania, /badania/:id, /weryfikacja/:id?, /modele, /modele/ekstrakcja, /konto, /ustawienia]&lt;/font&gt;" vertex="1">
           <mxGeometry height="80" width="740" x="230" y="180" as="geometry" />
         </mxCell>
         <mxCell id="pages_icon" parent="pages" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
@@ -25,43 +25,43 @@
         <mxCell id="feat" parent="spa" style="shape=folder;tabWidth=190;tabHeight=22;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=2;container=1;collapsible=0;fillColor=none;strokeColor=#777777;fontStyle=1;fontSize=12;" value="Moduły funkcjonalne" vertex="1">
           <mxGeometry height="420" width="1140" x="30" y="310" as="geometry" />
         </mxCell>
-        <mxCell id="dash" parent="feat" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Pulpit&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[dashboard/]&lt;/font&gt;" vertex="1">
+        <mxCell id="dash" parent="feat" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Pulpit&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[dashboard/]&lt;/font&gt;" vertex="1">
           <mxGeometry height="80" width="180" x="20" y="60" as="geometry" />
         </mxCell>
         <mxCell id="dash_icon" parent="dash" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="158" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="lesion" parent="feat" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Przegląd zmiany&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[lesion-overview/]&lt;/font&gt;" vertex="1">
+        <mxCell id="lesion" parent="feat" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Przegląd zmiany&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[lesion-overview/]&lt;/font&gt;" vertex="1">
           <mxGeometry height="80" width="180" x="250" y="60" as="geometry" />
         </mxCell>
         <mxCell id="lesion_icon" parent="lesion" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="158" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="studies" parent="feat" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Badania i opisy&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[studies/ · import ZIP]&lt;/font&gt;" vertex="1">
+        <mxCell id="studies" parent="feat" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Badania i opisy&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[studies/ · import ZIP]&lt;/font&gt;" vertex="1">
           <mxGeometry height="80" width="180" x="510" y="60" as="geometry" />
         </mxCell>
         <mxCell id="studies_icon" parent="studies" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="158" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="models" parent="feat" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Modele&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[models/]&lt;/font&gt;" vertex="1">
+        <mxCell id="models" parent="feat" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Modele&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[models/]&lt;/font&gt;" vertex="1">
           <mxGeometry height="80" width="180" x="840" y="60" as="geometry" />
         </mxCell>
         <mxCell id="models_icon" parent="models" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="158" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="viewer" parent="feat" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Przeglądarka obrazów&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[viewer/ · Cornerstone3D, vtk.js, dcmjs]&lt;/font&gt;" vertex="1">
+        <mxCell id="viewer" parent="feat" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Przeglądarka obrazów&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[viewer/ · Cornerstone3D, vtk.js, dcmjs]&lt;/font&gt;" vertex="1">
           <mxGeometry height="90" width="180" x="100" y="230" as="geometry" />
         </mxCell>
         <mxCell id="viewer_icon" parent="viewer" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="158" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="review" parent="feat" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Weryfikacja&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[review/ · maska i formularz opisu]&lt;/font&gt;" vertex="1">
+        <mxCell id="review" parent="feat" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Weryfikacja&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[review/ · maska i formularz opisu]&lt;/font&gt;" vertex="1">
           <mxGeometry height="90" width="180" x="480" y="230" as="geometry" />
         </mxCell>
         <mxCell id="review_icon" parent="review" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="158" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="settings" parent="feat" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Ustawienia&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[settings/ · użytkownicy, audyt, stan systemu]&lt;/font&gt;" vertex="1">
+        <mxCell id="settings" parent="feat" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Ustawienia&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[settings/ · użytkownicy, audyt, stan systemu]&lt;/font&gt;" vertex="1">
           <mxGeometry height="90" width="180" x="840" y="230" as="geometry" />
         </mxCell>
         <mxCell id="settings_icon" parent="settings" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
@@ -82,25 +82,25 @@
         <mxCell id="shared" parent="spa" style="shape=folder;tabWidth=190;tabHeight=22;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingTop=2;container=1;collapsible=0;fillColor=none;strokeColor=#777777;fontStyle=1;fontSize=12;spacingLeft=84;" value="Moduły wspólne" vertex="1">
           <mxGeometry height="150" width="1140" x="30" y="780" as="geometry" />
         </mxCell>
-        <mxCell id="auth" parent="shared" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Uwierzytelnianie&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[auth/ · sesja, RequireAuth, RequireRole]&lt;/font&gt;" vertex="1">
+        <mxCell id="auth" parent="shared" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Uwierzytelnianie&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[auth/ · sesja, RequireAuth, RequireRole]&lt;/font&gt;" vertex="1">
           <mxGeometry height="74" width="220" x="120" y="56" as="geometry" />
         </mxCell>
         <mxCell id="auth_icon" parent="auth" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="198" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="ui" parent="shared" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Komponenty interfejsu&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[components/ · AppShell, State, Toast]&lt;/font&gt;" vertex="1">
+        <mxCell id="ui" parent="shared" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Komponenty interfejsu&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[components/ · AppShell, State, Toast]&lt;/font&gt;" vertex="1">
           <mxGeometry height="74" width="220" x="380" y="56" as="geometry" />
         </mxCell>
         <mxCell id="ui_icon" parent="ui" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="198" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="i18n" parent="shared" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Teksty interfejsu&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[i18n/ · język polski]&lt;/font&gt;" vertex="1">
+        <mxCell id="i18n" parent="shared" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Teksty interfejsu&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[i18n/ · język polski]&lt;/font&gt;" vertex="1">
           <mxGeometry height="74" width="180" x="640" y="56" as="geometry" />
         </mxCell>
         <mxCell id="i18n_icon" parent="i18n" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
           <mxGeometry height="16" width="14" x="158" y="6" as="geometry" />
         </mxCell>
-        <mxCell id="client" parent="shared" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Klient API&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[api.ts, queryClient.ts · axios, TanStack Query]&lt;/font&gt;" vertex="1">
+        <mxCell id="client" parent="shared" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Klient API&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[api.ts, queryClient.ts · axios, TanStack Query]&lt;/font&gt;" vertex="1">
           <mxGeometry height="74" width="240" x="860" y="56" as="geometry" />
         </mxCell>
         <mxCell id="client_icon" parent="client" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
@@ -109,7 +109,7 @@
         <mxCell id="n_roles" parent="spa" style="shape=note;whiteSpace=wrap;html=1;size=14;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="&lt;b&gt;Ochrona tras:&lt;/b&gt; wszystkie poza /logowanie wymagają sesji (RequireAuth). Uprawnienia roli (RequireRole): /weryfikacja i /badania/:id – &lt;i&gt;review&lt;/i&gt;, /modele – &lt;i&gt;viewModels&lt;/i&gt;, /ustawienia – &lt;i&gt;administer&lt;/i&gt;." vertex="1">
           <mxGeometry height="100" width="380" x="20" y="46" as="geometry" />
         </mxCell>
-        <mxCell id="be" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="«subsystem»&lt;br&gt;&lt;b&gt;Backend&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[Django, DRF]&lt;/font&gt;" vertex="1">
+        <mxCell id="be" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="«subsystem»&lt;br&gt;&lt;b&gt;Backend&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[Django, DRF]&lt;/font&gt;" vertex="1">
           <mxGeometry height="64" width="240" x="900" y="1100" as="geometry" />
         </mxCell>
         <mxCell id="be_icon" parent="be" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
@@ -118,7 +118,7 @@
         <mxCell id="i_rest" parent="1" style="ellipse;html=1;aspect=fixed;fillColor=#FFFFFF;strokeColor=#333333;labelPosition=left;verticalLabelPosition=top;align=right;verticalAlign=bottom;fontSize=11;spacing=2;spacingBottom=20;spacingRight=2;" value="REST API&lt;br&gt;/api/*" vertex="1">
           <mxGeometry height="26" width="26" x="1007" y="1033" as="geometry" />
         </mxCell>
-        <mxCell id="orthanc" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Orthanc&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[archiwum DICOM]&lt;/font&gt;" vertex="1">
+        <mxCell id="orthanc" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0F0FF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Orthanc&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;[archiwum DICOM]&lt;/font&gt;" vertex="1">
           <mxGeometry height="64" width="180" x="20" y="1100" as="geometry" />
         </mxCell>
         <mxCell id="orthanc_icon" parent="orthanc" style="shape=component;jettyWidth=6;jettyHeight=3;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
