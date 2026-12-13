@@ -732,10 +732,12 @@ Z systemu korzystają trzy role: radiolog, badacz i administrator. Rysunek~\ref{
 \node[who] (A) at (4,-6.35) {Administrator};
 \node[uc] (lo) at (10.2,0.55) {\textbf{PU-01} Zaloguj się};
 \node[uc] (pw) at (10.2,-0.85) {\textbf{PU-02} Zmień hasło};
-\draw[thick] (7.6,1.9) rectangle (12.8,-1.75);
+\node[uc] (find) at (10.2,-2.25) {\textbf{PU-07} Wyszukaj badanie};
+\draw[thick] (7.6,1.9) rectangle (12.8,-3.15);
 \node[font=\small\bfseries] at (10.20,1.55) {System MARIA};
 \draw (4.45,0.15) -- (lo.west);
 \draw (4.45,0.15) -- (pw.west);
+\draw (4.45,0.15) -- (find.west);
 \draw[gen] (1.8,-2.0) -- (U.south west);
 \draw[gen] (6.2,-2.0) -- (U.south east);
 \draw[gen] (4,-4.75) -- (R.south);
@@ -744,7 +746,7 @@ Z systemu korzystają trzy role: radiolog, badacz i administrator. Rysunek~\ref{
 \caption{Aktorzy systemu MARIA i wspólne przypadki użycia}\label{fig:uc-aktorzy}
 \end{figure}
 
-Rysunek~\ref{fig:uc} przedstawia przypadki użycia radiologa, a rysunek~\ref{fig:uc-modele} przypadki użycia badacza i administratora. Relacja «extend» oznacza krok opcjonalny, na przykład maskę można poprawić podczas weryfikacji. Zadania wykonywane przez system (przetwarzanie w tle) są opisane w przepływach P1 i P2.
+Rysunek~\ref{fig:uc} przedstawia przypadki użycia radiologa, a rysunek~\ref{fig:uc-modele} przypadki użycia badacza i administratora. Relacja «extend» oznacza krok opcjonalny, na przykład maskę można poprawić podczas weryfikacji. Przypadek PU-20 występuje na obu diagramach: radiolog może ponowić tylko nieudany odczyt opisu, a badacz każdy odczyt, którego wynik nie został jeszcze zweryfikowany. Zadania wykonywane przez system (przetwarzanie w tle) są opisane w przepływach P1 i P2.
 
 \begin{figure}[H]
 \centering
@@ -762,14 +764,14 @@ Rysunek~\ref{fig:uc} przedstawia przypadki użycia radiologa, a rysunek~\ref{fig
 \node[uc] (att) at (4.75,-1.50) {\textbf{PU-04} Dołącz opis};
 \node[uc] (del) at (4.75,-3.00) {\textbf{PU-05} Usuń badanie lub opis};
 \node[uc] (que) at (4.75,-4.50) {\textbf{PU-06} Przeglądaj kolejkę weryfikacji};
-\node[uc] (find) at (4.75,-6.00) {\textbf{PU-07} Wyszukaj badanie};
-\node[uc] (vm) at (4.75,-7.50) {\textbf{PU-08} Zweryfikuj maskę};
-\node[uc] (vf) at (4.75,-9.00) {\textbf{PU-10} Zweryfikuj dane z opisu};
-\node[uc] (undo) at (4.75,-10.50) {\textbf{PU-12} Cofnij zatwierdzenie};
-\node[uc] (cmp) at (4.75,-12.00) {\textbf{PU-13} Porównaj obraz z opisem};
-\node[uc] (his) at (4.75,-13.50) {\textbf{PU-14} Przeglądaj wcześniejsze badania};
-\node[uc] (cm) at (10.7,-7.50) {\textbf{PU-09} Popraw maskę};
-\node[uc] (cf) at (10.7,-9.00) {\textbf{PU-11} Popraw dane z opisu};
+\node[uc] (vm) at (4.75,-6.00) {\textbf{PU-08} Zweryfikuj maskę};
+\node[uc] (vf) at (4.75,-7.50) {\textbf{PU-10} Zweryfikuj dane z opisu};
+\node[uc] (undo) at (4.75,-9.00) {\textbf{PU-12} Cofnij zatwierdzenie};
+\node[uc] (cmp) at (4.75,-10.50) {\textbf{PU-13} Porównaj obraz z opisem};
+\node[uc] (his) at (4.75,-12.00) {\textbf{PU-14} Przeglądaj wcześniejsze badania};
+\node[uc] (re) at (4.75,-13.50) {\textbf{PU-20} Ponownie odczytaj opis};
+\node[uc] (cm) at (10.7,-6.00) {\textbf{PU-09} Popraw maskę};
+\node[uc] (cf) at (10.7,-7.50) {\textbf{PU-11} Popraw dane z opisu};
 \draw[thick] (2.2,1.4) rectangle (13.25,-14.4);
 \node[font=\small\bfseries] at (7.72,1.05) {System MARIA};
 \pic at (-0.5,-6.9) {actor};
@@ -778,12 +780,12 @@ Rysunek~\ref{fig:uc} przedstawia przypadki użycia radiologa, a rysunek~\ref{fig
 \draw (0,-6.75) -- (att.west);
 \draw (0,-6.75) -- (del.west);
 \draw (0,-6.75) -- (que.west);
-\draw (0,-6.75) -- (find.west);
 \draw (0,-6.75) -- (vm.west);
 \draw (0,-6.75) -- (vf.west);
 \draw (0,-6.75) -- (undo.west);
 \draw (0,-6.75) -- (cmp.west);
 \draw (0,-6.75) -- (his.west);
+\draw (0,-6.75) -- (re.west);
 \draw[ext] (att) -- node[st, right=2pt] {«extend»} (add);
 \draw[ext] (cm) -- node[st, above=1pt] {«extend»} (vm);
 \draw[ext] (cf) -- node[st, above=1pt] {«extend»} (vf);
@@ -854,7 +856,7 @@ PU-03 & Dodaj badanie & Radiolog & Przesłanie obrazów MRI do analizy & RF-02, 
 PU-04 & Dołącz opis & Radiolog & Połączenie opisu z badaniem, od razu lub później & RF-04 \\
 PU-05 & Usuń badanie lub opis & Radiolog & Usunięcie błędnie dodanych danych & RF-19 \\
 PU-06 & Przeglądaj kolejkę weryfikacji & Radiolog & Wybór badania do sprawdzenia, od najmniej pewnych wyników & RF-08, RF-26 \\
-PU-07 & Wyszukaj badanie & Radiolog & Znalezienie badania po numerze, ID pacjentki lub statusie & RF-27 \\
+PU-07 & Wyszukaj badanie & Użytkownik & Znalezienie badania po numerze, ID pacjentki lub statusie & RF-27 \\
 PU-08 & Zweryfikuj maskę & Radiolog & Sprawdzenie i zatwierdzenie maski zmiany & RF-05, RF-06, RF-09, RF-10 \\
 PU-09 & Popraw maskę & Radiolog & Ręczna korekta maski przed zatwierdzeniem & RF-10, RF-28 \\
 PU-10 & Zweryfikuj dane z opisu & Radiolog & Sprawdzenie i zatwierdzenie pól formularza & RF-07, RF-11 \\
@@ -867,7 +869,7 @@ PU-16 & Dotrenuj model & Badacz & Trening modelu segmentacji na zatwierdzonych p
 PU-17 & Zatrzymaj dotrenowanie & Badacz & Przerwanie trwającego treningu & RF-13 \\
 PU-18 & Wyłącz badanie z treningu & Badacz & Pominięcie złych danych w kolejnych treningach & RF-22 \\
 PU-19 & Zaproponuj wersję modułu ekstrakcji & Badacz & Poprawa odczytu opisów: przygotowanie wersji i przekazanie jej do decyzji administratora & RF-23 \\
-PU-20 & Ponownie odczytaj opis & Badacz & Odczyt opisu nowszą wersją modułu; radiolog może to zrobić tylko po nieudanym odczycie & RF-29 \\
+PU-20 & Ponownie odczytaj opis & Badacz, Radiolog & Odczyt opisu nowszą wersją modułu; radiolog może to zrobić tylko po nieudanym odczycie & RF-29 \\
 PU-21 & Zdecyduj o wdrożeniu wersji & Administrator & Promocja nowej wersji albo odrzucenie jej z podaniem powodu & RF-15 \\
 PU-22 & Przywróć poprzednią wersję & Administrator & Wycofanie wersji, która działa gorzej & RF-16 \\
 PU-23 & Zarządzaj kontami & Administrator & Tworzenie i blokowanie kont, nadawanie ról, reset haseł & RF-24 \\
@@ -1209,6 +1211,7 @@ Rysunek~\ref{fig:stany} przedstawia diagram stanów badania. Maska i opis są pr
 \node[st] (oe) at (10.6,-5.0) {Błąd};
 \draw[tr] (oi) -- (ob);
 \draw[tr] (ob) -- node[lb] {dołączenie opisu} (oq);
+\draw[tr] (ob.west) -- node[lb, above=1pt, pos=0.45] {dołączenie opisu\\już odczytanego} (4.65,-1.2) -- (4.65,-7.12) -- ([yshift=-0.22cm]or.west);
 \draw[tr] (oq) -- node[lb] {rozpoczęcie odczytu} (op);
 \draw[tr] (op) -- node[lb] {dane odczytane} (or);
 \draw[tr] (op) -- node[lb, above=1pt] {błąd} (oe);
@@ -1361,8 +1364,9 @@ językowy zamiast usługi w chmurze oraz sieci bez dostępu do internetu w środ
 Wewnątrz granicy z systemem pracują trzy role: radiolog, badacz i administrator. Wszystkie
 korzystają z aplikacji webowej przez HTTPS, a zakres ich uprawnień opisuje
 sekcja~\ref{sec:role}. Poza granicą szpitala znajduje się zespół projektowy. Trenuje on model
-bazowy segmentacji offline na publicznym zbiorze MAMA-MIA i dostarcza do instalacji wyłącznie
-jego wersję, czyli wagi wraz z manifestem. Dane pacjentek nie trafiają do zespołu ani do
+bazowy segmentacji offline na publicznym zbiorze MAMA-MIA i dostarcza do instalacji jego
+wersję, czyli wagi wraz z manifestem, oraz przypadki z tego zbioru potrzebne przy dotrenowaniu
+i w bramce jakości. Dane pacjentek nie trafiają do zespołu ani do
 zbioru treningowego modelu bazowego; dotrenowanie na poprawkach radiologów odbywa się
 w instalacji szpitalnej.
 
@@ -1562,37 +1566,40 @@ rysunek~\ref{fig:seq-p1}.
 \centering
 \begin{tikzpicture}\renewcommand{\sqscale}{1.12}
 \sqactor{R}{0}{Radiolog}
-\sqpart{UI}{2.2}{:Aplikacja webowa}
-\sqpart{BE}{4.8}{:Backend}
-\sqpart{OR}{7.3}{:Orthanc}
-\sqpart{WS}{9.7}{:Worker segmentacji}
-\sqpart{WE}{12.1}{:Worker ekstrakcji}
-\sqpart{LLM}{14.45}{:Serwer LLM}
+\sqpart{UI}{1.95}{:Aplikacja webowa}
+\sqpart{BE}{4.5}{:Backend}
+\sqpart{OR}{6.6}{:Orthanc}
+\sqpart{WS}{8.65}{:Worker segmentacji}
+\sqpart{WC}{10.7}{:Worker konwersji}
+\sqpart{WE}{12.7}{:Worker ekstrakcji}
+\sqpart{LLM}{14.75}{:Serwer LLM}
 \sqstart
 \sqdn{0.55}\sqon{UI}\sqmsg[sqfrom]{R}{UI}{0}{dodaje badanie,\\opcjonalnie opis}
 \sqdn{0.55}\sqon{BE}\sqmsg{UI}{BE}{0}{POST\\/api/studies/import/}
 \sqdn{0.55}\sqon{OR}\sqmsg{BE}{OR}{0}{zapis badania\\{}[REST]}
 \sqre{OR}{BE}{0.42}{ID badania}\sqoff{OR}
-\sqdn{0.48}\sqasy[shorten >=0pt]{BE}{WS}{0}{segmentation.run (kolejka)}
-\sqframe{opt}{4.2}{12.75}{opt}{[dodano opis]}
-\sqself{BE}{0.3}{zapis pliku opisu (MinIO)}
-\sqdn{0.35}\sqasy[shorten >=0pt]{BE}{WE}{0}{extraction.run (kolejka)}
-\sqendframe{opt}{4.2}{12.75}
+\sqframe{opt}{3.9}{8.2}{opt}{[dodano opis]}
+\sqself{BE}{0.2}{zapis pliku opisu (MinIO)}
+\sqendframe{opt}{3.9}{8.2}
+\sqdn{0.4}\sqasy[shorten >=0pt]{BE}{WS}{0}{segmentation.run (kolejka)}
+\sqframe{opt2}{3.9}{13.3}{opt}{[dodano opis]}
+\sqdn{0.2}\sqasy[shorten >=0pt]{BE}{WE}{0}{extraction.run (kolejka)}
+\sqendframe{opt2}{3.9}{13.3}
 \sqre{BE}{UI}{0.45}{201 Created}\sqoff{BE}\sqoff{UI}
-\sqframe{par}{6.1}{15.4}{par}{[segmentacja]}
+\sqframe{par}{5.5}{15.7}{par}{[segmentacja]}
 \sqdn{0.2}\sqon{WS}\sqdn{0.4}\sqon{OR}\sqmsg{WS}{OR}{0}{pobiera badanie\\{}[REST]}
 \sqre{OR}{WS}{0.42}{pliki DICOM}\sqoff{OR}
 \sqself{WS}{0.45}{konwersja do NIfTI,\\predykcja maski (nnU-Net)}
-\sqdn{0.55}\sqon{OR}\sqmsg{WS}{OR}{0}{zapis DICOM SEG\\{}[REST]}\sqdn{0.15}\sqoff{OR}
+\sqdn{0.55}\sqon{OR}\sqmsg{WS}{OR}{0}{zapis maski SEG\\{}[REST]}\sqdn{0.15}\sqoff{OR}
 \sqself{WS}{0.35}{zapis maski (MinIO) i wyniku (PostgreSQL);\\maska „Do weryfikacji”}
 \sqdn{0.1}\sqoff{WS}
-\sqelse{6.1}{15.4}{[odczyt opisu, jeżeli go dodano]}
+\sqelse{5.5}{15.7}{[odczyt opisu, jeżeli go dodano]}
 \sqon{WE}\sqself[left]{WE}{0.2}{pobranie pliku (MinIO),\\OCR skanu}
 \sqdn{0.5}\sqon{LLM}\sqmsg{WE}{LLM}{0}{prompt z tekstem\\opisu}
 \sqre{LLM}{WE}{0.42}{JSON z polami}\sqoff{LLM}
 \sqself[left]{WE}{0.4}{walidacja, zapis (PostgreSQL);\\opis „Do weryfikacji”}
 \sqdn{0.1}\sqoff{WE}
-\sqendframe{par}{6.1}{15.4}
+\sqendframe{par}{5.5}{15.7}
 \sqdn{0.6}\sqon{UI}\sqmsg[sqfrom]{R}{UI}{0}{otwiera badanie\\z kolejki}
 \sqdn{0.55}\sqon{BE}\sqmsg{UI}{BE}{0}{GET /api/review/\\cases/\{id\}/}
 \sqre{BE}{UI}{0.55}{dane z opisu,\\UID maski}\sqoff{BE}
@@ -1601,15 +1608,15 @@ rysunek~\ref{fig:seq-p1}.
 \sqmsg[sqfrom]{R}{UI}{0.62}{poprawia maskę\\i dane}
 \sqdn{0.5}\sqon{BE}\sqmsg{UI}{BE}{0}{POST approve-mask/\\(DICOM SEG)}
 \sqdn{0.55}\sqon{OR}\sqmsg{BE}{OR}{0}{zapis poprawki\\{}[REST]}\sqdn{0.15}\sqoff{OR}
-\sqdn{0.35}\sqon{WS}\sqasy{BE}{WS}{0}{konwersja poprawki (kolejka CPU)}
+\sqdn{0.35}\sqon{WC}\sqasy{BE}{WC}{0}{konwersja poprawki (kolejka)}
 \sqre{BE}{UI}{0.4}{200 OK}
 \sqmsg{UI}{BE}{0.62}{POST approve-form/\\i approve/}
 \sqre{BE}{UI}{0.4}{200 OK}\sqoff{BE}\sqoff{UI}
-\sqdn{0.35}\sqon{OR}\sqmsg{WS}{OR}{0}{pobiera badanie\\{}[REST]}
-\sqre{OR}{WS}{0.42}{DICOM i SEG}\sqoff{OR}
-\sqself{WS}{0.4}{SEG do NIfTI na siatce modelu, pomiary;\\zapis w MinIO i PostgreSQL}
-\sqdn{0.1}\sqoff{WS}
-\sqlife{UI,BE,OR,WS,WE,LLM}{R}
+\sqdn{0.35}\sqon{OR}\sqmsg{WC}{OR}{0}{pobiera badanie [REST]}
+\sqre{OR}{WC}{0.42}{DICOM i SEG}\sqoff{OR}
+\sqself{WC}{0.4}{SEG do NIfTI na siatce modelu,\\pomiary; zapis w MinIO i PostgreSQL}
+\sqdn{0.1}\sqoff{WC}
+\sqlife{UI,BE,OR,WS,WC,WE,LLM}{R}
 \end{tikzpicture}
 \caption{Diagram sekwencji przepływu P1 (uproszczony)}\label{fig:seq-p1}
 \end{figure}
@@ -1711,8 +1718,8 @@ Schematy zapisano jako diagramy klas UML, w których każda klasa ze stereotypem
 \node[ov, text width=2.8cm] (r) at (0,-2.9) {\guillemotleft table\guillemotright\\\textbf{reports}};
 \node[ov, text width=2.8cm] (s) at (3.9,-2.9) {\guillemotleft table\guillemotright\\\textbf{studies}};
 \node[ov, text width=2.8cm] (g) at (7.8,-2.9) {\guillemotleft table\guillemotright\\\textbf{segmentation\_results}};
-\node[ov, text width=2.8cm] (p) at (11.7,-2.9) {\guillemotleft table\guillemotright\\\textbf{module\_usage\_period}};
-\node[ov, text width=2.8cm] (c) at (3.9,-5.6) {\guillemotleft table\guillemotright\\\textbf{training\_case}};
+\node[ov, text width=2.8cm] (p) at (11.7,-2.9) {\guillemotleft table\guillemotright\\\fontsize{5.7}{8}\selectfont\textbf{module\_usage\_period}};
+\node[ov, text width=2.8cm] (c) at (3.5,-5.6) {\guillemotleft table\guillemotright\\\textbf{training\_case}};
 \node[ov, text width=2.8cm] (t) at (7.8,-5.6) {\guillemotleft table\guillemotright\\\textbf{training\_run}};
 \node[ov, text width=15.3cm] (v) at (5.85,-8.4) {\guillemotleft table\guillemotright\\\textbf{module\_version}};
 \draw (5.85,0 |- a.south) -- node[rl, pos=0.5] {user\_id} (5.85,0 |- u.north);
@@ -1731,7 +1738,7 @@ Schematy zapisano jako diagramy klas UML, w których każda klasa ze stereotypem
 \node[m, anchor=north west] at (11.7,0 |- u.south) {0..1}; \node[m, anchor=south west] at (11.7,0 |- p.north) {0..*};
 \draw (s.west) -- (r.east); \node[m, anchor=south east] at (s.west) {0..1}; \node[m, anchor=north west] at (r.east) {0..*};
 \draw[comp] (s.east) -- (g.west); \node[m, anchor=south west] at (s.east) {~1}; \node[m, anchor=north east] at (g.west) {0..1};
-\draw[comp] (t.west) -- (c.east); \node[m, anchor=south east] at (t.west) {1~}; \node[m, anchor=north west] at (c.east) {0..*};
+\draw[comp] (t.west) -- (c.east); \node[m, anchor=south east, yshift=1.5pt] at (t.west) {1~}; \node[m, anchor=north west] at (c.east) {0..*};
 \draw (3.9,0 |- s.south) -- node[rl, pos=0.5] {study\_id} (3.9,0 |- c.north);
 \node[m, anchor=north west] at (3.9,0 |- s.south) {0..1}; \node[m, anchor=south west] at (3.9,0 |- c.north) {0..*};
 \draw (-0.6,0 |- r.south) -- node[rl, pos=0.4] {model\_id} (-0.6,0 |- v.north);
@@ -1982,7 +1989,7 @@ która wpływa na kolejność weryfikacji.
 
 Brak odpowiedzi oznacza błąd serwera LLM lub połączenia z nim albo przekroczenie limitu czasu;
 takiego zapytania worker nie ponawia. Na diagramie pominięto błąd pobrania pliku, który również kończy
-zadanie statusem „Błąd”. Opis z błędem można przetworzyć ponownie albo wypełnić formularz ręcznie.
+zadanie statusem „Błąd”. Opis z błędem można przetworzyć ponownie albo zastąpić nowym plikiem.
 
 Wynik zapisywany jest w postaci ustrukturyzowanej. W systemie rozróżnia się trzy źródła opisu: skan (\texttt{scan}), plik tekstowy (\texttt{text}) oraz formularz ręczny (\texttt{manual}). Formularz ręczny jest udostępniany na etapie weryfikacji – pozwala radiologowi wprowadzić lub uzupełnić ustrukturyzowane dane zmiany, gdy wcześniejszy opis nie był dostępny lub wymaga ręcznego wpisu – i nie należy utożsamiać go z automatycznym przetwarzaniem dowolnego tekstu w wolnym formacie.
 
@@ -2149,7 +2156,7 @@ Aplikacja składa się z czterech części:
 Zależności powinny prowadzić od stron przez moduły funkcjonalne do modułów wspólnych.
 Diagram pokazuje również odstępstwa od tej zasady. Przeglądarka obrazów i ustawienia zależą od
 siebie nawzajem (cykl oznaczony na czerwono): przeglądarka odczytuje preferencje, a ustawienia
-potrafią wyzerować zapamiętany układ widoku. Dwa moduły wspólne sięgają do funkcjonalnych:
+potrafią wyzerować zapamiętany układ widoku. Dwa moduły wspólne, również oznaczone na czerwono, sięgają do funkcjonalnych:
 komponenty interfejsu odczytują preferencje, a uwierzytelnianie usuwa przy wylogowaniu szkice
 weryfikacji. Odstępstwa te nie utrudniają działania aplikacji, ale są kandydatami do
 uporządkowania, na przykład przez przeniesienie preferencji do modułów wspólnych.
@@ -2281,9 +2288,15 @@ Orthanc, dodając własne dane dostępowe, których przeglądarka nigdy nie otrz
 \sqendframe{alt}{4.65}{15.25}
 \sqdn{0.08}\sqoff{BE}\sqoff{GW}
 \sqendframe{loop}{4.4}{15.5}
-\sqself{V}{0.4}{składa wolumeny 3D faz badania i nakłada maskę}
-\sqre{V}{RV}{0.4}{obrazy gotowe}\sqoff{V}
-\sqre[shorten >=0pt]{RV}{R}{0.42}{obrazy z maską}\sqoff{RV}
+\sqframe[3.35]{alt2}{-0.6}{11.3}{alt}{[pobrano dane]}
+\sqself{V}{0.2}{składa wolumeny 3D faz badania\\i nakłada maskę}
+\sqre{V}{RV}{0.4}{obrazy gotowe}
+\sqre[shorten >=0pt]{RV}{R}{0.42}{obrazy z maską}
+\sqelse[3.35]{-0.6}{11.3}{[w przeciwnym razie]}
+\sqre{V}{RV}{0.2}{błąd wczytania}
+\sqre[shorten >=0pt]{RV}{R}{0.42}{komunikat o błędzie}
+\sqendframe{alt2}{-0.6}{11.3}
+\sqdn{0.08}\sqoff{V}\sqoff{RV}
 \sqlife{RV,V,GW,BE,OR}{R}
 \end{tikzpicture}
   \caption{Diagram sekwencji wczytania obrazów badania przez DICOMweb.}
@@ -2323,26 +2336,30 @@ lub awaria przeglądarki nie powodują utraty pracy.
 \sqendframe{opt}{1.3}{6.1}
 \sqframe{loop}{-0.6}{8.7}{loop}{[każda zmiana]}
 \sqdn{0.35}\sqon{V}\sqmsg[sqfrom,sqat=0.23]{R}{V}{0}{poprawia maskę}
-\sqre{V}{RV}{0.42}{maska zmieniona}\sqoff{V}
+\sqasy{V}{RV}{0.42}{maska zmieniona}\sqoff{V}
 \sqdn{0.45}\sqon{DB}\sqmsg{RV}{DB}{0}{saveDraft(), 800 ms po ostatniej zmianie}\sqdn{0.15}\sqoff{DB}
 \sqendframe{loop}{-0.6}{8.7}
 \sqmsg[sqfrom]{R}{RV}{0.5}{zatwierdza maskę}
 \sqframe[3.05]{alt}{-0.6}{15.5}{alt}{[maska poprawiona]}
 \sqdn{0.35}\sqon{V}\sqmsg{RV}{V}{0}{exportSeg()}
-\sqre{V}{RV}{0.42}{DICOM SEG}\sqoff{V}
+\sqre{V}{RV}{0.42}{plik SEG albo błąd}\sqoff{V}
+\sqframe[2.8]{alt3}{-0.4}{15.35}{alt}{[utworzono plik SEG]}
 \sqdn{0.45}\sqon{BE}\sqmsg{RV}{BE}{0}{POST /api/review/cases/\{id\}/approve-mask/ (plik SEG)}
 \sqdn{0.55}\sqon{OR}\sqmsg{BE}{OR}{0}{zapis SEG\\{}[REST]}
 \sqre{OR}{BE}{0.42}{zapisano}\sqoff{OR}
 \sqself{BE}{0.4}{maska „poprawiona”, wpis audytu}
 \sqdn{0.42}\sqon{WC}\sqasy{BE}{WC}{0}{konwersja poprawki (kolejka)}
 \sqre{BE}{RV}{0.42}{200 OK}\sqoff{BE}
-\sqself[left]{WC}{0.3}{pobiera SEG z Orthanc, zapisuje NIfTI i pomiary}\sqdn{0.1}\sqoff{WC}
+\sqdn{0.3}\sqon{OR}\sqmsg{WC}{OR}{0}{pobiera badanie\\{}[REST]}
+\sqre{OR}{WC}{0.42}{DICOM i SEG}\sqoff{OR}
+\sqself[left]{WC}{0.3}{zapisuje maskę NIfTI i pomiary}\sqdn{0.1}\sqoff{WC}
+\sqelse[2.8]{-0.4}{15.35}{[nie da się utworzyć pliku SEG]}
+\sqre[shorten >=0pt]{RV}{R}{0.4}{komunikat\\o błędzie}
+\sqnote{9.6}{8.2}{0.5}{Nic nie jest wysyłane; poprawki zostają na ekranie i w szkicu.}
+\sqendframe{alt3}{-0.4}{15.35}
 \sqelse[3.05]{-0.6}{15.5}{[maska bez zmian]}
 \sqdn{0.3}\sqon{BE}\sqmsg{RV}{BE}{0}{POST approve-mask/ (mask: confirmed)}
 \sqre{BE}{RV}{0.42}{200 OK}\sqoff{BE}
-\sqelse[3.05]{-0.6}{15.5}{[nie da się utworzyć SEG]}
-\sqre[shorten >=0pt]{RV}{R}{0.4}{komunikat\\o błędzie}
-\sqnote{9.6}{8.2}{0.5}{Nic nie jest wysyłane; poprawki zostają na ekranie i w szkicu.}
 \sqendframe{alt}{-0.6}{15.5}
 \sqframe[1.15]{opt2}{1.3}{8.7}{opt}{[maska zatwierdzona]}
 \sqself{RV}{0.25}{odświeża listę badań}
@@ -2507,7 +2524,8 @@ ręcznie w formularzu, bez pliku, od razu jest zatwierdzony.
 Wersja modelu segmentacji powstaje po treningu, gdy worker opublikuje jej wagi, i od razu
 czeka na decyzję administratora. Jeżeli nie spełni bramki jakości (sekcja~\ref{sec:ml}),
 worker sam ją odrzuca. Wersję modułu ekstrakcji tworzy badacz i zgłasza ją do decyzji.
-Wdrożenie nowej wersji archiwizuje poprzednią, a zarchiwizowaną wersję można przywrócić. Baza
+Wdrożenie nowej wersji archiwizuje poprzednią, a zarchiwizowaną wersję można przywrócić.
+Wycofane lub odrzucone zgłoszenie przywrócenia wraca do stanu „Zarchiwizowana”. Baza
 danych gwarantuje, że w każdym module produkcyjna jest najwyżej jedna wersja: dwie
 jednoczesne decyzje nie mogą wdrożyć dwóch wersji.
 

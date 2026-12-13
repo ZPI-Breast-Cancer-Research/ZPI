@@ -1,0 +1,244 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="nawigacja" name="Nawigacja aplikacji webowej">
+    <mxGraphModel dx="1665" dy="1101" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="960" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="init" parent="1" style="ellipse;html=1;aspect=fixed;fillColor=#000000;strokeColor=#000000;" value="" vertex="1">
+          <mxGeometry height="24" width="24" x="65" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="c_start" parent="1" style="rhombus;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="40" width="40" x="57" y="120" as="geometry" />
+        </mxCell>
+        <mxCell id="login" parent="1" style="rounded=1;arcSize=3;absoluteArcSize=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#333333;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontSize=12;container=1;collapsible=0;" value="&lt;b&gt;Logowanie&lt;/b&gt; &lt;font style=&quot;font-size:10px&quot;&gt;/logowanie&lt;/font&gt;" vertex="1">
+          <mxGeometry height="300" width="270" x="30" y="250" as="geometry" />
+        </mxCell>
+        <mxCell id="l_form" parent="login" style="rounded=1;arcSize=24;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Formularz logowania&lt;/b&gt;" vertex="1">
+          <mxGeometry height="58" width="210" x="30" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="l_first" parent="login" style="rounded=1;arcSize=24;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Ustawienie własnego hasła&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;pierwsze logowanie&lt;/font&gt;" vertex="1">
+          <mxGeometry height="58" width="210" x="30" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="app" parent="1" style="rounded=1;arcSize=3;absoluteArcSize=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#333333;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontSize=12;container=1;collapsible=0;" value="&lt;b&gt;Aplikacja&lt;/b&gt; &lt;font style=&quot;font-size:10px&quot;&gt;(zalogowany użytkownik; ekrany w obrębie górnego paska)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="920" width="1080" x="400" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="a_init" parent="app" style="ellipse;html=1;aspect=fixed;fillColor=#000000;strokeColor=#000000;" value="" vertex="1">
+          <mxGeometry height="24" width="24" x="28" y="143" as="geometry" />
+        </mxCell>
+        <mxCell id="pulpit" parent="app" style="rounded=1;arcSize=24;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Pulpit&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;/pulpit&lt;/font&gt;" vertex="1">
+          <mxGeometry height="58" width="200" x="80" y="126" as="geometry" />
+        </mxCell>
+        <mxCell id="badania" parent="app" style="rounded=1;arcSize=24;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Badania&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;/badania&lt;/font&gt;" vertex="1">
+          <mxGeometry height="58" width="200" x="400" y="126" as="geometry" />
+        </mxCell>
+        <mxCell id="c_queue" parent="app" style="rhombus;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="40" width="40" x="140" y="280" as="geometry" />
+        </mxCell>
+        <mxCell id="weryf" parent="app" style="rounded=1;arcSize=24;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Weryfikacja&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;/weryfikacja/:id&lt;/font&gt;" vertex="1">
+          <mxGeometry height="58" width="200" x="400" y="390" as="geometry" />
+        </mxCell>
+        <mxCell id="przeglad" parent="app" style="rounded=1;arcSize=24;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Przegląd zmian&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;/badania/:id&lt;/font&gt;" vertex="1">
+          <mxGeometry height="58" width="200" x="780" y="270" as="geometry" />
+        </mxCell>
+        <mxCell id="mod_seg" parent="app" style="rounded=1;arcSize=24;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Modele: segmentacja&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;/modele&lt;/font&gt;" vertex="1">
+          <mxGeometry height="58" width="200" x="780" y="580" as="geometry" />
+        </mxCell>
+        <mxCell id="mod_ext" parent="app" style="rounded=1;arcSize=24;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Modele: ekstrakcja&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;/modele/ekstrakcja&lt;/font&gt;" vertex="1">
+          <mxGeometry height="58" width="200" x="780" y="760" as="geometry" />
+        </mxCell>
+        <mxCell id="ustaw" parent="app" style="rounded=1;arcSize=24;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Ustawienia&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;/ustawienia&lt;/font&gt;" vertex="1">
+          <mxGeometry height="58" width="200" x="400" y="580" as="geometry" />
+        </mxCell>
+        <mxCell id="konto" parent="app" style="rounded=1;arcSize=24;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Konto&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;/konto&lt;/font&gt;" vertex="1">
+          <mxGeometry height="58" width="200" x="80" y="580" as="geometry" />
+        </mxCell>
+        <mxCell id="brak" parent="app" style="rounded=1;arcSize=24;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Brak uprawnień&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;komunikat zamiast widoku&lt;/font&gt;" vertex="1">
+          <mxGeometry height="58" width="200" x="80" y="770" as="geometry" />
+        </mxCell>
+        <mxCell id="nf" parent="app" style="rounded=1;arcSize=24;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontSize=12;verticalAlign=middle;" value="&lt;b&gt;Nie znaleziono&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;pozostałe adresy&lt;/font&gt;" vertex="1">
+          <mxGeometry height="58" width="200" x="400" y="770" as="geometry" />
+        </mxCell>
+        <mxCell id="n_menu" parent="app" style="shape=note;whiteSpace=wrap;html=1;size=14;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;spacingRight=6;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="&lt;b&gt;Górny pasek&lt;/b&gt; jest dostępny na każdym ekranie aplikacji: Pulpit, Badania, Weryfikacja &lt;i&gt;[review]&lt;/i&gt;, Modele &lt;i&gt;[viewModels]&lt;/i&gt;, Ustawienia &lt;i&gt;[administer]&lt;/i&gt;; menu konta: Konto, Wyloguj. Przejścia z paska pominięto, opisuje je tabela tras." vertex="1">
+          <mxGeometry height="82" width="410" x="650" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="t_init" edge="1" parent="1" source="init" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="c_start" value="otwarcie adresu">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="52" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_start_login" edge="1" parent="1" source="c_start" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.1741;entryY=0;entryDx=0;entryDy=0;" target="login" value="[brak sesji] /&lt;br&gt;zapamiętaj adres">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="58" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_start_app" edge="1" parent="1" source="c_start" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.1304;entryDx=0;entryDy=0;" target="app" value="[sesja aktywna]">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_first" edge="1" parent="1" source="l_form" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.381;exitY=1;exitDx=0;exitDy=0;entryX=0.381;entryY=0;entryDx=0;entryDy=0;" target="l_first" value="zaloguj&lt;br&gt;[hasło tymczasowe]">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-50" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_first_back" edge="1" parent="1" source="l_first" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.8571;exitY=0;exitDx=0;exitDy=0;entryX=0.8571;entryY=1;entryDx=0;entryDy=0;" target="l_form" value="anuluj">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="22" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_signed" edge="1" parent="1" source="login" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.1667;exitDx=0;exitDy=0;entryX=0;entryY=0.3043;entryDx=0;entryDy=0;" target="app" value="zalogowano / przejdź do&lt;br&gt;zapamiętanego adresu&lt;br&gt;lub /pulpit">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-26" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_logout" edge="1" parent="1" source="app" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.4348;exitDx=0;exitDy=0;entryX=1;entryY=0.5667;entryDx=0;entryDy=0;" target="login" value="wyloguj /&lt;br&gt;usuń szkice">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-18" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_expired" edge="1" parent="1" source="app" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5217;exitDx=0;exitDy=0;entryX=1;entryY=0.8333;entryDx=0;entryDy=0;" target="login" value="sesja wygasła (401, 403) /&lt;br&gt;zachowaj szkice">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-18" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_a_init" edge="1" parent="1" source="a_init" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="pulpit" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t_p_b" edge="1" parent="1" source="pulpit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="badania" value="zobacz wszystkie">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_p_q" edge="1" parent="1" source="pulpit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.4;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="c_queue" value="weryfikuj &lt;i&gt;[review]&lt;/i&gt;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-58" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_q_w" edge="1" parent="1" source="c_queue" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5172;entryDx=0;entryDy=0;" target="weryf" value="[wskazano badanie&lt;br&gt;lub kolejka niepusta]">
+          <mxGeometry relative="1" x="-0.1" as="geometry">
+            <mxPoint x="-70" as="offset" />
+            <Array as="points">
+              <mxPoint x="560" y="440" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_q_b" edge="1" parent="1" source="c_queue" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.15;entryY=1;entryDx=0;entryDy=0;" target="badania" value="[kolejka pusta] /&lt;br&gt;zweryfikowane dziś">
+          <mxGeometry relative="1" x="-0.3" as="geometry">
+            <mxPoint y="-18" as="offset" />
+            <Array as="points">
+              <mxPoint x="830" y="320" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_b_w" edge="1" parent="1" source="badania" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0.8;entryY=0;entryDx=0;entryDy=0;" target="weryf" value="weryfikuj&lt;br&gt;&lt;i&gt;[review]&lt;/i&gt;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="36" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_w_b" edge="1" parent="1" source="weryf" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="badania" value="zatwierdź&lt;br&gt;[kolejka pusta]">
+          <mxGeometry relative="1" x="0.2" as="geometry">
+            <mxPoint x="-40" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_w_w" edge="1" parent="1" source="weryf" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.2;exitY=1;exitDx=0;exitDy=0;entryX=0.8;entryY=1;entryDx=0;entryDy=0;" target="weryf" value="zatwierdź [są kolejne]&lt;br&gt;/ następne badanie">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="14" as="offset" />
+            <Array as="points">
+              <mxPoint x="840" y="520" />
+              <mxPoint x="960" y="520" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_b_o" edge="1" parent="1" source="badania" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.2414;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;" target="przeglad" value="przegląd&lt;br&gt;[zweryfikowane]">
+          <mxGeometry relative="1" x="-0.2" as="geometry">
+            <mxPoint y="-16" as="offset" />
+            <Array as="points">
+              <mxPoint x="1330" y="160" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_o_b" edge="1" parent="1" source="przeglad" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.25;exitY=0;exitDx=0;exitDy=0;entryX=1;entryY=0.7931;entryDx=0;entryDy=0;" target="badania" value="powrót do listy,&lt;br&gt;dołączenie opisu">
+          <mxGeometry relative="1" x="0.1" as="geometry">
+            <mxPoint y="18" as="offset" />
+            <Array as="points">
+              <mxPoint x="1230" y="192" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_w_o" edge="1" parent="1" source="weryf" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.2586;exitDx=0;exitDy=0;entryX=0.2;entryY=1;entryDx=0;entryDy=0;" target="przeglad" value="otwórz przegląd&lt;br&gt;[badanie zatwierdzone]">
+          <mxGeometry relative="1" x="-0.3" as="geometry">
+            <mxPoint y="-16" as="offset" />
+            <Array as="points">
+              <mxPoint x="1220" y="425" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_o_w" edge="1" parent="1" source="przeglad" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.7;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.7759;entryDx=0;entryDy=0;" target="weryf" value="popraw &lt;i&gt;[review]&lt;/i&gt;">
+          <mxGeometry relative="1" x="0.35" as="geometry">
+            <mxPoint y="10" as="offset" />
+            <Array as="points">
+              <mxPoint x="1320" y="455" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_s_e" edge="1" parent="1" source="mod_seg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.35;exitY=1;exitDx=0;exitDy=0;entryX=0.35;entryY=0;entryDx=0;entryDy=0;" target="mod_ext" value="zakładka&lt;br&gt;Ekstrakcja">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-40" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_e_s" edge="1" parent="1" source="mod_ext" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.65;exitY=0;exitDx=0;exitDy=0;entryX=0.65;entryY=1;entryDx=0;entryDy=0;" target="mod_seg" value="zakładka&lt;br&gt;Segmentacja">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="42" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_s_o" edge="1" parent="1" source="mod_seg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.9;exitY=0;exitDx=0;exitDy=0;entryX=0.9;entryY=1;entryDx=0;entryDy=0;" target="przeglad" value="najsłabsze&lt;br&gt;badanie">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="36" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_u_s" edge="1" parent="1" source="ustaw" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="mod_seg" value="stan systemu:&lt;br&gt;dotrenowanie">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_brak" edge="1" parent="1" source="app" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.1667;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="brak" value="adres chroniony&lt;br&gt;[brak uprawnienia roli]">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-70" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_nf" edge="1" parent="1" source="app" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.463;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="nf" value="nieznany adres">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="46" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_brak_p" edge="1" parent="1" source="brak" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.8448;entryDx=0;entryDy=0;" target="pulpit" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="445" y="819" />
+              <mxPoint x="445" y="195" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t_nf_p" edge="1" parent="1" source="nf" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0;entryY=0.6724;entryDx=0;entryDy=0;" target="pulpit" value="link: Pulpit">
+          <mxGeometry relative="1" x="-0.6" as="geometry">
+            <mxPoint y="-10" as="offset" />
+            <Array as="points">
+              <mxPoint x="900" y="760" />
+              <mxPoint x="458" y="760" />
+              <mxPoint x="458" y="185" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fontSize=11;fillColor=#FFFFFF;strokeColor=#999999;" value="&lt;b&gt;Maszyna stanów UML 2.5&lt;/b&gt;&lt;br&gt;● stan początkowy&amp;nbsp;&amp;nbsp; ◇ wybór&amp;nbsp;&amp;nbsp; prostokąt zaokrąglony: stan (ekran), ramka: stan złożony&lt;br&gt;przejście: zdarzenie [warunek] / akcja; przejście z ramki stanu złożonego działa z każdego jego ekranu&lt;br&gt;&lt;i&gt;review&lt;/i&gt;, &lt;i&gt;viewModels&lt;/i&gt;, &lt;i&gt;administer&lt;/i&gt;: uprawnienia ról" vertex="1">
+          <mxGeometry height="120" width="340" x="30" y="600" as="geometry" />
+        </mxCell>
+      <mxCell id="l_init" parent="login" style="ellipse;html=1;aspect=fixed;fillColor=#000000;strokeColor=#000000;" value="" vertex="1">
+          <mxGeometry height="16" width="16" x="127" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="t_l_init" edge="1" parent="1" source="l_init" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitDx=0;exitDy=0;entryDx=0;entryDy=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="l_form" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

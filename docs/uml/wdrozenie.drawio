@@ -1,0 +1,240 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="wdrozenie" name="Wdrożenie: profil produkcyjny">
+    <mxGraphModel dx="2018" dy="1335" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1620" pageHeight="1140" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="ws" parent="1" style="shape=cube;size=10;direction=south;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=8;spacingTop=12;spacingRight=14;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;container=1;collapsible=0;" value="«device»&lt;br&gt;&lt;b&gt;Stacja robocza&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;{sieć szpitala}&lt;/font&gt;" vertex="1">
+          <mxGeometry height="220" width="260" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="browser" parent="ws" style="shape=cube;size=10;direction=south;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=8;spacingTop=12;spacingRight=14;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;container=1;collapsible=0;" value="«executionEnvironment»&lt;br&gt;&lt;b&gt;Przeglądarka internetowa&lt;/b&gt;" vertex="1">
+          <mxGeometry height="132.63" width="228" x="16" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="spa" parent="browser" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=18;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="«artifact»&lt;br&gt;&lt;b&gt;aplikacja webowa (SPA)&lt;/b&gt;" vertex="1">
+          <mxGeometry height="53.052" width="196" x="14" y="59.47354545454545" as="geometry" />
+        </mxCell>
+        <mxCell id="spa_icon" parent="spa" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="16.880181818181818" width="11" x="180" y="6.028636363636363" as="geometry" />
+        </mxCell>
+        <mxCell id="srv" parent="1" style="shape=cube;size=10;direction=south;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=8;spacingTop=12;spacingRight=14;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;container=1;collapsible=0;" value="«device»&lt;br&gt;&lt;b&gt;Serwer szpitala&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;{Linux, karta NVIDIA}&lt;/font&gt;" vertex="1">
+          <mxGeometry height="1100" width="1300" x="310" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="docker" parent="srv" style="shape=cube;size=10;direction=south;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=8;spacingTop=12;spacingRight=14;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;container=1;collapsible=0;" value="«executionEnvironment»&lt;br&gt;&lt;b&gt;Docker Engine + Docker Compose&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;{profil produkcyjny: docker-compose.yml + docker-compose.prod.yml}&lt;/font&gt;" vertex="1">
+          <mxGeometry height="730" width="1249.84" x="20.16" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c_gw" parent="docker" style="shape=cube;size=10;direction=south;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=8;spacingTop=12;spacingRight=14;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;container=1;collapsible=0;" value="«container»&lt;br&gt;&lt;b&gt;gateway&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;{porty hosta: 80, 443}&lt;/font&gt;" vertex="1">
+          <mxGeometry height="212" width="189.97567999999998" x="15.997951999999998" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="a_gw" parent="c_gw" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=18;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="«artifact»&lt;br&gt;&lt;b&gt;maria-gateway&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;nginx 1.27 + frontend/dist&lt;/font&gt;" vertex="1">
+          <mxGeometry height="50" width="163.97900799999996" x="9.998719999999999" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="a_gw_icon" parent="a_gw" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="14" width="10.998591999999999" x="147.98105599999997" y="5" as="geometry" />
+        </mxCell>
+        <mxCell id="a_tls" parent="c_gw" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=18;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="«artifact»&lt;br&gt;&lt;b&gt;certyfikat TLS&lt;/b&gt;" vertex="1">
+          <mxGeometry height="50" width="163.97900799999996" x="9.998719999999999" y="148" as="geometry" />
+        </mxCell>
+        <mxCell id="a_tls_icon" parent="a_tls" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="14" width="10.998591999999999" x="147.98105599999997" y="5" as="geometry" />
+        </mxCell>
+        <mxCell id="c_be" parent="docker" style="shape=cube;size=10;direction=south;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=8;spacingTop=12;spacingRight=14;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;container=1;collapsible=0;" value="«container»&lt;br&gt;&lt;b&gt;backend&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;{gunicorn :8000, 2 procesy}&lt;/font&gt;" vertex="1">
+          <mxGeometry height="212" width="189.97567999999998" x="218.97196799999998" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="a_be" parent="c_be" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=18;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="«artifact»&lt;br&gt;&lt;b&gt;backend&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Django, DRF&lt;/font&gt;" vertex="1">
+          <mxGeometry height="50" width="163.97900799999996" x="9.998719999999999" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="a_be_icon" parent="a_be" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="14" width="10.998591999999999" x="147.98105599999997" y="5" as="geometry" />
+        </mxCell>
+        <mxCell id="c_wseg" parent="docker" style="shape=cube;size=10;direction=south;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=8;spacingTop=12;spacingRight=14;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;container=1;collapsible=0;" value="«container»&lt;br&gt;&lt;b&gt;worker-segmentation&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;{kolejka: segmentation, GPU: 1}&lt;/font&gt;" vertex="1">
+          <mxGeometry height="212" width="189.97567999999998" x="421.94598399999995" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="a_wseg" parent="c_wseg" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=18;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="«artifact»&lt;br&gt;&lt;b&gt;worker-segmentation&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Celery, nnU-Net&lt;/font&gt;" vertex="1">
+          <mxGeometry height="50" width="163.97900799999996" x="9.998719999999999" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="a_wseg_icon" parent="a_wseg" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="14" width="10.998591999999999" x="147.98105599999997" y="5" as="geometry" />
+        </mxCell>
+        <mxCell id="c_wconv" parent="docker" style="shape=cube;size=10;direction=south;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=8;spacingTop=12;spacingRight=14;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;container=1;collapsible=0;" value="«container»&lt;br&gt;&lt;b&gt;worker-segmentation-convert&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;{kolejka: segmentation-convert, CPU}&lt;/font&gt;" vertex="1">
+          <mxGeometry height="212" width="189.97567999999998" x="624.92" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="a_wconv" parent="c_wconv" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=18;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="«artifact»&lt;br&gt;&lt;b&gt;worker-segmentation&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;ten sam obraz&lt;/font&gt;" vertex="1">
+          <mxGeometry height="50" width="163.97900799999996" x="9.998719999999999" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="a_wconv_icon" parent="a_wconv" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="14" width="10.998591999999999" x="147.98105599999997" y="5" as="geometry" />
+        </mxCell>
+        <mxCell id="c_wtr" parent="docker" style="shape=cube;size=10;direction=south;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=8;spacingTop=12;spacingRight=14;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;container=1;collapsible=0;" value="«container»&lt;br&gt;&lt;b&gt;worker-training&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;{kolejka: training, GPU: 1, shm: 8 GB}&lt;/font&gt;" vertex="1">
+          <mxGeometry height="212" width="189.97567999999998" x="827.8940159999999" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="a_wtr" parent="c_wtr" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=18;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="«artifact»&lt;br&gt;&lt;b&gt;worker-training&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Celery, nnU-Net&lt;/font&gt;" vertex="1">
+          <mxGeometry height="50" width="163.97900799999996" x="9.998719999999999" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="a_wtr_icon" parent="a_wtr" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="14" width="10.998591999999999" x="147.98105599999997" y="5" as="geometry" />
+        </mxCell>
+        <mxCell id="c_wext" parent="docker" style="shape=cube;size=10;direction=south;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=8;spacingTop=12;spacingRight=14;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;container=1;collapsible=0;" value="«container»&lt;br&gt;&lt;b&gt;worker-extraction&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;{kolejka: extraction, CPU}&lt;/font&gt;" vertex="1">
+          <mxGeometry height="212" width="189.97567999999998" x="1030.8680319999999" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="a_wext" parent="c_wext" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=18;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="«artifact»&lt;br&gt;&lt;b&gt;worker-extraction&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Celery, PaddleOCR&lt;/font&gt;" vertex="1">
+          <mxGeometry height="50" width="163.97900799999996" x="9.998719999999999" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="a_wext_icon" parent="a_wext" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="14" width="10.998591999999999" x="147.98105599999997" y="5" as="geometry" />
+        </mxCell>
+        <mxCell id="v_paddle" parent="c_wext" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=18;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="«volume»&lt;br&gt;&lt;b&gt;paddlex-models&lt;/b&gt;" vertex="1">
+          <mxGeometry height="50" width="163.97900799999996" x="9.998719999999999" y="148" as="geometry" />
+        </mxCell>
+        <mxCell id="v_paddle_icon" parent="v_paddle" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="14" width="10.998591999999999" x="147.98105599999997" y="5" as="geometry" />
+        </mxCell>
+        <mxCell id="net" parent="docker" style="shape=cube;size=10;direction=south;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=8;spacingTop=12;spacingRight=14;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;container=1;collapsible=0;" value="«network»&lt;br&gt;&lt;b&gt;default&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;{internal: true, bez wyjścia poza środowisko Dockera}&lt;/font&gt;" vertex="1">
+          <mxGeometry height="70" width="845.8710000000001" x="160" y="320" as="geometry" />
+        </mxCell>
+        <mxCell id="netllm" parent="docker" style="shape=cube;size=10;direction=south;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=8;spacingTop=12;spacingRight=14;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;container=1;collapsible=0;" value="«network»&lt;br&gt;&lt;b&gt;llm&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;{internal: true, bez internetu}&lt;/font&gt;" vertex="1">
+          <mxGeometry height="64" width="189.97567999999998" x="1030.8680319999999" y="416" as="geometry" />
+        </mxCell>
+        <mxCell id="c_pg" parent="docker" style="shape=cube;size=10;direction=south;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=8;spacingTop=12;spacingRight=14;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;container=1;collapsible=0;" value="«container»&lt;br&gt;&lt;b&gt;postgres&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;{:5432}&lt;/font&gt;" vertex="1">
+          <mxGeometry height="212" width="189.97567999999998" x="15.997951999999998" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="a_pg" parent="c_pg" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=18;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="«artifact»&lt;br&gt;&lt;b&gt;postgres:16&lt;/b&gt;" vertex="1">
+          <mxGeometry height="50" width="163.97900799999996" x="9.998719999999999" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="a_pg_icon" parent="a_pg" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="14" width="10.998591999999999" x="147.98105599999997" y="5" as="geometry" />
+        </mxCell>
+        <mxCell id="v_pg" parent="c_pg" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=18;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="«volume»&lt;br&gt;&lt;b&gt;pgdata&lt;/b&gt;" vertex="1">
+          <mxGeometry height="50" width="163.97900799999996" x="9.998719999999999" y="148" as="geometry" />
+        </mxCell>
+        <mxCell id="v_pg_icon" parent="v_pg" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="14" width="10.998591999999999" x="147.98105599999997" y="5" as="geometry" />
+        </mxCell>
+        <mxCell id="c_redis" parent="docker" style="shape=cube;size=10;direction=south;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=8;spacingTop=12;spacingRight=14;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;container=1;collapsible=0;" value="«container»&lt;br&gt;&lt;b&gt;redis&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;{:6379; db0: broker Celery, db1: cache}&lt;/font&gt;" vertex="1">
+          <mxGeometry height="212" width="189.97567999999998" x="218.97196799999998" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="a_redis" parent="c_redis" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=18;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="«artifact»&lt;br&gt;&lt;b&gt;redis:7&lt;/b&gt;" vertex="1">
+          <mxGeometry height="50" width="163.97900799999996" x="9.998719999999999" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="a_redis_icon" parent="a_redis" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="14" width="10.998591999999999" x="147.98105599999997" y="5" as="geometry" />
+        </mxCell>
+        <mxCell id="c_minio" parent="docker" style="shape=cube;size=10;direction=south;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=8;spacingTop=12;spacingRight=14;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;container=1;collapsible=0;" value="«container»&lt;br&gt;&lt;b&gt;minio&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;{:9000 (S3)}&lt;/font&gt;" vertex="1">
+          <mxGeometry height="212" width="189.97567999999998" x="421.94598399999995" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="a_minio" parent="c_minio" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=18;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="«artifact»&lt;br&gt;&lt;b&gt;pgsty/silo&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;MinIO&lt;/font&gt;" vertex="1">
+          <mxGeometry height="50" width="163.97900799999996" x="9.998719999999999" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="a_minio_icon" parent="a_minio" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="14" width="10.998591999999999" x="147.98105599999997" y="5" as="geometry" />
+        </mxCell>
+        <mxCell id="v_minio" parent="c_minio" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=18;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="«volume»&lt;br&gt;&lt;b&gt;minio-data&lt;/b&gt;" vertex="1">
+          <mxGeometry height="50" width="163.97900799999996" x="9.998719999999999" y="148" as="geometry" />
+        </mxCell>
+        <mxCell id="v_minio_icon" parent="v_minio" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="14" width="10.998591999999999" x="147.98105599999997" y="5" as="geometry" />
+        </mxCell>
+        <mxCell id="c_orthanc" parent="docker" style="shape=cube;size=10;direction=south;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=8;spacingTop=12;spacingRight=14;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;container=1;collapsible=0;" value="«container»&lt;br&gt;&lt;b&gt;orthanc&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;{:8042 (REST, DICOMweb)}&lt;/font&gt;" vertex="1">
+          <mxGeometry height="212" width="189.97567999999998" x="624.92" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="a_orthanc" parent="c_orthanc" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=18;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="«artifact»&lt;br&gt;&lt;b&gt;orthanc:26.9.1&lt;/b&gt;" vertex="1">
+          <mxGeometry height="50" width="163.97900799999996" x="9.998719999999999" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="a_orthanc_icon" parent="a_orthanc" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="14" width="10.998591999999999" x="147.98105599999997" y="5" as="geometry" />
+        </mxCell>
+        <mxCell id="v_orthanc" parent="c_orthanc" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=18;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="«volume»&lt;br&gt;&lt;b&gt;orthanc-db&lt;/b&gt;" vertex="1">
+          <mxGeometry height="50" width="163.97900799999996" x="9.998719999999999" y="148" as="geometry" />
+        </mxCell>
+        <mxCell id="v_orthanc_icon" parent="v_orthanc" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="14" width="10.998591999999999" x="147.98105599999997" y="5" as="geometry" />
+        </mxCell>
+        <mxCell id="c_llm" parent="docker" style="shape=cube;size=10;direction=south;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=8;spacingTop=12;spacingRight=14;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;container=1;collapsible=0;" value="«container»&lt;br&gt;&lt;b&gt;llm-server&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;{:8080, GPU: 1, profil llm}&lt;/font&gt;" vertex="1">
+          <mxGeometry height="212" width="189.97567999999998" x="1030.8680319999999" y="504" as="geometry" />
+        </mxCell>
+        <mxCell id="a_llm" parent="c_llm" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=18;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="«artifact»&lt;br&gt;&lt;b&gt;llama.cpp&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;server-cuda&lt;/font&gt;" vertex="1">
+          <mxGeometry height="50" width="163.97900799999996" x="9.998719999999999" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="a_llm_icon" parent="a_llm" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="14" width="10.998591999999999" x="147.98105599999997" y="5" as="geometry" />
+        </mxCell>
+        <mxCell id="v_llm" parent="c_llm" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=18;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="«volume»&lt;br&gt;&lt;b&gt;llm-models&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;model GGUF&lt;/font&gt;" vertex="1">
+          <mxGeometry height="50" width="163.97900799999996" x="9.998719999999999" y="148" as="geometry" />
+        </mxCell>
+        <mxCell id="v_llm_icon" parent="v_llm" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" value="" vertex="1">
+          <mxGeometry height="14" width="10.998591999999999" x="147.98105599999997" y="5" as="geometry" />
+        </mxCell>
+        <mxCell id="gpu" parent="srv" style="shape=cube;size=10;direction=south;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=8;spacingTop=12;spacingRight=14;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;container=1;collapsible=0;" value="«device»&lt;br&gt;&lt;b&gt;GPU NVIDIA&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;{CUDA}&lt;/font&gt;" vertex="1">
+          <mxGeometry height="96" width="302.3255813953488" x="36.27906976744186" y="836" as="geometry" />
+        </mxCell>
+        <mxCell id="note_prod" parent="srv" style="shape=note;whiteSpace=wrap;html=1;size=14;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;spacingRight=8;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="&lt;b&gt;Publikacja na hoście:&lt;/b&gt; tylko gateway: 443 (HTTPS) oraz 80, przekierowujący na HTTPS; tylko on należy do sieci &lt;i&gt;public&lt;/i&gt;. Pozostałe usługi są dostępne tylko w sieciach Dockera (kto z kim się łączy, pokazuje diagram komponentów); port DICOM Orthanc (4242) nie jest publikowany, badania trafiają do systemu jako import ZIP.&lt;br&gt;&lt;b&gt;Profile Compose:&lt;/b&gt; workery w profilu &lt;i&gt;ml&lt;/i&gt;, serwer LLM w profilu &lt;i&gt;llm&lt;/i&gt;." vertex="1">
+          <mxGeometry height="126" width="433.3333333333333" x="372.8682170542636" y="826" as="geometry" />
+        </mxCell>
+        <mxCell id="note_gpu" parent="srv" style="shape=note;whiteSpace=wrap;html=1;size=14;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;spacingRight=8;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="&lt;b&gt;Przydział GPU:&lt;/b&gt; przy jednej karcie zadania treningu nie biegną równolegle z segmentacją, a trening wymaga wolnej pamięci karty (RETRAIN_MIN_GPU_MB). Przy kilku kartach każda kolejka dostaje własną kartę (CUDA_VISIBLE_DEVICES)." vertex="1">
+          <mxGeometry height="126" width="453.48837209302326" x="826.3565891472869" y="826" as="geometry" />
+        </mxCell>
+        <mxCell id="note_init" parent="srv" style="shape=note;whiteSpace=wrap;html=1;size=14;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;spacingRight=8;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="&lt;b&gt;Kontenery jednorazowe przy starcie:&lt;/b&gt; minio-init (tworzy kubełki), llm-model (pobiera plik GGUF z MinIO do wolumenu llm-models). Frontend jest wbudowany w obraz gateway; kontener z serwerem Vite działa tylko w profilu deweloperskim." vertex="1">
+          <mxGeometry height="96" width="769.922480620155" x="36.27906976744186" y="966" as="geometry" />
+        </mxCell>
+        <mxCell id="p_https" edge="1" parent="1" source="browser" style="endArrow=none;html=1;rounded=0;fontSize=11;edgeStyle=orthogonalEdgeStyle;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;exitDx=-5;exitDy=0;entryX=0.416;entryY=1.003;entryDx=0;entryDy=0;entryPerimeter=0;exitPerimeter=0;" target="c_gw" value="&lt;font style=&quot;font-size: 10px;&quot;&gt;HTTPS :443&lt;/font&gt;">
+          <mxGeometry relative="1" x="-0.286" y="10" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="244" y="260" />
+              <mxPoint x="345.4" y="260" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n_c_gw" edge="1" parent="1" source="c_gw" style="endArrow=none;html=1;rounded=0;strokeColor=#333333;fontSize=11;edgeStyle=orthogonalEdgeStyle;labelBackgroundColor=#FFFFFF;exitDx=0;exitDy=0;entryDx=0;entryDy=0;entryPerimeter=0;exitPerimeter=0;exitX=1;exitY=0.137;entryX=0;entryY=0.976;" target="net" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n_c_be" edge="1" parent="1" source="c_be" style="endArrow=none;html=1;rounded=0;strokeColor=#333333;fontSize=11;edgeStyle=orthogonalEdgeStyle;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=5;entryX=-0.006;entryDx=0;entryDy=0;entryPerimeter=0;exitPerimeter=0;entryY=0.8238;" target="net" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n_c_wseg" edge="1" parent="1" source="c_wseg" style="endArrow=none;html=1;rounded=0;strokeColor=#333333;fontSize=11;edgeStyle=orthogonalEdgeStyle;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.487;exitDx=0;exitDy=0;exitPerimeter=0;entryX=-0.023;entryDx=0;entryDy=0;entryPerimeter=0;entryY=0.5746;" target="net" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n_c_wconv" edge="1" parent="1" source="c_wconv" style="endArrow=none;html=1;rounded=0;strokeColor=#333333;fontSize=11;edgeStyle=orthogonalEdgeStyle;labelBackgroundColor=#FFFFFF;exitX=1.005;exitY=0.497;exitDx=0;exitDy=0;entryX=0.019;entryDx=0;entryDy=0;entryPerimeter=0;exitPerimeter=0;entryY=0.3382;" target="net" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n_c_wtr" edge="1" parent="1" source="c_wtr" style="endArrow=none;html=1;rounded=0;strokeColor=#333333;fontSize=11;edgeStyle=orthogonalEdgeStyle;labelBackgroundColor=#FFFFFF;exitX=0.998;exitY=0.485;exitDx=0;exitDy=0;entryX=-0.006;entryDx=0;entryDy=0;entryPerimeter=0;exitPerimeter=0;entryY=0.0948;" target="net" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n_c_wext" edge="1" parent="1" source="c_wext" style="endArrow=none;html=1;rounded=0;strokeColor=#333333;fontSize=11;edgeStyle=orthogonalEdgeStyle;labelBackgroundColor=#FFFFFF;exitX=1.002;exitY=0.586;exitDx=0;exitDy=0;entryX=0.25;entryDx=0;entryDy=0;exitPerimeter=0;entryPerimeter=0;entryY=-0.0012;" target="net" value="">
+          <mxGeometry relative="1" x="-0.122" as="geometry" />
+        </mxCell>
+        <mxCell id="n_c_wext_llm" edge="1" parent="1" source="c_wext" style="endArrow=none;html=1;rounded=0;strokeColor=#333333;fontSize=11;edgeStyle=orthogonalEdgeStyle;labelBackgroundColor=#FFFFFF;exitX=0.999;exitY=0.576;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=-5;exitPerimeter=0;entryPerimeter=0;" target="netllm" value="">
+          <mxGeometry relative="1" x="-0.2473" as="geometry">
+            <Array as="points">
+              <mxPoint x="1440" y="381.8" />
+              <mxPoint x="1440" y="516" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n_c_pg" edge="1" parent="1" source="c_pg" style="endArrow=none;html=1;rounded=0;strokeColor=#333333;fontSize=11;edgeStyle=orthogonalEdgeStyle;labelBackgroundColor=#FFFFFF;entryDx=0;entryDy=0;exitX=0;exitY=0.137;entryX=1;entryY=0.976;exitPerimeter=0;entryPerimeter=0;" target="net" value="">
+          <mxGeometry relative="1" x="0.6676" as="geometry" />
+        </mxCell>
+        <mxCell id="n_c_redis" edge="1" parent="1" source="c_redis" style="endArrow=none;html=1;rounded=0;strokeColor=#333333;fontSize=11;edgeStyle=orthogonalEdgeStyle;labelBackgroundColor=#FFFFFF;exitX=-0.008;exitY=0.445;exitDx=0;exitDy=0;entryX=1.002;entryDx=0;entryDy=0;entryPerimeter=0;exitPerimeter=0;entryY=0.8063;" target="net" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n_c_minio" edge="1" parent="1" source="c_minio" style="endArrow=none;html=1;rounded=0;strokeColor=#333333;fontSize=11;edgeStyle=orthogonalEdgeStyle;labelBackgroundColor=#FFFFFF;exitX=0.007;exitY=0.522;exitDx=0;exitDy=0;entryX=0.978;entryDx=0;entryDy=0;entryPerimeter=0;exitPerimeter=0;entryY=0.584;" target="net" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n_c_orthanc" edge="1" parent="1" source="c_orthanc" style="endArrow=none;html=1;rounded=0;strokeColor=#333333;fontSize=11;edgeStyle=orthogonalEdgeStyle;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=-5;entryX=0.993;entryDx=0;entryDy=0;entryPerimeter=0;exitPerimeter=0;entryY=0.3312;" target="net" value="">
+          <mxGeometry relative="1" x="0.8248" as="geometry" />
+        </mxCell>
+        <mxCell id="n_c_llm" edge="1" parent="1" source="c_llm" style="endArrow=none;html=1;rounded=0;strokeColor=#333333;fontSize=11;edgeStyle=orthogonalEdgeStyle;labelBackgroundColor=#FFFFFF;" target="netllm" value="">
+          <mxGeometry relative="1" x="0.5951" as="geometry" />
+        </mxCell>
+        <mxCell id="p_gpu" edge="1" parent="1" source="gpu" style="endArrow=none;html=1;rounded=0;strokeColor=#333333;fontSize=11;edgeStyle=orthogonalEdgeStyle;labelBackgroundColor=#FFFFFF;exitX=0.002;exitY=0.323;exitDx=0;exitDy=0;entryX=1.004;entryY=0.825;entryDx=0;entryDy=0;entryPerimeter=0;exitPerimeter=0;" target="docker" value="NVIDIA Container Toolkit">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      <mxCell id="netpub" parent="docker" style="shape=cube;size=10;direction=south;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=8;spacingTop=12;spacingRight=14;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;container=1;collapsible=0;" value="«network»&lt;br&gt;&lt;b&gt;public&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;{bridge}&lt;/font&gt;" vertex="1">
+          <mxGeometry height="70" width="134" x="15.998" y="320" as="geometry" />
+        </mxCell>
+        <mxCell id="n_c_gw_pub" edge="1" parent="1" source="c_gw" style="endArrow=none;html=1;rounded=0;strokeColor=#333333;fontSize=11;edgeStyle=orthogonalEdgeStyle;labelBackgroundColor=#FFFFFF;exitDx=0;exitDy=0;entryDx=0;entryDy=0;entryPerimeter=0;exitPerimeter=0;exitX=1;exitY=0.647;entryX=0;entryY=0.5;" target="netpub" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
