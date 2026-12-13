@@ -134,7 +134,7 @@
 \begin{document}
 
 % ----------------------------------------------------------------
-% STRONA TYTUŁOWA -- dane osobowe i opiekuna należy uzupełnić
+% STRONA TYTUŁOWA
 % ----------------------------------------------------------------
 \begin{titlepage}
   \centering
@@ -395,7 +395,7 @@ Orthanc & Serwer DICOM używany jako archiwum robocze obrazów i DICOM SEG. \\
 Postprocessing & Reguły w kodzie stosowane do odpowiedzi modelu językowego, które sprawdzają ją i poprawiają powtarzalne błędy. \\
 Precision, recall, F1 & Precyzja (jaka część wskazań modelu jest poprawna), czułość (jaka część oczekiwanych elementów została znaleziona) i ich średnia harmoniczna. \\
 Preprocessing & Przygotowanie danych wejściowych modelu: konwersja DICOM do NIfTI, kolejność kanałów (faz), normalizacja; musi być identyczny w treningu i inferencji (Q2). \\
-Promocja & Ustawienie wersji kandydującej jako produkcyjnej na podstawie decyzji administratora. \\
+Promocja & Ustawienie nowej lub kandydującej wersji jako produkcyjnej na podstawie decyzji administratora. \\
 Prompt & Instrukcja przekazywana modelowi językowemu razem z tekstem do przetworzenia. \\
 Rejestr modeli & Spis wersji modułów z ich statusami, metrykami i okresami użycia, prowadzony w bazie danych aplikacji. \\
 Rollback & Przywrócenie poprzedniej wersji modelu przez zmianę wskazania wersji w użyciu. \\
@@ -403,7 +403,7 @@ Segmentacja & Wyznaczenie w obrazie obszaru zajmowanego przez zmianę; wynikiem 
 Subtrakcja & Różnica obrazu po podaniu kontrastu i obrazu przed jego podaniem; uwidacznia obszary, które uległy wzmocnieniu. \\
 Szpitalny zbiór testowy & Zweryfikowane badania szpitala wydzielone na stałe do oceny modeli; nigdy nie są używane w treningu. \\
 Wersja produkcyjna & Wersja modelu aktywna w systemie (status \code{production} w rejestrze wersji w bazie danych); w danej chwili dla każdego modułu jest co najwyżej jedna. \\
-Wersja kandydująca & Wersja, która przeszła bramkę jakości, została zaproponowana i czeka na decyzję administratora (status \code{candidate}). \\
+Wersja kandydująca & Wersja zgłoszona do wdrożenia, która czeka na decyzję administratora (status \code{candidate}). \\
 Woksel & Najmniejszy element obrazu trójwymiarowego, odpowiednik piksela w obrazie płaskim. \\
 Worker & Osobny proces wykonujący w tle zadania pobrane z kolejki, np.\ segmentację lub ekstrakcję. \\
 Złoty standard & Zbiór opisów z ręcznie przygotowanymi poprawnymi wynikami, na którym ocenia się moduł ekstrakcji. \\
@@ -420,7 +420,7 @@ Rozdział przedstawia podstawy, na których oparto projekt: sposób obrazowania 
 
 Podstawą badania MRI piersi jest protokół dynamiczny (DCE): tę samą objętość obrazuje się przed podaniem środka kontrastowego (faza \emph{pre}) oraz kilkakrotnie po jego podaniu (fazy \emph{post}) \cite{mann2019}. Zmiany złośliwe zwykle wzmacniają się szybko i silnie, a w kolejnych fazach ich sygnał często się wypłukuje. Dlatego przebieg wzmocnienia w czasie pomaga odróżnić je od zmian łagodnych \cite{kuhl1999}. Wzmocnienie najlepiej widać na obrazie subtrakcyjnym, czyli różnicy fazy po kontraście i fazy przed kontrastem.
 
-Z budowy takiego badania wynikają wymagania wobec automatycznej analizy. Każdą serię trzeba przypisać do właściwej fazy, ponieważ model otrzymuje fazy jako osobne kanały wejściowe. Trzeba też zachować geometrię obrazów (pozycję, orientację i rozdzielczość), aby maska i obliczone z niej wymiary odpowiadały rzeczywistemu położeniu i wielkości zmiany. Z tych powodów architektura MARII oddziela przechowywanie obrazów DICOM od przetwarzania wolumetrycznego, a badanie, w którym brakuje wymaganej fazy albo kilka serii pasuje do jednej fazy, jest odrzucane już przy przyjęciu.
+Z budowy takiego badania wynikają wymagania wobec automatycznej analizy. Każdą serię trzeba przypisać do właściwej fazy, ponieważ model otrzymuje fazy jako osobne kanały wejściowe. Trzeba też zachować geometrię obrazów (pozycję, orientację i rozdzielczość), aby maska i obliczone z niej wymiary odpowiadały rzeczywistemu położeniu i wielkości zmiany. Z tych powodów architektura MARII oddziela przechowywanie obrazów DICOM od przetwarzania wolumetrycznego, a segmentacja badania, w którym brakuje wymaganej fazy albo kilka serii pasuje do jednej fazy, kończy się błędem z podaniem przyczyny (sekcja~\ref{sec:impl-fazy}).
 
 Model segmentacji MARII korzysta z trzech faz: przed kontrastem oraz dwóch pierwszych po kontraście. Te same trzy fazy radiolog może obejrzeć w przeglądarce, a także serię subtrakcyjną, jeżeli jest w badaniu. System nie analizuje krzywych wzmocnienia.
 
@@ -503,7 +503,7 @@ Płaszczyzny widoku & 2 płaszczyzny; siatka 2$\times$2 z 3D; trzy równe; głó
 Wersja Cornerstone3D & 2.x (martwa); 3.x; 4.x; 5.x (młoda) & 4.22.13 & dojrzała, bez przepisywania metadanych (ADR 0002) \\
 Odczyt maski w przeglądarce & DICOM SEG (adapters); własny parser SEG; NIfTI przez API & DICOM SEG przez adaptery Cornerstone3D & jedna reprezentacja, jedna droga dostępu, jedno miejsce z geometrią (ADR 0003) \\
 Zapis poprawki maski & SEG do API i konwersja w workerze; NIfTI z przeglądarki; łatka zmian; SEG prosto do Orthanca & SEG do API, konwersja SEG $\to$ NIfTI w workerze & transakcja, audyt, walidacja, brak logiki geometrii w przeglądarce (ADR 0004) \\
-Rejestr wersji modelu & wagi w MinIO i wersja w bazie; MLflow z aliasami; folder na dysku & wagi w MinIO, wersja w bazie (propozycja) & jedno źródło prawdy o wersji w użyciu (ADR 0005) \\
+Rejestr wersji modelu & wagi w MinIO i wersja w bazie; MLflow z aliasami; folder na dysku & wagi w MinIO, wersja w bazie & jedno źródło prawdy o wersji w użyciu (ADR 0005) \\
 Model językowy do ekstrakcji & Bielik 4.5B; Qwen3-4B; Gemma 3 4B & Qwen3-4B (zapasowy: Bielik) & dokładność pól, wierność cytatów, szybkość (sekcja~\ref{sec:badania-ekstrakcji}) \\
 Naprawa błędów modelu & reguły w prompcie; reguły w kodzie po modelu & reguły w kodzie & reguły w prompcie nie zmieniły błędów \\
 \end{longtable}
@@ -1102,8 +1102,8 @@ Q6 & Czas do wyniku & Po dodaniu kompletnego badania przetwarzanie kolejnych eta
   \item Q3: zero utraconych zatwierdzonych wyników i zero duplikatów po
   ponowieniu; wykrycie zawieszonego etapu w czasie do pięciu minut.
   \item Q4: promocja wyłącznie wersji, która przeszła bramkę i została
-  zatwierdzona przez administratora; możliwość przywrócenia poprzedniego
-  aliasu produkcyjnego.
+  zatwierdzona przez administratora; możliwość przywrócenia poprzedniej
+  wersji produkcyjnej.
   \item Q5: komplet informacji o pochodzeniu dla wszystkich wyników i wersji
   modeli oraz rejestrowanie istotnych operacji wykonywanych przez
   użytkowników, w szczególności zmian danych, logowań, zarządzania kontami
@@ -1858,16 +1858,15 @@ poprawkach lekarzy, natomiast szpitalny zbiór testowy pozostaje w pełni
 odseparowany od danych uczących.
 
 \subsection{Ewaluacja i bramka jakości}
-Dla segmentacji przewidziano metryki Dice, IoU i HD95. Ewaluacja powinna
-obejmować wynik zbiorczy oraz analizę per badanie. Kandydat może zostać
-przedstawiony do promocji tylko po spełnieniu kryteriów bramki jakości.
-Zgodnie z założeniami architektonicznymi nowa wersja powinna poprawiać
-wynik na danych szpitalnych, nie pogarszać istotnie wyniku na MAMA-MIA
-i nie powodować drastycznych regresji na pojedynczych przypadkach.
+Dla segmentacji wyznaczane są metryki Dice, IoU i HD95, zarówno zbiorczo, jak i dla
+poszczególnych badań. Nowa wersja może zostać wdrożona tylko po spełnieniu bramki jakości:
+jej średni Dice nie może być niższy od wersji bazowej o więcej niż ustalony margines ani na
+zbiorze testowym MAMA-MIA, ani na szpitalnym zbiorze testowym, a żadne badanie testowe nie
+może stracić zbyt wiele (sekcja~\ref{sec:impl-rozwiazania}).
 
-Dla ekstrakcji danych z opisu przewidziano metryki precision, recall i F1
-dla poszczególnych pól. Jako możliwy kierunek rozwoju wskazano
-wykorzystanie zatwierdzonych korekt jako przykładów few-shot.
+Dla ekstrakcji danych z opisu wyznaczane są precision, recall i F1 dla poszczególnych pól
+oraz zgodność całego formularza ze wzorcem. Zweryfikowane opisy mogą służyć jako przykłady
+few-shot w nowych wersjach modułu ekstrakcji.
 
 \subsection{Rejestr modeli}
 Rejestr wersji modeli jest prowadzony w bazie danych aplikacji
@@ -2494,10 +2493,47 @@ Kontrolowana zmiana modelu & Ogranicza ryzyko niekontrolowanego zastępowania mo
 % ==========================================================================
 \chapter{Implementacja}\label{ch:impl}
 % ==========================================================================
-\TODO{Trzeba poprawić to za bardzo się skupia na tym że działa jak dziennik, za mało skupia się na rozwiązaniach nie trywialnych }
-\section{Zakres zaimplementowanych funkcji}
+Rozdział opisuje, jak zrealizowano projekt z rozdziału~7: strukturę kodu, stan realizacji
+funkcji oraz rozwiązania, które wymagały nietrywialnych decyzji. Opis odpowiada kodowi
+w gałęzi głównej repozytorium z 13 grudnia 2026 roku. Uzasadnienia najważniejszych decyzji
+wraz z odrzuconymi możliwościami zawierają dokumenty ADR~0001--0009 w katalogu
+\code{docs/adr}.
 
-\begin{longtable}{L{3.7cm}L{2.3cm}L{8.7cm}}
+\section{Struktura kodu}\label{sec:impl-kod}
+Kod znajduje się w jednym repozytorium (tabela~\ref{tab:impl-kod}). Każda część ma własne
+testy automatyczne, uruchamiane w CI przy zmianach w jej katalogu
+(sekcja~\ref{sec:testy}).
+
+\begin{longtable}{L{4.6cm}L{7.9cm}L{2.0cm}}
+\caption{Struktura repozytorium}\label{tab:impl-kod}\\
+\toprule
+\textbf{Katalog} & \textbf{Zawartość} & \textbf{Funkcje testowe}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Katalog} & \textbf{Zawartość} & \textbf{Funkcje testowe}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\code{backend/} & Aplikacja Django: moduły opisane w sekcji~\ref{sec:backend-moduly}. & 545\\
+\code{workers/segmentation/} & Konwersja DICOM do NIfTI, inferencja nnU-Net, niepewność, pomiary, zapis i odczyt DICOM SEG. & 51\\
+\code{workers/extraction/} & OCR, model językowy, reguły po modelu, kontrola z tekstem źródłowym, niepewność; skrypty eksperymentów i oceny. & 202\\
+\code{workers/training/} & Eksport danych dotrenowania, fine-tuning, bramka jakości, publikacja wersji. & 145\\
+\code{frontend/} & Aplikacja webowa (sekcja~\ref{sec:frontend}). & 331\\
+\code{infra/} & Konfiguracja gatewaya, Orthanc, MinIO, serwera LLM i MLflow; kontrola sieci wdrożenia produkcyjnego. & --\\
+\code{docs/}, \code{notebook/} & Dokumenty ADR, opis bazy danych, bezpieczeństwa i testów, makiety, ta dokumentacja; notatniki z analizami danych. & --\\
+\end{longtable}
+
+Liczby w ostatniej kolumnie to funkcje testowe w kodzie; testy parametryzowane wykonują się
+wielokrotnie, więc uruchomień jest więcej.
+
+\section{Stan realizacji}\label{sec:impl-stan}
+Tabela~\ref{tab:stan-impl} przedstawia stan realizacji głównych funkcji. „Wdrożone” oznacza,
+że funkcja działa w aplikacji i jest objęta testami automatycznymi; nie oznacza oceny na
+danych szpitalnych.
+
+\begin{longtable}{L{3.9cm}L{2.8cm}L{7.9cm}}
 \caption{Stan implementacji głównych funkcji}\label{tab:stan-impl}\\
 \toprule
 \textbf{Funkcja} & \textbf{Stan} & \textbf{Uwagi} \\
@@ -2509,51 +2545,177 @@ Kontrolowana zmiana modelu & Ogranicza ryzyko niekontrolowanego zastępowania mo
 \endhead
 \bottomrule
 \endfoot
-Import badania (ZIP DICOM) i integracja z Orthanc & wdrożone & Walidacja serii i faz DCE; zapis do Orthanca. Nie ma automatycznego odbioru z zewnętrznego PACS ani wykrywania nowych badań (port DICOM 4242 jedynie przyjmuje obiekty). \\
-Obsługa opisów (skan, tekst, formularz ręczny) & wdrożone & Źródła \texttt{scan}, \texttt{text}, \texttt{manual}; wynik wygenerowany i zatwierdzony są przechowywane osobno. \\
-Segmentacja (nnU-Net) i zapis DICOM SEG & wdrożone & Konwersja DICOM $\to$ NIfTI, inferencja, niepewność, pomiary, maska jako SEG w Orthancu. \\
-Ekstrakcja danych z opisu (OCR + lokalny LLM) & wdrożone & Potok z regułami po modelu; wybrano Qwen3-4B (sekcja~\ref{sec:badania-ekstrakcji}). \\
-Przeglądarka MRI i edycja maski & wdrożone & Trzy płaszczyzny, narzędzia edycji (ADR 0001, 0002). \\
-Odczyt maski z DICOM SEG w przeglądarce & wdrożone & ADR 0003. \\
-Zapis poprawionej maski jako DICOM SEG & częściowo & ADR 0004 przyjęty; zapis z przeglądarki zależy od połączenia dwóch ścieżek zatwierdzania maski. \\
-Kolejka weryfikacji i role & wdrożone & Sortowanie wg niepewności, uprawnienia ról. \\
-Audyt zdarzeń & częściowo & Zatwierdzenia, usunięcia, decyzje o modelach, nieudane logowania i blokady kont; pełny audyt zarządzania kontami nie jest potwierdzony. \\
-Rejestr wersji modeli, promocja, rollback & częściowo & Cykl życia wersji i okresy użycia w bazie; podmiana modelu w workerze to ADR 0005 (proponowana). \\
-Dotrenowanie, ewaluacja, bramka jakości & zaślepka & Część treningowa pozostaje zaślepką; model bazowy przygotowywany offline. \\
-Statystyki i ekran modeli & wdrożone & Wersje, metryki, decyzje administratora. \\
+Import badania (ZIP DICOM) & wdrożone & Limity rozmiaru i liczby plików, odrzucenie badania, które już jest w systemie. Fazy DCE rozpoznaje worker segmentacji (sekcja~\ref{sec:impl-fazy}). \\
+Opisy: skan, tekst, formularz ręczny & wdrożone & Opis można dodać bez badania i przypisać później; wynik modelu i wynik zatwierdzony są przechowywane osobno. \\
+Segmentacja, pomiary i niepewność & wdrożone & Maska w MinIO i jako DICOM SEG w Orthanc. \\
+Ekstrakcja danych z opisu & wdrożone & OCR, lokalny model językowy (Qwen3-4B), reguły po modelu, kontrola z tekstem opisu. \\
+Przeglądarka i edycja maski & wdrożone & Trzy płaszczyzny, widok 3D, szkice w przeglądarce (ADR 0001--0003). \\
+Zapis poprawionej maski & wdrożone & DICOM SEG z przeglądarki, konwersja w workerze (ADR 0004). \\
+Kolejka weryfikacji, historia badań pacjentki & wdrożone & Kolejność według niepewności, porównanie wymiaru z maski i z opisu. \\
+Rejestr wersji modeli & wdrożone & Publikacja wag, promocja, odrzucenie, przywracanie (ADR 0005); wersje modułu ekstrakcji z przykładami few-shot. \\
+Dotrenowanie i bramka jakości & wdrożone & ADR 0006--0009; sprawdzone testami z atrapą nnU-Net, nie uruchomione jeszcze na poprawkach radiologów. \\
+Konta, role, dziennik zdarzeń, stan systemu & wdrożone & 26 rodzajów zdarzeń w dzienniku (sekcja~\ref{ch:sec}). \\
+Automatyczny odbiór badań z PACS & niezrealizowane & Poza zakresem (sekcja~\ref{sec:arch-logiczna}); w konfiguracji produkcyjnej port DICOM Orthanc nie jest wystawiony na zewnątrz. \\
+Nocne okno dotrenowania & niezrealizowane & Godzina okna jest w konfiguracji i na ekranie modeli, ale harmonogram zadań nie jest skonfigurowany; trening uruchamia użytkownik. \\
+Ponowienie segmentacji & niezrealizowane & Po błędzie badanie trzeba usunąć i dodać ponownie. \\
+Wykrywanie zawieszonych etapów & częściowo & Dotyczy tylko treningu (sygnał życia); zawieszona segmentacja lub ekstrakcja nie jest wykrywana (sekcja~\ref{sec:impl-niezawodnosc}). \\
 \end{longtable}
 
-Opis stanu uzupełniają trzy zastrzeżenia. Po pierwsze, obecność portu DICOM w Orthancu nie dowodzi działającej integracji z PACS. Po drugie, formularz ręczny pozwala uzupełnić ustrukturyzowane dane zmiany (kategoria BI-RADS i jej cechy), a nie wprowadzać dowolny opis od zera. Po trzecie, dopóki trening pozostaje zaślepką, proces dotrenowania, automatycznej ewaluacji i promocji kandydata nie jest przedstawiany jako w pełni działający.
+\section{Rozwiązania nietrywialne}\label{sec:impl-rozwiazania}
 
-\section{Rozwiązania nietrywialne}
+\subsection{Rozpoznawanie faz badania DCE}\label{sec:impl-fazy}
+Model segmentacji otrzymuje trzy fazy badania jako osobne kanały: przed kontrastem
+i dwie pierwsze po kontraście. Nazwy serii zależą od aparatu (np. \code{ax dyn pre},
+\code{Ph1/ax 3d dyn}, \code{Dynamic-3dfgre}), a jedna seria może zawierać jedną fazę albo
+wszystkie naraz. Dlatego worker nie korzysta z nazw serii, tylko z geometrii i czasu
+akwizycji:
+\begin{enumerate}
+  \item Odrzuca serie, które nie są pierwotnymi obrazami MR 3D: opisy, obiekty SEG, mapy
+  pochodne (np. subtrakcje) oraz serie 2D, takie jak dyfuzja i lokalizatory.
+  \item Dzieli każdą serię na fazy według liczby plików przypadających na jedną pozycję
+  warstwy i porządkuje je według czasu akwizycji.
+  \item Grupuje fazy o tej samej geometrii; grupa z co najmniej trzema fazami to akwizycja
+  dynamiczna, a jej kolejne fazy stają się kanałami \emph{pre}, \emph{post1}
+  i \emph{post2}.
+\end{enumerate}
+Gdy takich grup jest kilka, badanie jest niejednoznaczne, a gdy żadna nie ma trzech faz --
+niekompletne. W obu przypadkach segmentacja kończy się błędem z przyczyną widoczną na liście
+badań, zamiast zgadywać fazę. Kolejność kanałów jest stałą w kodzie, a wolumeny są
+obracane do układu osi danych treningowych MAMA-MIA, więc model w szpitalu dostaje dane
+w tej samej postaci co podczas treningu (Q2). Ten sam kod konwersji jest używany przy
+inferencji, eksporcie danych dotrenowania i ocenie w bramce jakości.
 
-\subsection{Ścieżka zapisu poprawionej maski}\label{sec:zapis-maski}
+\subsection{Wynik segmentacji}
+Worker segmentacji na początku każdego zadania odczytuje z rejestru wersję produkcyjną
+modelu, pobiera ją do lokalnej pamięci podręcznej i sprawdza sumy SHA-256 plików
+(sekcja~\ref{sec:impl-rejestr}). Ta wersja liczy całe badanie i zostaje zapisana w wyniku,
+więc wdrożenie innej wersji w trakcie zadania nie miesza wyników dwóch modeli.
 
-Poprawiona maska jest zapisywana jako DICOM SEG przez API i Orthanc, a worker odtwarza z niej NIfTI na siatce modelu (ADR~0004). Kolejność „najpierw Orthanc, potem baza” i zlecanie konwersji po zatwierdzeniu transakcji sprawiają, że poprawka lekarza nie ginie przy awarii, a zadanie można powtórzyć. Geometrię weryfikuje wyłącznie worker, więc logika układów współrzędnych jest w jednym miejscu.
+Z mapy prawdopodobieństwa worker wyznacza maskę, niepewność i pomiary. Niepewność to
+średnia entropia binarna wokseli, którym model przypisuje prawdopodobieństwo zmiany większe
+niż 0,05; wynik bez niepewności trafia na początek kolejki, aby nie został przeoczony.
+Pomiary obejmują objętość całej maski oraz objętość i wymiary największego spójnego obszaru,
+który reprezentuje zmianę: drobne fałszywe obszary w innych miejscach nie zawyżają wtedy
+wymiarów porównywanych z opisem. Niepusta maska jest zapisywana w MinIO jako NIfTI oraz
+w Orthanc jako DICOM SEG, z którego korzysta przeglądarka. Nowy przebieg segmentacji
+zastępuje niezweryfikowany wynik i usuwa jego pliki; wynik zweryfikowany jest pomijany.
 
-\subsection{Niezawodność przetwarzania}
+\subsection{Zapis poprawionej maski}\label{sec:zapis-maski}
+Przeglądarka edytuje maskę na siatce fazy \emph{pre}, czyli tej samej, na której model
+wyznaczył maskę (ADR~0003). Przy zatwierdzeniu poprawki tworzy plik DICOM SEG i wysyła go do
+API (sekcja~\ref{sec:frontend-maska}). Backend sprawdza tylko proste warunki: czy plik jest
+obiektem DICOM SEG, czy należy do tego badania i czy maska czeka na weryfikację. Następnie
+zapisuje plik w Orthanc, dopiero potem zmienia status w bazie i po zatwierdzeniu transakcji
+zleca konwersję (ADR~0004).
 
-Każda awaria Orthanca lub MinIO jest tłumaczona na nazwany błąd; status etapu zawiera powód, a wynik niezweryfikowany jest nadpisywany przy ponowieniu (jedno zadanie daje jeden wynik). Zadania asynchroniczne są zlecane dopiero po zatwierdzeniu transakcji. Okresowy strażnik etapów wykrywa zawieszone etapy w statusie \texttt{PROCESSING}.
+Geometrię sprawdza wyłącznie worker konwersji, więc obliczenia na układach współrzędnych
+są w jednym miejscu. Worker pobiera badanie i SEG z Orthanc, odtwarza maskę NIfTI na siatce
+modelu i liczy pomiary tym samym kodem co dla maski modelu. SEG odnoszący się do innej fazy
+lub innego badania jest odrzucany z powodem zapisanym w wyniku. Jeżeli radiolog cofnie
+zatwierdzenie w trakcie konwersji, worker wykrywa, że wynik nie wskazuje już tego pliku SEG,
+i nie zapisuje spóźnionej maski. Testy sprawdzają, że zapis SEG i powrót do NIfTI dają maskę
+identyczną z wejściową, także dla maski asymetrycznej i dwóch orientacji serii.
 
-\subsection{Reguły w kodzie zamiast w prompcie}
+\subsection{Ekstrakcja danych z opisu}
+Potok ekstrakcji składa się z wymiennych elementów: wykrywania orientacji strony i OCR
+(PaddleOCR) dla skanów, klienta serwera LLM oraz części, która buduje prompt, odczytuje
+odpowiedź i ją sprawdza. Wersja modułu ekstrakcji określa model językowy, ustawienia OCR,
+wersję promptu i przykłady few-shot; worker zapisuje w wyniku wersje użyte w danym odczycie.
+Zastosowano kilka rozwiązań:
+\begin{itemize}
+  \item \textbf{Odpowiedź według schematu.} Model odpowiada w formacie JSON zgodnym ze
+  schematem danych opisu (Pydantic). Odpowiedź, której nie da się odczytać, powoduje jedną
+  ponowną próbę, a druga nieudana kończy odczyt błędem.
+  \item \textbf{Reguły w kodzie zamiast w prompcie.} Badania wykazały, że małe modele nie
+  stosują się do dodatkowych reguł w prompcie, natomiast proste reguły w kodzie po modelu
+  usuwają te same błędy (sekcja~\ref{sec:badania-ekstrakcji}). Reguły (plik \code{postprocess.py} workera ekstrakcji) dopisują pominięte prawidłowe węzły
+  chłonne, przywracają dosłowne brzmienie cytatów i zostawiają puste pole, gdy opis nie
+  wspomina o cesze. Zostały zamrożone po opracowaniu na 12 prawdziwych opisach, aby nie
+  dopasowywać ich do tych samych danych.
+  \item \textbf{Kontrola z tekstem źródłowym.} Każda wartość ma cytat z opisu. Kod sprawdza,
+  czy cytat występuje w tekście (z tolerancją na błędy OCR), czy liczby i cechy wynikają
+  z cytatu i czy pola właściwe dla USG nie trafiły do obserwacji z mammografii. Naruszenia
+  stają się ostrzeżeniami przy polach formularza.
+  \item \textbf{Niepewność bez dodatkowego zapytania.} Niepewność łączy błąd odczytu,
+  ostrzeżenia z kontroli (z wagami zależnymi od ich wagi), niską pewność OCR i ponowną próbę
+  modelu wzorem $1-\prod(1-c_i)$, więc jeden silny sygnał wystarcza, by opis trafił wysoko
+  w kolejce. Wagi ustalono z góry, bez dopasowywania do 12 opisów wzorcowych.
+  \item \textbf{Lokalność danych.} Klient LLM wysyła tekst opisu tylko do hosta z listy
+  dozwolonych; inny adres kończy się błędem przed wysłaniem danych.
+\end{itemize}
 
-Badania nad ekstrakcją pokazały, że małe modele nie stosują się do dodatkowych reguł w prompcie, natomiast proste reguły w kodzie po modelu usuwają te same błędy (sekcja~\ref{sec:badania-ekstrakcji}). Dlatego konwencje (węzły chłonne dla każdej okolicy, \texttt{null} dla pól tak/nie, podmiana przekłamanego tekstu na fragment z OCR) są w \code{workers/extraction/structuring/postprocess.py}, a nie w prompcie.
+\subsection{Rejestr wersji i publikacja wag}\label{sec:impl-rejestr}
+Wersję modelu segmentacji publikuje jedno polecenie (ADR~0005). Sprawdza ono opis modelu
+(\code{model.json}, w tym kolejność kanałów), wgrywa do MinIO tylko pliki potrzebne do
+inferencji, a na końcu manifest z sumą SHA-256 i rozmiarem każdego pliku; dopiero potem
+tworzy wersję w rejestrze. Przerwane wgrywanie nie zostawia więc wersji uznanej za gotową,
+a plik o innej sumie niż w manifeście sprawia, że worker odmawia załadowania wersji. Nazwa
+wersji nie może się powtórzyć, więc opublikowanych wag nie da się nadpisać. Wdrożenie
+i przywrócenie wersji zmieniają tylko jej status i okresy użycia w jednej transakcji, a baza
+danych pozwala na najwyżej jedną wersję produkcyjną w module.
 
-\subsection{Publikacja wag modelu}
+\subsection{Dotrenowanie}
+Dotrenowanie realizują trzy decyzje: przebieg treningu jako osobny rekord (ADR~0006),
+wybór danych (ADR~0007) i sam fine-tuning (ADR~0008).
 
-Zgodnie z ADR~0005 wersja modelu jest publikowana jednym poleceniem z walidacją \code{model_spec}, a manifest sum SHA-256 wgrywany jako ostatni sprawia, że przerwana publikacja nie zostawia wersji uznanej za gotową. \emph{Ten mechanizm jest propozycją, nie wdrożeniem.}
+\textbf{Dane.} Przy uruchomieniu treningu backend w jednej transakcji przydziela role
+zweryfikowanym badaniom i zapisuje listę przypadków przebiegu. Rola zależy od pacjentki:
+badanie dostaje rolę innego badania tej samej pacjentki, a w przeciwnym razie trafia do
+szpitalnego zbioru testowego, gdy $\mathrm{sha256}(\mathrm{PatientID}) \bmod 100$ jest mniejsze
+od ustawionego odsetka (domyślnie 20). Identyfikator pacjentki jest odczytywany z Orthanc
+i nie trafia do bazy. Raz przydzielona rola się nie zmienia, a wyłączenie badania z treningu
+jest nieodwracalne, więc badanie testowe nigdy nie trafi do treningu. Przypadkami są maski
+zatwierdzone, także puste, które uczą model, czego nie zaznaczać. Licznik nowych poprawek
+pomija poprawki zużyte w udanym przebiegu, a nieudany lub zatrzymany przebieg ich nie zużywa.
 
-\subsection{Bezpieczeństwo}
+\textbf{Eksport.} Worker treningu przygotowuje każdy przypadek tym samym kodem konwersji co
+inferencja i sprawdza, czy serie i siatka zgadzają się z maską. Niezgodny przypadek jest
+wykluczany z powodem, a przebieg trwa dalej. Do danych szpitalnych dołączane są losowo
+wybrane przypadki treningowe MAMA-MIA (domyślnie jeden na przypadek szpitalny, co najmniej
+50), aby model nie zapomniał danych, na których powstał. Sumy kontrolne użytych plików
+zostają zapisane przy przebiegu.
 
-Szczegółowo opisano je w sekcji~\ref{ch:sec}: sesja HttpOnly, trzy warstwy ochrony przed zgadywaniem haseł, limity plików z ochroną przed „bombą ZIP”, dostęp do obrazów tylko do odczytu przez bramkę, filtr PESEL w logach, sieć wewnętrzna Dockera.
+\textbf{Trening.} Fine-tuning startuje od wag wersji produkcyjnej i jej planów nnU-Net:
+własny trener ładuje pełny zestaw wag bazy ze ścisłą zgodnością warstw i trenuje 50 epok
+z dziesięciokrotnie mniejszym współczynnikiem uczenia niż trening od zera. Trening działa
+w osobnym procesie, który najpierw sprawdza wolną pamięć GPU (domyślnie 6000~MB) i kończy
+się czytelnym błędem, zamiast przerwać się w połowie z braku pamięci. Zadanie Celery co 30~s
+odczytuje postęp i zapisuje go wraz z sygnałem życia, z którego ekran modeli wylicza
+pozostały czas; zatrzymanie treningu kończy proces. Wynik jest publikowany jak każda wersja
+(sekcja~\ref{sec:impl-rejestr}) i nie zastępuje modelu w użyciu.
 
-\section{MLOps i status treningu}
+\subsection{Bramka jakości}
+Po treningu, przed publikacją, osobny proces ocenia wersję bazową i nową tym samym kodem
+inferencji co worker segmentacji (ADR~0009). Zbiór bramki to oficjalne przypadki testowe
+MAMA-MIA bez przypadków użytych w treningu wersji bazowej; wynik bazy na nim jest liczony
+raz i zapisywany w rejestrze. Testowe badania szpitalne przebiegu są oceniane dla obu wersji
+za każdym razem. Nowa wersja musi spełnić trzy warunki:
+\begin{itemize}
+  \item średni Dice na zbiorze MAMA-MIA nie niższy niż bazy o więcej niż 0,01 (model nie
+  zapomina danych bazowych);
+  \item to samo na testowych badaniach szpitalnych;
+  \item żadne testowe badanie szpitalne nie traci więcej niż 0,1 Dice względem bazy.
+\end{itemize}
+Warunek, którego nie da się policzyć (np. brak badań testowych szpitala), nie blokuje
+wersji. Wersja niespełniająca bramki jest od razu odrzucana z listą niespełnionych warunków,
+a spełniająca czeka na decyzję administratora. Jeżeli zbiór bramki nie jest skonfigurowany,
+ocena jest pomijana z ostrzeżeniem w logu, a wersja trafia do rejestru bez wyniku bramki --
+instalacja szpitalna musi go więc przygotować przed pierwszym dotrenowaniem.
 
-Model bazowy segmentacji jest przygotowywany offline przez zespół na MAMA-MIA, a oficjalny podział train/test jest zamrożony; dane testowe nie mogą trafić do treningu. W materiałach repozytorium opisano modele danych, wersjonowanie modułów, metryki i decyzje administratora; część treningowa (zlecanie treningu, ewaluacja per badanie, bramka jakości) pozostaje zaślepką. Pełnej ścieżki dotrenowania i promocji nie należy więc prezentować jako działającej, dopóki nie zostanie potwierdzona uruchomieniem i testami aktualnego kodu. Rolę kandydata i wersji produkcyjnej wskazuje baza (ADR~0005), a nie aliasy MLflow.
+\subsection{Niezawodność przetwarzania}\label{sec:impl-niezawodnosc}
+Awarie Orthanc, MinIO i serwera LLM są zamieniane na nazwane błędy, a status etapu zawiera
+ich przyczynę. Zadania są zlecane po zatwierdzeniu transakcji i potwierdzane dopiero po
+wykonaniu, a worker zapisuje wynik tylko w rekordzie, który nadal jest w stanie
+przetwarzania, więc ponowione zadanie nie tworzy drugiego wyniku ani nie nadpisuje
+weryfikacji (sekcja~\ref{sec:backend-zadania}). Zatwierdzona poprawka jest zapisywana
+w Orthanc przed zmianą w bazie, dlatego awaria w trakcie zapisu nie powoduje utraty pracy
+radiologa.
 
-\section{Audyt i ślad operacji}
-
-Potwierdzone jest rejestrowanie: zatwierdzeń wyników, usunięć zasobów, decyzji dotyczących wersji modeli, nieudanych logowań i blokad kont. Istnienie testów zmiany i resetu hasła nie dowodzi samo w sobie, że te czynności trafiają do dziennika; do czasu potwierdzenia we wpisach kodu lub testach nie deklarujemy pełnego audytu zarządzania kontami. \TODO{sprawdź w \code{audit/models.py}, jakie rodzaje zdarzeń są faktycznie rejestrowane}
+Zawieszony trening jest wykrywany po braku sygnału życia przez ponad 60 minut, przy kolejnym
+odczycie ekranu modeli lub próbie startu. Dla segmentacji i ekstrakcji takiego mechanizmu
+nie ma: etap przerwany poza Celery, na przykład po utracie zadania z kolejki, pozostaje
+w stanie przetwarzania. Miara Q3 (wykrycie zawieszonego etapu w ciągu pięciu minut) nie jest
+więc spełniona i wymaga okresowego zadania sprawdzającego.
 
 % ==========================================================================
 \chapter{Wyniki i analiza badań, demonstracja produktu programowego}\label{ch:wyniki}
@@ -2619,9 +2781,69 @@ Reguły dopracowano na tych samych opisach szpitalnych, a na krótkich opisach z
 
 \section{Wyniki segmentacji}\label{sec:segmentacja-wyniki}
 
-Dla segmentacji wolumetrycznej wyznaczane są Dice, IoU, HD95, Dice dla małych zmian i błąd objętości (sekcja~\ref{sec:ml}). Ewaluacja modelu bazowego na zamrożonym zbiorze testowym MAMA-MIA oraz na danych szpitala jest przewidziana w skrypcie \code{workers/training/segmentation/evaluate.py}.
+Dla segmentacji wolumetrycznej wyznaczane są Dice, IoU, HD95, Dice dla małych zmian i błąd objętości (sekcja~\ref{sec:ml}).
+Wyniki dotyczą modeli nnU-Net trenowanych na zbiorze \code{Dataset503_DCE3}, którego podział jest
+identyczny z oficjalnym podziałem MAMA-MIA (\code{frozen_split_official.csv}): 1200 badań
+treningowych (DUKE 200, ISPY1 104, ISPY2 849, NACT 47) i 306 testowych, bez części wspólnej.
+Wejściem są fazy \code{pre}, \code{post1} i \code{post2}. Trenowano fold~0 (960 badań uczących,
+240 walidacyjnych) w konfiguracji \code{3d_fullres}. Predykcje wykonano z ustawieniami domyślnymi
+nnU-Net (odbicia lustrzane, krok okna 0,5, ostatni punkt kontrolny). Metryki Dice i HD95 liczone są
+kodem \code{workers/training/segmentation/evaluate.py}. Dice dla małych zmian to średni Dice w grupie
+badań z maską eksperta poniżej 5~ml (67 badań testowych), a błąd objętości to różnica objętości
+predykcji i wzorca. Wartości per badanie i skrypty znajdują się w
+\code{experiments/doc-eval-2026-12-13/} na serwerze obliczeniowym.
 
-\TODO{wpisz wyniki modelu bazowego (Dataset502) na zbiorze testowym MAMA-MIA: Dice, HD95, liczba przypadków testowych, tabela i rysunek (np.\ rozkład Dice per badanie); przykładowe maski modelu i po korekcie radiologa. Materiałów w dokumentacji markdown na to nie ma}
+Wdrożony w systemie model \code{dce3-100ep} w wersji 1.0.0 (Dataset502) nie ma wyniku na zbiorze
+testowym: część przypadków testowych MAMA-MIA trafiła do jego danych treningowych, dlatego nie jest
+tu raportowany.
+
+{\small
+\begin{longtable}{L{2.9cm}L{2.6cm}L{1.2cm}L{1.4cm}L{1.4cm}L{1.4cm}L{1.6cm}}
+\caption{Wyniki segmentacji na zbiorze testowym MAMA-MIA (306 badań). Dice i IoU: średnia, w nawiasie
+95\% przedział ufności (bootstrap); HD95: mediana; błąd objętości: mediana wartości bezwzględnej.
+W ostatniej kolumnie średni Dice foldu walidacyjnego (240 badań).}\label{tab:segmentacja-wyniki}\\
+\toprule
+\textbf{Model} & \textbf{Dice (test)} & \textbf{IoU (test)} & \textbf{HD95 [mm] (test)} & \textbf{Dice $<$5~ml (test)} & \textbf{Błąd obj. [ml] (test)} & \textbf{Dice (walidacja)}\\
+\midrule
+nnU-Net, 1000 epok & 0,755 (0,734--0,778) & 0,641 & 7,3 & 0,656 & 2,08 & 0,762\\
+nnU-Net PGPS, 1000 epok & 0,761 (0,739--0,784) & 0,649 & 6,1 & 0,653 & 2,23 & 0,766\\
+nnU-Net ResEnc L, 1000 epok & 0,763 (0,741--0,785) & 0,653 & 4,5 & 0,674 & 2,11 & 0,779\\
+nnU-Net, 250 epok & 0,680 (0,653--0,708) & 0,561 & 27,2 & 0,512 & 3,73 & 0,721\\
+\bottomrule
+\end{longtable}
+}
+
+Modele trenowane przez 1000 epok osiągają podobny wynik: różnice średniego Dice (0,002--0,008) są
+mniejsze niż szerokość przedziałów ufności. Skrócenie treningu do 250 epok obniża Dice o około 0,08.
+Najlepszym kandydatem na model wdrożony jest wariant PGPS: przy tej samej jakości trenuje się
+3,1~h zamiast 6,3~h (nnU-Net) i 24,4~h (ResEnc L). Mediana Dice modelu PGPS wynosi 0,826, a mediana HD95 6,1~mm.
+
+Wyniki różnią się między ośrodkami: średni Dice wynosi 0,673 dla DUKE (91 badań), 0,762 dla ISPY1
+(67), 0,814 dla ISPY2 (131) i 0,823 dla NACT (17). Dla zmian poniżej 5~ml średni Dice spada do
+0,653 (rys.~\ref{fig:segmentacja-dice}). Głównym źródłem błędów są fałszywe obszary daleko od guza:
+w 124 z 306 badań model zaznacza fragment oddalony o ponad 50~mm od zmiany (w 73 z 91 badań DUKE).
+Obszary te są zwykle małe (mediana 0,93~ml na badanie), ale zawyżają HD95, której średnia wynosi
+48,9~mm przy medianie 6,1~mm. Model nie trafił w guz w 2 badaniach, w obu przy zmianie poniżej
+5~ml. Przykładowe maski pokazuje rys.~\ref{fig:segmentacja-przyklady}.
+
+\begin{figure}[H]
+  \centering
+  \IfFileExists{images/seg_dice_rozklad.pdf}{\includegraphics[width=\textwidth]{images/seg_dice_rozklad.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/seg_dice_rozklad.pdf}.}}}
+  \caption{Rozkład Dice per badanie na zbiorze testowym MAMA-MIA: cztery modele (po lewej) i model PGPS
+  według ośrodka (po prawej). Trójkąt oznacza średnią.}\label{fig:segmentacja-dice}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \IfFileExists{images/seg_przyklady_masek.pdf}{\includegraphics[width=0.9\textwidth]{images/seg_przyklady_masek.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/seg_przyklady_masek.pdf}.}}}
+  \caption{Maski modelu PGPS na badaniach testowych (faza \code{post1}); zielony: wzorzec, czerwony:
+  predykcja. Od góry: przypadek typowy (Dice 0,83), mała zmiana poniżej 5~ml (Dice 0,76) i błąd:
+  fałszywy obszar daleko od guza przy pominiętej zmianie 0,35~ml (Dice 0,00).}\label{fig:segmentacja-przyklady}
+\end{figure}
+
+Model bez danych DUKE w treningu osiąga na testowych badaniach DUKE średni Dice 0,651, wobec 0,673
+dla modelu, który je widział. Modelu nie oceniono na danych szpitalnych. Masek poprawionych przez
+radiologa na zbiorze testowym nie ma, dlatego nie zestawiono maski modelu z maską po korekcie.
 
 \section{Testowanie i zgodność z wymaganiami jakościowymi}\label{sec:testy}
 
@@ -2774,7 +2996,7 @@ Powstał działający prototyp, który obejmuje całą drogę badania: od dodani
 \endhead
 \bottomrule
 \endlastfoot
-Automatyczna segmentacja zmiany & zrealizowany & System wyznacza maskę, jej wymiary i niepewność. Model bazowy osiągnął średni Dice 0,67 na 80 przypadkach walidacyjnych MAMA-MIA. Nie oceniono go na danych szpitalnych. \\
+Automatyczna segmentacja zmiany & zrealizowany & System wyznacza maskę, jej wymiary i niepewność. Model nnU-Net (PGPS) trenowany na oficjalnym podziale MAMA-MIA osiągnął na jego zbiorze testowym (306 badań) średni Dice 0,761 i medianę HD95 6,1~mm (sekcja~\ref{sec:segmentacja-wyniki}). Wdrożony model \code{dce3-100ep} nie ma czystego wyniku testowego. Modeli nie oceniono na danych szpitalnych. \\
 Odczyt danych z opisu & zrealizowany & Działa dla skanów i tekstu. Na prawdziwych opisach szpitalnych, na których dopracowano reguły, poprawnie wypełnia 82\% pól formularza; na opisach z innych źródeł wynik jest niższy (sekcja~\ref{sec:badania-ekstrakcji}). \\
 Weryfikacja przez radiologa & zrealizowany & Radiolog ogląda obrazy z maską, poprawia maskę i formularz, a także może wypełnić formularz bez opisu. Wynik modelu i wynik zatwierdzony są przechowywane osobno. \\
 Rozwój modeli na podstawie poprawek & zrealizowany & Dotrenowanie, bramka jakości i decyzja administratora są zaimplementowane i sprawdzone testami automatycznymi. Wpływ dotrenowania na jakość modelu wymaga sprawdzenia na poprawkach radiologów. \\
@@ -2836,13 +3058,11 @@ W dalszej kolejności system można rozszerzyć o:
 \section{Lista kontrolna przed oddaniem}
 
 \begin{itemize}
-  \item Uzupełnić numery albumów, imiona i nazwiska zespołu oraz dane opiekuna na stronie tytułowej.
   \item Uzupełnić czerwone znaczniki \textbf{[DO UZUPEŁNIENIA]} w całym dokumencie (po zakończeniu: usunąć makro \texttt{\textbackslash TODO} lub zmienić jego kolor na czarny).
   \item Zweryfikować liczbę testów i pokrycie kodu uruchomieniem aktualnego CI.
   \item Porównać model danych z aktualnymi migracjami i ścieżki API z kodem.
   \item Dodać zrzuty ekranu z działającej aplikacji do rozdziału~\ref{ch:wyniki}.
-  \item Wstawić wyniki segmentacji modelu bazowego.
-  \item Rozstrzygnąć status ADR~0005 i dostosować opis rejestru modeli.
+  \item Rozstrzygnąć, czy w rejestrze zastąpić model \code{dce3-100ep} (Dataset502) modelem PGPS z Dataset503, i ujednolicić opis modelu bazowego (sekcje~\ref{sec:ml} i~\ref{sec:segmentacja-wyniki}).
   \item Przygotować zestawienie wkładu członków zespołu (commity, pull requesty).
   \item Potwierdzić z prowadzącym ewentualne dodatkowe wymogi formatowania.
 \end{itemize}
