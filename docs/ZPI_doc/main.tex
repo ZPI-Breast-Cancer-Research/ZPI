@@ -4,7 +4,7 @@
 % Kompilacja: pdfLaTeX (Overleaf)
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage[polish]{babel}
+\usepackage[english,polish]{babel}
 \usepackage{lmodern}
 \usepackage{geometry}
 \geometry{margin=2.5cm}
@@ -186,6 +186,17 @@ Dokument przedstawia wymagania, projekt i implementację systemu, badania nad ek
 
 \medskip
 \noindent\textbf{Słowa kluczowe:} MRI piersi, DICOM, segmentacja, nnU-Net, human-in-the-loop, MLOps
+
+\begin{otherlanguage}{english}
+\section*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+This document describes \system{}, a web application that supports the analysis of breast magnetic resonance imaging (MRI) examinations. The system combines two sources of information: the MRI images, in which an nnU-Net model automatically delineates the lesion, and the radiology report, from which OCR and a local language model extract data into a structured form, including the BI-RADS category. Model outputs are only proposals: the radiologist reviews, corrects and approves them in the browser. Approved masks can be used to fine-tune the segmentation model; each new version is evaluated by a quality gate and put into use by an administrator. All models run locally, so patient data never leave the hospital infrastructure.
+
+The document presents the requirements, design and implementation of the system, the research on extracting data from reports, the evaluation of the segmentation model, the tests and the course of the team's work. In a comparison of local language models, Qwen3-4B was selected; simple rules applied in code after the model improved its accuracy more than additional instructions in the prompt. On the official MAMA-MIA test set (306 examinations) the segmentation model reached a mean Dice coefficient of 0.761. \system{} is a research prototype and is not intended for diagnosis.
+
+\medskip
+\noindent\textbf{Keywords:} breast MRI, DICOM, segmentation, nnU-Net, human-in-the-loop, MLOps
+\end{otherlanguage}
 \clearpage
 
 \tableofcontents
@@ -271,13 +282,25 @@ modułów, a także wyniki testowania i demonstrację produktu programowego.
 Tam, gdzie zakres implementacji jest węższy niż projekt, dokument
 wyraźnie to zaznacza, tak aby opis odpowiadał stanowi kodu źródłowego.
 
-\section{Przeznaczenie i ograniczenia kliniczne}
+\section{Przeznaczenie i ograniczenia kliniczne}\label{sec:przeznaczenie}
 \system{} jest rozwiązaniem badawczym (\textit{research use only}). Nie jest
 wyrobem medycznym i nie służy do samodzielnego stawiania diagnozy ani
 podejmowania decyzji klinicznych. Wyniki automatyczne wymagają weryfikacji
 przez uprawnionego specjalistę i nie mogą być traktowane jako niezależna
 opinia diagnostyczna. Odpowiedzialność za interpretację obrazów i decyzję
 kliniczną pozostaje po stronie specjalisty.
+
+Użycie kliniczne wymagałoby spełnienia wymagań prawnych dla wyrobów medycznych.
+Oprogramowanie dostarczające informacji wykorzystywanych przy decyzjach diagnostycznych
+jest wyrobem medycznym w rozumieniu rozporządzenia (UE) 2017/745 (MDR)~\cite{mdr} i według
+reguły~11 jego załącznika~VIII należy co najmniej do klasy IIa, co wymaga oceny zgodności
+z udziałem jednostki notyfikowanej. Konieczne byłyby m.in.\ proces wytwarzania zgodny
+z normą IEC~62304~\cite{iec62304}, zarządzanie ryzykiem według ISO~14971, system
+zarządzania jakością według ISO~13485 oraz ocena kliniczna. System sztucznej inteligencji
+będący takim wyrobem jest też systemem wysokiego ryzyka w rozumieniu rozporządzenia
+(UE) 2024/1689 (AI Act)~\cite{aiact}. Prototyp tych wymagań nie spełnia. Dokumenty ADR,
+testy automatyczne, rejestr wersji modeli i dziennik zdarzeń mogą jednak stanowić punkt
+wyjścia do dokumentacji technicznej wymaganej przy certyfikacji.
 
 \section{Zakres funkcjonalny przedsięwzięcia}
 Zakres funkcjonalny obejmuje pięć obszarów:
@@ -484,7 +507,7 @@ Maski w badaniach trójwymiarowych można też poprawiać w istniejących narzę
 \centering
 \caption{Porównanie z istniejącymi narzędziami do adnotacji}\label{tab:narzedzia}
 \small
-\begin{tabular}{L{4.0cm}L{3.6cm}L{3.8cm}L{3.2cm}}
+\begin{tabular}{L{3.8cm}L{3.6cm}L{3.7cm}L{3.2cm}}
 \toprule
 \textbf{Cecha} & \textbf{3D Slicer} & \textbf{MONAI Label} & \textbf{MARIA} \\
 \midrule
@@ -1007,7 +1030,7 @@ Wpis w dzienniku & Zapis istotnej operacji, na przykład zatwierdzenia maski lub
 \section{Wymagania funkcjonalne}\label{sec:wf}
 Realizację każdego wymagania w kodzie i testy, które je sprawdzają, zestawia tabela~\ref{tab:sledzenie} w sekcji~\ref{sec:testy}.
 
-\begin{longtable}{p{0.09\textwidth}p{0.21\textwidth}p{0.51\textwidth}p{0.10\textwidth}}
+\begin{longtable}{p{0.08\textwidth}p{0.20\textwidth}p{0.48\textwidth}p{0.13\textwidth}}
 \toprule
 \textbf{ID} & \textbf{Nazwa} & \textbf{Opis wymagania} & \textbf{Priorytet}\\
 \midrule
@@ -1045,7 +1068,7 @@ RF-30 & Stan systemu & System pokazuje administratorowi stan swoich składników
 \end{longtable}
 
 \section{Wymagania niefunkcjonalne}
-\begin{longtable}{p{0.09\textwidth}p{0.18\textwidth}p{0.55\textwidth}p{0.10\textwidth}}
+\begin{longtable}{p{0.08\textwidth}p{0.20\textwidth}p{0.48\textwidth}p{0.13\textwidth}}
 \toprule
 \textbf{ID} & \textbf{Kategoria} & \textbf{Opis wymagania} & \textbf{Priorytet}\\
 \midrule
@@ -1054,7 +1077,7 @@ RNF-02 & Spójność ML & Preprocessing wykorzystywany podczas treningu i infere
 RNF-03 & Niezawodność & Awaria workera nie może powodować utraty zatwierdzonych wyników. Etap powinien otrzymać status błędu z przyczyną lub zostać ponowiony, bez tworzenia zduplikowanych rezultatów. & Wysoki\\
 RNF-04 & Kontrolowana zmiana & Nowa wersja modelu może zostać wdrożona dopiero po przejściu bramki jakości i decyzji uprawnionego administratora. System powinien umożliwiać rollback. & Wysoki\\
 RNF-05 & Audytowalność & Dla wyniku należy przechowywać wersję modelu, informacje o danych wejściowych i wyniku, a także osobę i czas weryfikacji. Wpisy audytowe nie mogą być edytowane z poziomu aplikacji. & Średni\\
-RNF-06 & Wydajność & Przy jednym GPU, do pięciu równoczesnych radiologów i bez aktywnego treningu, docelowy czas od dodania badania do statusu „Do weryfikacji” wynosi do 10 minut. Odpowiedzi API: poniżej 1 s (p95), otwarcie widoku obrazu: poniżej 5 s. & Średni/Niski\\
+RNF-06 & Wydajność & Przy jednym GPU, do pięciu równoczesnych radiologów i bez aktywnego treningu, docelowy czas od dodania badania do statusu „Do weryfikacji” wynosi do 10 minut. Odpowiedzi API: poniżej 1 s (p95), otwarcie widoku obrazu: poniżej 5 s. & Średni\slash Niski\\
 RNF-07 & Interoperacyjność & System wykorzystuje DICOM/DICOMweb i DICOM SEG do obsługi obrazów oraz NIfTI do przetwarzania wolumetrycznego i uczenia maszynowego. & Wysoki\\
 RNF-08 & Utrzymywalność & Kod jest podzielony na moduły, kluczowe zachowania są testowane automatycznie, a istotne decyzje architektoniczne są dokumentowane. & Średni\\
 RNF-09 & Responsywność & Przetwarzanie modeli odbywa się asynchronicznie, tak aby użytkownik nie musiał oczekiwać na zakończenie inferencji w ramach pojedynczego żądania HTTP. & Wysoki\\
@@ -1108,7 +1131,7 @@ W projekcie zdefiniowano sześć głównych driverów architektury. Priorytet
 zapisany jako para (ważność, trudność architektoniczna) wykorzystuje skalę
 H/M/L.
 
-\begin{longtable}{p{0.08\textwidth}p{0.25\textwidth}p{0.53\textwidth}p{0.10\textwidth}}
+\begin{longtable}{p{0.08\textwidth}p{0.23\textwidth}p{0.45\textwidth}p{0.13\textwidth}}
 \toprule
 \textbf{ID} & \textbf{Atrybut} & \textbf{Oczekiwany rezultat} & \textbf{Priorytet}\\
 \midrule
@@ -1966,7 +1989,7 @@ Wynik zapisywany jest w postaci ustrukturyzowanej. W systemie rozróżnia się t
 \subsection{Zbiory danych}
 Model bazowy jest trenowany offline przez zespół z wykorzystaniem zbioru
 MAMA-MIA i masek eksperckich. Oficjalny podział danych jest utrzymywany
-w pliku \texttt{frozen\_split\_official.csv}. Podczas ewaluacji wykorzystywana jest
+w pliku \texttt{frozen\_\allowbreak split\_\allowbreak official.csv}. Podczas ewaluacji wykorzystywana jest
 wydzielona część testowa, która nie bierze udziału w procesie uczenia.
 W środowisku szpitalnym dotrenowanie modelu opiera się na zatwierdzonych
 poprawkach lekarzy, natomiast szpitalny zbiór testowy pozostaje w pełni
@@ -2413,7 +2436,7 @@ workera (sekcja~\ref{sec:async}), więc długi trening nie blokuje segmentacji n
 a krótka konwersja poprawionej maski nie czeka za inferencją na GPU.
 
 {\small
-\begin{longtable}{L{4.3cm}L{2.6cm}L{3.3cm}L{4.4cm}}
+\begin{longtable}{L{4.1cm}L{2.6cm}L{3.3cm}L{4.3cm}}
 \caption{Zadania wykonywane w tle}\label{tab:zadania}\\
 \toprule
 \textbf{Zadanie i kolejka} & \textbf{Worker} & \textbf{Zleca} & \textbf{Wynik}\\
@@ -2680,19 +2703,39 @@ Odwrócony serwer pośredniczący (\emph{gateway}) & nginx jako jedyny punkt wej
 Pamięć podręczna stanu serwera & Frontend: TanStack Query przechowuje odpowiedzi API, odświeża je i unieważnia po zmianach (sekcja~\ref{sec:frontend}). & Brak ręcznej synchronizacji danych między ekranami. \\
 \end{longtable}
 
-\section{Najważniejsze decyzje architektoniczne}
-\begin{longtable}{p{0.25\textwidth}p{0.65\textwidth}}
+\section{Najważniejsze decyzje architektoniczne}\label{sec:decyzje}
+Tabela~\ref{tab:decyzje} zestawia najważniejsze decyzje. Decyzje, przy których rozważano
+kilka możliwości, opisano w dokumentach ADR (\emph{Architecture Decision Record}) w katalogu
+\code{docs/adr} repozytorium; każdy zawiera kontekst, rozważane opcje, wybór, konsekwencje
+i kryteria akceptacji sprawdzane testami.
+
+\begin{longtable}{L{4.0cm}L{8.6cm}L{1.6cm}}
+\caption{Najważniejsze decyzje architektoniczne}\label{tab:decyzje}\\
 \toprule
-\textbf{Decyzja} & \textbf{Uzasadnienie}\\
+\textbf{Decyzja} & \textbf{Uzasadnienie} & \textbf{ADR}\\
 \midrule
-Oddzielenie API od workerów ML & Obraz backendu nie musi zawierać ciężkich zależności uczenia maszynowego; kosztowne operacje są wykonywane w osobnych procesach.\\
-Przetwarzanie asynchroniczne & Inferencja i ekstrakcja nie blokują pojedynczego żądania HTTP, a status procesu może być prezentowany w aplikacji.\\
-Rozdzielenie kolejek & Segmentacja, ekstrakcja, trening i konwersja mają różne wymagania zasobowe i mogą być niezależnie skalowane.\\
-Orthanc jako archiwum DICOM & Umożliwia przechowywanie i udostępnianie obrazów oraz obiektów DICOM SEG.\\
-MinIO jako magazyn plików & Oddziela duże pliki i artefakty od relacyjnych metadanych aplikacji.\\
-Rozdzielenie predykcji i korekty & Pozwala zachować wynik modelu oraz zatwierdzoną wartość eksperta jako odrębne, powiązane dane.\\
-Kontrolowana zmiana modelu & Ogranicza ryzyko niekontrolowanego zastępowania modelu produkcyjnego przez wersję o niepotwierdzonej jakości.\\
+\endfirsthead
+\toprule
+\textbf{Decyzja} & \textbf{Uzasadnienie} & \textbf{ADR}\\
+\midrule
+\endhead
 \bottomrule
+\endfoot
+Oddzielenie API od workerów ML & Obraz backendu nie musi zawierać ciężkich zależności uczenia maszynowego; kosztowne operacje są wykonywane w osobnych procesach. & --\\
+Przetwarzanie asynchroniczne & Inferencja i ekstrakcja nie blokują pojedynczego żądania HTTP, a status procesu może być prezentowany w aplikacji. & --\\
+Rozdzielenie kolejek & Segmentacja, ekstrakcja, trening i konwersja mają różne wymagania zasobowe i mogą być niezależnie skalowane. & --\\
+Orthanc jako archiwum DICOM & Umożliwia przechowywanie i udostępnianie obrazów oraz obiektów DICOM SEG. & --\\
+MinIO jako magazyn plików & Oddziela duże pliki i artefakty od relacyjnych metadanych aplikacji. & --\\
+Rozdzielenie predykcji i korekty & Pozwala zachować wynik modelu oraz zatwierdzoną wartość eksperta jako odrębne, powiązane dane. & --\\
+Trzy płaszczyzny w przeglądarce, osiowa jako robocza & Seria DCE jest zwykle akwizycją osiową; dwie pozostałe płaszczyzny służą do kontroli, a malować można w każdej. & 0001\\
+Cornerstone3D w przypiętej wersji 4.22.13 & Paczki biblioteki wymagają identycznych wersji; linia 5.x przebudowuje moduł metadanych, na którym opiera się wczytywanie obrazów. & 0002\\
+Odczyt maski z DICOM SEG przez DICOMweb & Jedna reprezentacja maski i jedna droga dostępu do obrazów i masek. & 0003\\
+Zapis poprawki jako DICOM SEG z przeglądarki & Przeglądarka i worker pracują na tej samej siatce; geometrię sprawdza tylko worker (sekcja~\ref{sec:zapis-maski}). & 0004\\
+Rejestr wersji: wagi w MinIO, wersja w bazie & Zmiana modelu bez restartu, sumy kontrolne wag, rezygnacja z rejestru modeli MLflow. & 0005\\
+Przebieg dotrenowania jako osobny rekord & Jeden aktywny przebieg na moduł, postęp i zatrzymanie z ekranu, wersja powstaje dopiero po publikacji. & 0006\\
+Stały podział danych po pacjentce & Badanie testowe nigdy nie trafia do treningu; zbiór każdego przebiegu jest zamrożony. & 0007\\
+Fine-tuning od wersji bazowej w osobnym procesie & Te same plany i architektura co baza, kontrola pamięci GPU, wynik jako nowa wersja bez zastępowania produkcyjnej. & 0008\\
+Kontrolowana zmiana modelu (bramka jakości) & Wersja bazowa i nowa oceniane na tych samych odłożonych przypadkach; wersja gorsza jest odrzucana, lepszą wdraża administrator. & 0009\\
 \end{longtable}
 
 % ==========================================================================
@@ -2930,7 +2973,7 @@ więc spełniona i wymaga okresowego zadania sprawdzającego.
 
 Główne przepływy użytkownika (P1 i P2) opisano w sekcji~\ref{sec:historyjki}, a współpracę komponentów w tle przedstawiają rysunki~\ref{fig:seq-p1} i~\ref{fig:seq-p2}. Tabela~\ref{tab:demo-aktorzy} zestawia typowe zadania wykonywane w aplikacji, pogrupowane według typu zadania i aktora, wraz z ekranem, na którym są realizowane. Dostęp do ekranów wynika z uprawnień ról: radiolog weryfikuje i dodaje badania, badacz przegląda modele, uruchamia dotrenowanie i przygotowuje nowe wersje, a administrator ma dostęp do wszystkich funkcji, w tym do decyzji o wersjach modeli i zarządzania kontami.
 
-\begin{longtable}{L{2.5cm}L{2.2cm}L{2.6cm}L{7.2cm}}
+\begin{longtable}{L{2.5cm}L{2.4cm}L{2.6cm}L{6.7cm}}
 \caption{Typowe zadania w aplikacji według typu i aktora}\label{tab:demo-aktorzy}\\
 \toprule
 \textbf{Typ zadania} & \textbf{Aktor} & \textbf{Ekran} & \textbf{Zadania} \\
@@ -3050,6 +3093,35 @@ Model bez danych DUKE w treningu osiąga na testowych badaniach DUKE średni Dic
 dla modelu, który je widział. Modelu nie oceniono na danych szpitalnych. Masek poprawionych przez
 radiologa na zbiorze testowym nie ma, dlatego nie zestawiono maski modelu z maską po korekcie.
 
+\section{Karty modeli}\label{sec:karty-modeli}
+Tabela~\ref{tab:karty-modeli} zbiera w jednym miejscu najważniejsze informacje o obu modelach
+w formie karty modelu (\emph{model card}): przeznaczenie, dane, wyniki i znane ograniczenia.
+
+{\small
+\begin{longtable}{L{2.6cm}L{6.0cm}L{6.0cm}}
+\caption{Karty modeli segmentacji i ekstrakcji}\label{tab:karty-modeli}\\
+\toprule
+\textbf{Cecha} & \textbf{Segmentacja zmiany} & \textbf{Ekstrakcja danych z opisu}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Cecha} & \textbf{Segmentacja zmiany} & \textbf{Ekstrakcja danych z opisu}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Przeznaczenie & Propozycja maski zmiany w badaniu DCE-MRI piersi, do weryfikacji i poprawy przez radiologa. & Propozycja wypełnienia formularza (cechy piersi, zmiany, węzły chłonne, wniosek z kategorią BI-RADS), do weryfikacji przez radiologa. \\
+Wejście & Trzy fazy jednej akwizycji dynamicznej (\emph{pre}, \emph{post1}, \emph{post2}) na siatce fazy \emph{pre} (sekcja~\ref{sec:impl-fazy}). & Zdjęcie lub skan opisu (JPG, PNG) albo plik tekstowy; język polski. \\
+Wyjście & Maska binarna, niepewność (średnia entropia), objętość i wymiary zmiany. & Pola formularza zgodne ze schematem, cytaty z opisu, ostrzeżenia przy polach, niepewność wyniku. \\
+Model & nnU-Net v2, konfiguracja \code{3d_fullres}, fold~0; wersja z rejestru (ADR~0005). & PaddleOCR, model językowy Qwen3-4B (lokalny serwer llama.cpp), reguły po modelu; model zapasowy: Bielik 4.5B. \\
+Dane & Trening: MAMA-MIA (DUKE, ISPY1, ISPY2, NACT) z maskami ekspertów; dotrenowanie: zatwierdzone maski szpitala z domieszką MAMA-MIA (ADR~0007). & Bez treningu: prompt i przykłady few-shot; reguły opracowano na 12 prawdziwych opisach mammografii i USG, testy także na opisach syntetycznych. \\
+Wyniki & Model PGPS na zbiorze testowym MAMA-MIA (306 badań): średni Dice 0,761, mediana HD95 6,1~mm (sekcja~\ref{sec:segmentacja-wyniki}). & Na prawdziwych opisach: 82\% pól zgodnych ze wzorcem, BI-RADS 100\%, F1 węzłów chłonnych 0,86, ok.\ 25~s na opis (sekcja~\ref{sec:badania-ekstrakcji}). \\
+Znane ograniczenia & Fałszywe obszary daleko od zmiany (124 z 306 badań testowych), słabszy wynik dla zmian poniżej 5~ml i danych DUKE; brak oceny na badaniach szpitala; wdrożony model \code{dce3-100ep} nie ma czystego wyniku testowego. & Reguły dopracowano na tych samych 12 opisach, na których je oceniono; niższa zgodność na opisach bez nagłówków; formularz odpowiada opisom mammografii i USG, nie MRI. \\
+Użycie poza zakresem & Diagnoza bez weryfikacji lekarza; badania bez trzech faz DCE; inne narządy i sekwencje. & Diagnoza bez weryfikacji lekarza; opisy w innym języku lub innego rodzaju badań. \\
+Śledzenie wersji & Każdy wynik zapisuje wersję modelu; wagi weryfikowane sumami SHA-256 z manifestu. & Każdy wynik zapisuje wersje OCR i ekstrakcji (model, prompt, przykłady). \\
+\end{longtable}
+}
+
 \section{Testowanie i zgodność z wymaganiami jakościowymi}\label{sec:testy}
 
 Backend, workery i frontend mają testy jednostkowe i integracyjne (pytest, vitest), uruchamiane automatycznie w CI przed każdym scaleniem zmian. Modele ML (nnU-Net, LLM) są w testach aplikacyjnych zastąpione atrapami, a jakość rzeczywistych modeli oceniana jest osobno (sekcje~\ref{sec:badania-ekstrakcji} i~\ref{sec:segmentacja-wyniki}). Pokrycie kodu z backendu wynosi ponad \textbf{80\%}. 
@@ -3072,7 +3144,7 @@ Q1 -- prywatność & allow-lista hostów LLM, brak numeru PESEL, nazwiska i tre�
 Q2 -- spójność trening--inferencja & jedna kolejność kanałów; \texttt{model.json} odrzuca model z inną kolejnością \\
 Q3 -- niezawodność & awarie Orthanca i MinIO kończą się nazwanym błędem, ponowienie daje jeden wynik, zatwierdzona maska nie jest nadpisana; \textbf{brak testu restartu workera w trakcie zadania} \\
 Q4 -- kontrolowana zmiana modelu & promocja zamyka okres poprzedniej wersji, wersja w użyciu nie może zostać odrzucona \\
-Q5 -- audytowalność & wpisy audytu dla zatwierdzeń, usunięć, decyzji o modelach, nieudanych logowań i blokad kont \\
+Q5 -- audytowalność & wpisy dziennika dla zatwierdzenia maski i formularza, cofnięcia zatwierdzenia maski, dołączenia, przetworzenia i usunięcia opisu, usunięcia badania, wyłączenia badania z treningu, uruchomienia i zatrzymania treningu, utworzenia, propozycji, publikacji i promocji wersji, nieudanego logowania i blokady konta; odczyt dziennika tylko przez administratora; \textbf{brak testów wpisów dla zarządzania kontami (utworzenie, zmiana, odblokowanie, reset hasła), odrzucenia i przywrócenia wersji, wycofania propozycji, cofnięcia zatwierdzenia formularza i importu badania} \\
 Q6 -- czas do wyniku & \textbf{brak pomiarów wydajności} \\
 \end{longtable}
 
@@ -3112,7 +3184,7 @@ RF-13 & B mlops, W training, F models & B mlops: training\_runs, training\_data;
 RF-14 & W training (ocena, bramka) & W training: gating, gate, evaluate \\
 RF-15 & B mlops, F models & B mlops: model\_actions; F models \\
 RF-16 & B mlops, W segmentation (wybór wersji) & B mlops: model\_actions; W segmentation: tasks, weights \\
-RF-17 & B audit & B audit: audit\_logs; B review: review\_scan\_and\_audit; B users: user\_actions, brute\_force \\
+RF-17 & B audit & B audit: audit\_logs; B review: review\_actions, review\_scan\_and\_audit; B patients: study\_delete, report\_processing; B mlops: model\_actions, training\_runs, training\_data, publishing; B users: brute\_force; \textbf{wpisy części zdarzeń bez testów} (tabela~\ref{tab:pokrycie-q}, Q5) \\
 RF-18 & B mlops, W training (publikacja) & B mlops: models, publishing, segmentation\_overview, two\_versions\_at\_once; W training: publishing, publish, model\_spec \\
 RF-19 & B patients, B common & B patients: study\_delete; B common: storage\_delete \\
 RF-20 & B review & B review: review\_actions \\
@@ -3222,7 +3294,7 @@ Osobny przepływ buduje plik PDF tej dokumentacji po każdej zmianie jej źróde
 
 Moduły powstawały równolegle, dlatego najwięcej uwagi wymagały miejsca ich styku. Zespół stosował następujące zasady:
 \begin{itemize}
-  \item \textbf{Wspólne kontrakty.} Wynik ekstrakcji ma jeden schemat, z którego korzystają worker, backend i formularz w interfejsie. Schemat bazy danych opisuje \code{docs/database.md}.
+  \item \textbf{Wspólne kontrakty.} Wynik ekstrakcji ma jeden schemat, z którego korzystają worker, backend i formularz w interfejsie. Schemat bazy danych opisuje \texttt{docs/\allowbreak database.md}.
   \item \textbf{Zapisywanie decyzji.} Ważne decyzje techniczne, na przykład sposób zapisu poprawionej maski i zasady bramki jakości, opisano w dziewięciu dokumentach ADR razem z odrzuconymi możliwościami.
   \item \textbf{Praca na atrapach.} Frontend testowano na nagranych odpowiedziach API, a backend z atrapami modeli, dzięki czemu prace nie czekały na ukończenie innych modułów.
   \item \textbf{Wspólne środowisko.} Docker Compose uruchamia cały system z tą samą konfiguracją u każdego członka zespołu.
@@ -3246,7 +3318,7 @@ Oprócz kodu źródłowego i tego dokumentu powstały:
 
 Powstał działający prototyp, który obejmuje całą drogę badania: od dodania plików, przez segmentację i odczyt opisu, po weryfikację przez radiologa. Stopień realizacji poszczególnych celów przedstawia tabela~\ref{tab:cele}.
 
-\begin{longtable}{L{3.0cm}L{2.7cm}L{8.5cm}}
+\begin{longtable}{L{3.0cm}L{2.9cm}L{8.3cm}}
 \caption{Stopień realizacji celów przedsięwzięcia}\label{tab:cele}\\
 \toprule
 \textbf{Cel} & \textbf{Stopień} & \textbf{Uzasadnienie} \\
@@ -3265,6 +3337,34 @@ Rozwój modeli na podstawie poprawek & zrealizowany & Dotrenowanie, bramka jako�
 Ochrona danych pacjentek & zrealizowany w zakresie prototypu & Modele działają lokalnie, dostęp zależy od roli, a operacje trafiają do dziennika zdarzeń. W konfiguracji produkcyjnej z zewnątrz dostępna jest tylko bramka. \\
 Wydajność & niepotwierdzony & Nie wykonano pomiarów czasu przetwarzania ani testów obciążeniowych (Q6). \\
 \end{longtable}
+
+\section{Ograniczenia opracowanego rozwiązania}\label{sec:ograniczenia}
+Prototyp ma ograniczenia, które trzeba uwzględnić przy ocenie wyników i przed ewentualnym
+użyciem w szpitalu:
+\begin{itemize}
+  \item \textbf{Ocena modeli.} Segmentację oceniono tylko na publicznym zbiorze MAMA-MIA,
+  a ekstrakcję na 12 prawdziwych opisach, na których dopracowano reguły. Żadnego modelu nie
+  oceniono na badaniach MRI i opisach ze szpitala. Wdrożony model segmentacji
+  \code{dce3-100ep} nie ma czystego wyniku testowego (sekcja~\ref{sec:segmentacja-wyniki}).
+  \item \textbf{Brak oceny z użytkownikami.} Nie zmierzono czasu pracy radiologa z systemem
+  ani liczby poprawek, więc korzyść dla radiologa nie jest potwierdzona.
+  \item \textbf{Dotrenowanie.} Przebieg dotrenowania i bramka jakości są sprawdzone testami
+  z atrapą nnU-Net, ale nie zostały uruchomione na poprawkach radiologów. Trening uruchamia
+  użytkownik; nocne okno nie ma harmonogramu.
+  \item \textbf{Niezawodność.} Zawieszona segmentacja lub ekstrakcja nie jest wykrywana
+  (miara Q3 niespełniona), a po błędzie segmentacji badanie trzeba usunąć i dodać ponownie.
+  \item \textbf{Wydajność.} Nie zmierzono czasu przetwarzania ani zachowania przy wielu
+  użytkownikach (Q6). Przy jednym GPU trening odmawia startu, gdy brakuje wolnej pamięci.
+  \item \textbf{Testy.} Brak testu całego przepływu w przeglądarce (E2E), testu renderowania
+  obrazu i testu restartu workera w trakcie zadania; wpisy dziennika części zdarzeń nie są
+  sprawdzane testami (sekcja~\ref{sec:testy}).
+  \item \textbf{Eksploatacja.} Brak automatycznych kopii zapasowych i monitorowania poza
+  sprawdzaniem stanu usług; badania dodaje się ręcznie, bez integracji z PACS i HIS/RIS.
+  \item \textbf{Zakres formularza.} Formularz ekstrakcji odpowiada opisom mammografii i USG;
+  nie obejmuje cech właściwych dla MRI.
+  \item \textbf{Status prawny.} System jest prototypem badawczym i nie spełnia wymagań dla
+  wyrobów medycznych (sekcja~\ref{sec:przeznaczenie}).
+\end{itemize}
 
 \section{Możliwości dalszego rozwoju}
 
@@ -3307,6 +3407,9 @@ W dalszej kolejności system można rozszerzyć o:
 \bibitem{monailabeldocs} \emph{MONAI Label}, repozytorium i dokumentacja projektu, \url{https://github.com/Project-MONAI/MONAILabel} (dostęp: 12.12.2026).
 \bibitem{budd2021} Budd S., Robinson E.~C., Kainz B., \emph{A survey on active learning and human-in-the-loop deep learning for medical image analysis}, Medical Image Analysis, 2021, 71, art.~102062, \url{https://doi.org/10.1016/j.media.2021.102062}.
 \bibitem{jaiswal2026} Jaiswal A., Rinneburger M., Meyer F. i in., \emph{Impact on Cost and Expert Time of Data-Efficient Deep Learning for Medical Image Segmentation}, Radiology: Artificial Intelligence, 2026, 8(4), art.~e250200, \url{https://doi.org/10.1148/ryai.250200}.
+\bibitem{mdr} Rozporządzenie Parlamentu Europejskiego i Rady (UE) 2017/745 z dnia 5 kwietnia 2017~r. w sprawie wyrobów medycznych, Dz.~Urz.~UE L~117 z 5.05.2017, s.~1--175.
+\bibitem{iec62304} IEC 62304:2006+AMD1:2015, \emph{Medical device software -- Software life cycle processes}, International Electrotechnical Commission, Genewa 2015.
+\bibitem{aiact} Rozporządzenie Parlamentu Europejskiego i Rady (UE) 2024/1689 z dnia 13 czerwca 2024~r. w sprawie ustanowienia zharmonizowanych przepisów dotyczących sztucznej inteligencji (akt w sprawie sztucznej inteligencji), Dz.~Urz.~UE L, 2024/1689, 12.07.2024.
 \end{thebibliography}
 
 % ==========================================================================
@@ -3315,14 +3418,104 @@ W dalszej kolejności system można rozszerzyć o:
 % ==========================================================================
 
 
-\TODO{wklej z README repozytorium instrukcję szybkiego startu (klonowanie, kopiowanie \texttt{.env.example}, \texttt{docker compose up}, utworzenie pierwszego administratora, adres aplikacji) oraz lokalizację plików wag modelu bazowego}
+Instrukcja dotyczy kodu z gałęzi głównej repozytorium. Pełny opis konfiguracji zawierają
+plik \code{README.md} oraz \code{docs/cybersecurity.md}; rozmieszczenie usług przedstawia
+sekcja~\ref{sec:arch-wdrozenie}.
+
+\lstset{basicstyle=\small\ttfamily, columns=fullflexible, breaklines=true, frame=single,
+  framerule=0.3pt, xleftmargin=2pt, xrightmargin=2pt, upquote=true}
+
+\section{Wymagania}
+\begin{itemize}
+  \item Serwer z systemem Linux, Docker z Docker Compose v2 oraz kartą graficzną NVIDIA
+  z NVIDIA Container Toolkit. Z GPU korzystają worker segmentacji, worker treningu i serwer
+  modelu językowego.
+  \item Prototyp działał na GPU z 6~GB pamięci. Dotrenowanie wymaga co najmniej 6000~MB
+  wolnej pamięci GPU (\code{RETRAIN_MIN_GPU_MB}); przy jednej karcie trening odmawia startu,
+  dopóki pamięć zajmuje inny proces.
+  \item Dostęp do internetu jest potrzebny tylko przy budowaniu obrazów. W konfiguracji
+  produkcyjnej żadna usługa poza gatewayem nie ma połączenia z siecią zewnętrzną.
+\end{itemize}
+
+\section{Pierwsze uruchomienie}
+\begin{enumerate}
+  \item Skopiować plik konfiguracji i ustawić w nim własne hasła i klucze (Redis, Orthanc,
+  MinIO, PostgreSQL, \code{DJANGO_SECRET_KEY}); bez nich Docker Compose nie uruchomi usług:
+\begin{lstlisting}
+cp .env.example .env
+\end{lstlisting}
+  \item Do uruchomienia produkcyjnego ustawić \code{DJANGO_PRODUCTION=1}, adres serwera
+  w \code{ORTHANC_PUBLIC_URL} i \code{CORS_ALLOWED_ORIGINS}, a certyfikat szpitala umieścić
+  w \code{infra/gateway/certs/} jako \code{tls.crt} i \code{tls.key}. Backend i workery
+  odmawiają startu z trybem debugowania, krótkim kluczem albo hasłami przykładowymi.
+  \item Uruchomić system razem z workerami (profil \code{ml}) i serwerem modelu językowego
+  (profil \code{llm}):
+\begin{lstlisting}
+docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+  --profile ml --profile llm up -d --build
+\end{lstlisting}
+  Backend wykonuje migracje bazy danych przy starcie.
+  \item Utworzyć pierwsze konto administratora (konto superużytkownika ma w aplikacji rolę
+  administratora); kolejne konta zakłada już administrator w aplikacji:
+\begin{lstlisting}
+docker compose exec backend python manage.py createsuperuser
+\end{lstlisting}
+  \item Otworzyć aplikację pod adresem serwera (HTTPS, port \code{GATEWAY_HTTPS_PORT}),
+  zalogować się i sprawdzić stan usług w ustawieniach systemu (\code{/api/health}).
+\end{enumerate}
+
+\section{Modele}
+\begin{itemize}
+  \item \textbf{Model językowy.} Plik GGUF wybranego modelu (Qwen3-4B, sekcja~\ref{sec:badania-ekstrakcji})
+  należy wgrać do kubełka \code{models} w MinIO i podać jego nazwę w \code{LLM_MODEL_FILE}
+  oraz nazwę modelu w \code{LLM_MODEL}; plik \code{.env.example} wskazuje model Bielik.
+  Serwer \code{llm-server} pobiera plik przy pierwszym starcie. Zmiana modelu wymaga
+  podmiany pliku i ponownego uruchomienia serwera.
+  \item \textbf{Model segmentacji.} Wersję modelu publikuje polecenie w workerze treningu,
+  które wgrywa wagi do MinIO z manifestem sum kontrolnych i tworzy wersję w rejestrze;
+  administrator wdraża ją na ekranie Modele. Dopóki żadna wersja nie jest opublikowana,
+  worker używa wag z katalogu \code{SEGMENTATION_MODEL_DIR}.
+\begin{lstlisting}
+docker compose exec worker-training \
+  python -m workers.training.publishing <katalog_treningu> --by <login>
+\end{lstlisting}
+  \item \textbf{Zbiór bramki jakości.} Przed pierwszym dotrenowaniem administrator buduje
+  zbiór bramki z przypadków testowych MAMA-MIA (ADR~0009). Jego ścieżkę podaje się w zmiennej
+  \code{RETRAIN_GATE_SET}; bez niego nowa wersja trafia do rejestru bez oceny. Dotrenowanie korzysta też
+  ze zbioru modelu bazowego (\code{RETRAIN_BASE_RAW}, \code{RETRAIN_BASE_SPLITS}).
+\begin{lstlisting}
+python -m workers.training.segmentation.gate build-set --root <MAMA-MIA> \
+  --split frozen_split_official.csv --base-splits <splits_final.json> \
+  --nnunet-raw <katalog>
+\end{lstlisting}
+\end{itemize}
+
+\section{Eksploatacja}
+\begin{itemize}
+  \item \textbf{Dane do kopii zapasowej.} Stan systemu przechowują trzy wolumeny Dockera:
+  \code{pgdata} (baza danych), \code{orthanc-db} (obrazy i obiekty DICOM SEG) i
+  \code{minio-data} (opisy, maski, wagi modeli). Wolumeny z modelem językowym i modelami OCR
+  można odtworzyć. Repozytorium nie zawiera mechanizmu kopii zapasowych; należy je wykonywać
+  narzędziami szpitala, razem dla trzech wolumenów.
+  \item \textbf{Aktualizacja.} Pobrać nową wersję kodu i ponownie wykonać polecenie
+  uruchomienia z opcją \code{--build}; migracje bazy wykonują się przy starcie backendu.
+  \item \textbf{Ustawienia procesu.} Próg liczby poprawek, odsetek badań testowych, parametry
+  dotrenowania i bramki oraz limity sesji ustawia się zmiennymi \code{RETRAIN_*}
+  i \code{SESSION_*} w pliku \code{.env}.
+  \item \textbf{Środowisko deweloperskie.} Bez pliku \code{docker-compose.prod.yml} system
+  działa pod adresem \code{http://localhost:8080}. Polecenie
+  \code{seed_demo_data} wypełnia bazę danymi syntetycznymi, a skrypt
+  \code{infra/orthanc/load-test-study.sh} pobiera przykładowe badanie z publicznego zbioru
+  Duke. W konfiguracji produkcyjnej dane syntetyczne nie są dostępne.
+\end{itemize}
+
 
 \section{Lista kontrolna przed oddaniem}
 
 \begin{itemize}
-  \item Uzupełnić czerwone znaczniki \textbf{[DO UZUPEŁNIENIA]} w całym dokumencie (po zakończeniu: usunąć makro \texttt{\textbackslash TODO} lub zmienić jego kolor na czarny).
-  \item Zweryfikować liczbę testów i pokrycie kodu uruchomieniem aktualnego CI.
-  \item Porównać model danych z aktualnymi migracjami i ścieżki API z kodem.
+  \item Usunąć pozostałe znaczniki \texttt{\textbackslash TODO} (zrzuty ekranu) i makro \texttt{\textbackslash TODO}.
+  \item Zweryfikować pokrycie kodu w ostatnim przebiegu CI (sekcja~\ref{sec:testy}).
+  \item Wyeksportować aktualny diagram wdrożenia (\code{docs/uml/wdrozenie.drawio}).
   \item Dodać zrzuty ekranu z działającej aplikacji do rozdziału~\ref{ch:wyniki}.
   \item Rozstrzygnąć, czy w rejestrze zastąpić model \code{dce3-100ep} (Dataset502) modelem PGPS z Dataset503, i ujednolicić opis modelu bazowego (sekcje~\ref{sec:ml} i~\ref{sec:segmentacja-wyniki}).
   \item Przygotować zestawienie wkładu członków zespołu (commity, pull requesty).
