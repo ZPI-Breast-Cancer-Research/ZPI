@@ -130,13 +130,19 @@ def test_start_while_a_run_is_active_is_refused(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("waiting", ["new", "candidate"])
 def test_start_while_a_version_waits_for_a_decision_is_refused(
     authenticated_client,
     candidate_model,
     enough_corrections,
     celery,
     django_capture_on_commit_callbacks,
+    waiting,
 ):
+    # Arrange
+    candidate_model.status = waiting
+    candidate_model.save()
+
     # Act
     response = _start(authenticated_client, django_capture_on_commit_callbacks)
 
@@ -144,6 +150,29 @@ def test_start_while_a_version_waits_for_a_decision_is_refused(
     assert response.status_code == status.HTTP_409_CONFLICT
     assert response.json()["code"] == "candidate_waiting"
     assert not TrainingRun.objects.exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("module, version_status", [("seg", "rejected"), ("ext", "new")])
+def test_start_is_allowed_when_no_segmentation_version_waits(
+    authenticated_client,
+    candidate_model,
+    enough_corrections,
+    celery,
+    django_capture_on_commit_callbacks,
+    module,
+    version_status,
+):
+    # Arrange
+    candidate_model.module = module
+    candidate_model.status = version_status
+    candidate_model.save()
+
+    # Act
+    response = _start(authenticated_client, django_capture_on_commit_callbacks)
+
+    # Assert
+    assert response.status_code == status.HTTP_202_ACCEPTED
 
 
 @pytest.mark.django_db

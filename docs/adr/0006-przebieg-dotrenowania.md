@@ -40,7 +40,7 @@ Wybieramy **opcję A**.
 
 Zasady:
 1. **Jeden aktywny przebieg na moduł.** Częściowy unikalny indeks na `module` dla `queued` i `running`; drugi start w tej samej chwili kończy się odmową z bazy, nie tylko z warunku w widoku.
-2. **Start** (`POST /api/models/training/start/`, uprawnienie `proposeModels`): odmowa `409` z kodem, gdy trwa przebieg, gdy wersja czeka na decyzję (`CANDIDATE`) albo gdy nowych poprawek jest mniej niż `RETRAIN_THRESHOLD`. Inaczej powstaje przebieg `queued`, a `training.run(training_run_id)` idzie do kolejki **po commicie**, z `task_id` zapisanym w wierszu.
+2. **Start** (`POST /api/models/training/start/`, uprawnienie `proposeModels`): odmowa `409` z kodem, gdy trwa przebieg, gdy wersja czeka na decyzję (`NEW` po publikacji albo `CANDIDATE`) albo gdy nowych poprawek jest mniej niż `RETRAIN_THRESHOLD`. Inaczej powstaje przebieg `queued`, a `training.run(training_run_id)` idzie do kolejki **po commicie**, z `task_id` zapisanym w wierszu.
 3. **Worker** ustawia `running` i `started_at`, co epokę `epoch`, `epochs` i `heartbeat_at`, na końcu `succeeded` z `result_version` albo `failed` z powodem. Te zapisy idą przez funkcje w `backend/mlops/training_runs.py`, żeby worker nie znał pól.
 4. **Stop** (`POST /api/models/training/stop/`): przebieg `queued` lub `running` → `cancelled`, zadanie Celery odwołane (`revoke(terminate=True)`), wpis `training_stopped` w dzienniku.
 5. **Przebieg bez znaku życia**: `running` bez heartbeatu dłużej niż `RETRAIN_STALE_MINUTES` (domyślnie 60) jest oznaczany `failed` („brak heartbeatu”) przy odczycie ekranu Modele i przy próbie startu. Bez osobnego harmonogramu.
