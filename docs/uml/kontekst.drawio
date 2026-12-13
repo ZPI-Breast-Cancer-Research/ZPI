@@ -1,0 +1,73 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="kontekst" name="Kontekst systemu (C4)">
+    <mxGraphModel dx="1332" dy="881" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1100" pageHeight="860" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="hospital" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=bottom;align=left;spacingLeft=10;spacingBottom=6;fontSize=11;fontColor=#333333;" value="&lt;b&gt;Szpital&lt;/b&gt; [granica instalacji]: dane pacjentek nie opuszczają tej granicy" vertex="1">
+          <mxGeometry height="560" width="760" x="20" y="190" as="geometry" />
+        </mxCell>
+        <mxCell id="radiolog" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#FFFFFF;spacing=8;fillColor=#08427B;strokeColor=#073B6F;" value="&lt;b style=&quot;font-size:13px&quot;&gt;Radiolog&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Osoba]&lt;/font&gt;&lt;br&gt;&lt;br&gt;Dodaje badania i opisy, weryfikuje i poprawia maski oraz dane wyodrębnione z opisu." vertex="1">
+          <mxGeometry height="140" width="220" x="40" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="badacz" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#FFFFFF;spacing=8;fillColor=#08427B;strokeColor=#073B6F;" value="&lt;b style=&quot;font-size:13px&quot;&gt;Badacz&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Osoba]&lt;/font&gt;&lt;br&gt;&lt;br&gt;Przegląda wersje i metryki modeli, uruchamia dotrenowanie, przygotowuje i proponuje wersje modułu ekstrakcji." vertex="1">
+          <mxGeometry height="140" width="220" x="290" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="admin" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#FFFFFF;spacing=8;fillColor=#08427B;strokeColor=#073B6F;" value="&lt;b style=&quot;font-size:13px&quot;&gt;Administrator&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Osoba]&lt;/font&gt;&lt;br&gt;&lt;br&gt;Ma uprawnienia radiologa i badacza; zarządza kontami, decyduje o wersjach modeli, przegląda dziennik zdarzeń i stan systemu." vertex="1">
+          <mxGeometry height="140" width="220" x="540" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="maria" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#FFFFFF;spacing=8;fillColor=#1168BD;strokeColor=#0B4884;" value="&lt;b style=&quot;font-size:13px&quot;&gt;MARIA&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[System]&lt;/font&gt;&lt;br&gt;&lt;br&gt;Segmentacja zmian w MRI piersi, ekstrakcja danych z opisów, weryfikacja wyników i dotrenowanie modeli." vertex="1">
+          <mxGeometry height="150" width="220" x="340" y="560" as="geometry" />
+        </mxCell>
+        <mxCell id="pacs" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#FFFFFF;spacing=8;fillColor=#FFFFFF;strokeColor=#6B6B6B;fontColor=#555555;dashed=1;" value="&lt;b style=&quot;font-size:13px&quot;&gt;PACS szpitala&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[System zewnętrzny, docelowo]&lt;/font&gt;&lt;br&gt;&lt;br&gt;Archiwum badań obrazowych szpitala." vertex="1">
+          <mxGeometry height="110" width="150" x="30" y="580" as="geometry" />
+        </mxCell>
+        <mxCell id="team" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#FFFFFF;spacing=8;fillColor=#08427B;strokeColor=#073B6F;" value="&lt;b style=&quot;font-size:13px&quot;&gt;Zespół MARIA&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Osoba]&lt;/font&gt;&lt;br&gt;&lt;br&gt;Trenuje model bazowy offline i dostarcza jego wersje do instalacji." vertex="1">
+          <mxGeometry height="140" width="200" x="830" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="mamamia" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#FFFFFF;spacing=8;fillColor=#8C8C8C;strokeColor=#6B6B6B;" value="&lt;b style=&quot;font-size:13px&quot;&gt;MAMA-MIA&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Zewnętrzny zbiór danych]&lt;/font&gt;&lt;br&gt;&lt;br&gt;Publiczny zbiór MRI piersi z maskami ekspertów." vertex="1">
+          <mxGeometry height="120" width="200" x="830" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="r_rad" edge="1" parent="1" source="radiolog" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#555555;fontSize=10;fontColor=#333333;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.1364;entryY=0;entryDx=0;entryDy=0;" target="maria" value="Dodaje badania,&lt;br&gt;weryfikuje wyniki&lt;br&gt;[HTTPS]">
+          <mxGeometry relative="1" x="-0.62" as="geometry">
+            <Array as="points">
+              <mxPoint x="150" y="470" />
+              <mxPoint x="370" y="470" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="r_bad" edge="1" parent="1" source="badacz" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#555555;fontSize=10;fontColor=#333333;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.2727;entryY=0;entryDx=0;entryDy=0;" target="maria" value="Uruchamia dotrenowanie,&lt;br&gt;proponuje wersje modeli&lt;br&gt;[HTTPS]">
+          <mxGeometry relative="1" x="-0.25" as="geometry" />
+        </mxCell>
+        <mxCell id="r_adm" edge="1" parent="1" source="admin" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#555555;fontSize=10;fontColor=#333333;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.8182;entryY=0;entryDx=0;entryDy=0;" target="maria" value="Zarządza kontami&lt;br&gt;i wersjami modeli&lt;br&gt;[HTTPS]">
+          <mxGeometry relative="1" x="-0.62" as="geometry">
+            <Array as="points">
+              <mxPoint x="650" y="470" />
+              <mxPoint x="520" y="470" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="r_pacs" edge="1" parent="1" source="pacs" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#555555;fontSize=10;fontColor=#333333;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=6 4;fontColor=#555555;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="maria" value="Przesyła badania&lt;br&gt;[DICOM C-STORE]&lt;br&gt;&lt;i&gt;docelowo; obecnie&lt;br&gt;import ZIP&lt;/i&gt;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-6" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="r_team" edge="1" parent="1" source="team" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#555555;fontSize=10;fontColor=#333333;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="maria" value="Dostarcza model bazowy&lt;br&gt;(wagi + manifest)&lt;br&gt;i przypadki MAMA-MIA&lt;br&gt;do dotrenowania">
+          <mxGeometry relative="1" x="-0.35" as="geometry">
+            <Array as="points">
+              <mxPoint x="930" y="635" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="r_data" edge="1" parent="1" source="team" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#555555;fontSize=10;fontColor=#333333;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="mamamia" value="Trenuje model bazowy&lt;br&gt;na zbiorze [offline]">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="78" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fontSize=11;fillColor=#FFFFFF;strokeColor=#999999;" value="&lt;b&gt;Notacja C4, poziom kontekstu&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#08427B&quot;&gt;■&lt;/font&gt; osoba&amp;nbsp;&amp;nbsp;&lt;font color=&quot;#1168BD&quot;&gt;■&lt;/font&gt; opisywany system&amp;nbsp;&amp;nbsp;&lt;font color=&quot;#8C8C8C&quot;&gt;■&lt;/font&gt; system lub zbiór zewnętrzny&lt;br&gt;strzałka ciągła: relacja [technologia]&amp;nbsp;&amp;nbsp;strzałka i ramka przerywane: element docelowy, poza zakresem obecnej wersji" vertex="1">
+          <mxGeometry height="60" width="760" x="20" y="780" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

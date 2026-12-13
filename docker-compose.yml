@@ -66,6 +66,8 @@ services:
       redis:
         condition: service_healthy
     volumes: [./backend:/app/backend, ./data:/data]
+    # llm: lists the models of the llm-server container for the extraction version form
+    networks: [default, llm]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=5)"]
       interval: 10s

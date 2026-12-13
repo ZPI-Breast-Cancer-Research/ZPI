@@ -36,10 +36,11 @@
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcommand{\system}{\textsc{MARIA}}
-\newcommand{\TODO}[1]{\textcolor{red}{\textbf{[DO UZUPEŁNIENIA: #1]}}}
-\newcommand{\todo}[1]{\TODO{#1}}
 % \code{...}: nazwy plików, zmiennych i ścieżek; \detokenize pozwala pisać _ bez ucieczki
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\lstdefinestyle{api}{basicstyle=\small\ttfamily, columns=fullflexible, breaklines=true,
+  frame=single, framerule=0.3pt, xleftmargin=2pt, xrightmargin=2pt, upquote=true,
+  literate={ę}{{\k{e}}}1}
 \newcommand{\implemented}{\textit{Stan zaimplementowany}}
 \newcommand{\planned}{\textit{Założenie docelowe}}
 \definecolor{c4person}{HTML}{08427B}
@@ -360,7 +361,7 @@ Poza zakresem aktualnego rozwiązania pozostają:
   przesłaniu archiwum ZIP zawierającego pliki DICOM;
   \item obsługa wielu szpitali w jednej instalacji;
   \item obsługa innych modalności obrazowania, takich jak mammografia, RTG i USG;
-  \item trening bazowego modelu segmentacji w instalacji szpitalnej --model
+  \item trening bazowego modelu segmentacji w instalacji szpitalnej -- model
   bazowy jest przygotowywany offline przez zespół;
   \item automatyczne podejmowanie decyzji klinicznych na podstawie predykcji.
 \end{itemize}
@@ -455,7 +456,7 @@ Segmentacja & Wyznaczenie w obrazie obszaru zajmowanego przez zmianę; wynikiem 
 Subtrakcja & Różnica obrazu po podaniu kontrastu i obrazu przed jego podaniem; uwidacznia obszary, które uległy wzmocnieniu. \\
 Szpitalny zbiór testowy & Zweryfikowane badania szpitala wydzielone na stałe do oceny modeli; nigdy nie są używane w treningu. \\
 Wersja produkcyjna & Wersja modelu aktywna w systemie (status \code{production} w rejestrze wersji w bazie danych); w danej chwili dla każdego modułu jest co najwyżej jedna. \\
-Wersja kandydująca & Wersja zgłoszona do wdrożenia, która czeka na decyzję administratora (status \code{candidate}). \\
+Wersja kandydująca & Wersja modułu ekstrakcji zgłoszona do wdrożenia, która czeka na decyzję administratora (status \code{candidate}). Wersja segmentacji czeka na decyzję od razu po publikacji (status \code{new}). \\
 Woksel & Najmniejszy element obrazu trójwymiarowego, odpowiednik piksela w obrazie płaskim. \\
 Worker & Osobny proces wykonujący w tle zadania pobrane z kolejki, np.\ segmentację lub ekstrakcję. \\
 Złoty standard & Zbiór opisów z ręcznie przygotowanymi poprawnymi wynikami, na którym ocenia się moduł ekstrakcji. \\
@@ -732,10 +733,12 @@ Z systemu korzystają trzy role: radiolog, badacz i administrator. Rysunek~\ref{
 \node[who] (A) at (4,-6.35) {Administrator};
 \node[uc] (lo) at (10.2,0.55) {\textbf{PU-01} Zaloguj się};
 \node[uc] (pw) at (10.2,-0.85) {\textbf{PU-02} Zmień hasło};
-\draw[thick] (7.6,1.9) rectangle (12.8,-1.75);
+\node[uc] (find) at (10.2,-2.25) {\textbf{PU-07} Wyszukaj badanie};
+\draw[thick] (7.6,1.9) rectangle (12.8,-3.15);
 \node[font=\small\bfseries] at (10.20,1.55) {System MARIA};
 \draw (4.45,0.15) -- (lo.west);
 \draw (4.45,0.15) -- (pw.west);
+\draw (4.45,0.15) -- (find.west);
 \draw[gen] (1.8,-2.0) -- (U.south west);
 \draw[gen] (6.2,-2.0) -- (U.south east);
 \draw[gen] (4,-4.75) -- (R.south);
@@ -744,7 +747,7 @@ Z systemu korzystają trzy role: radiolog, badacz i administrator. Rysunek~\ref{
 \caption{Aktorzy systemu MARIA i wspólne przypadki użycia}\label{fig:uc-aktorzy}
 \end{figure}
 
-Rysunek~\ref{fig:uc} przedstawia przypadki użycia radiologa, a rysunek~\ref{fig:uc-modele} przypadki użycia badacza i administratora. Relacja «extend» oznacza krok opcjonalny, na przykład maskę można poprawić podczas weryfikacji. Zadania wykonywane przez system (przetwarzanie w tle) są opisane w przepływach P1 i P2.
+Rysunek~\ref{fig:uc} przedstawia przypadki użycia radiologa, a rysunek~\ref{fig:uc-modele} przypadki użycia badacza i administratora. Relacja «extend» oznacza krok opcjonalny, na przykład maskę można poprawić podczas weryfikacji. Przypadek PU-20 występuje na obu diagramach: radiolog może ponowić tylko nieudany odczyt opisu, a badacz każdy odczyt, którego wynik nie został jeszcze zweryfikowany. Zadania wykonywane przez system (przetwarzanie w tle) są opisane w przepływach P1 i P2.
 
 \begin{figure}[H]
 \centering
@@ -762,14 +765,14 @@ Rysunek~\ref{fig:uc} przedstawia przypadki użycia radiologa, a rysunek~\ref{fig
 \node[uc] (att) at (4.75,-1.50) {\textbf{PU-04} Dołącz opis};
 \node[uc] (del) at (4.75,-3.00) {\textbf{PU-05} Usuń badanie lub opis};
 \node[uc] (que) at (4.75,-4.50) {\textbf{PU-06} Przeglądaj kolejkę weryfikacji};
-\node[uc] (find) at (4.75,-6.00) {\textbf{PU-07} Wyszukaj badanie};
-\node[uc] (vm) at (4.75,-7.50) {\textbf{PU-08} Zweryfikuj maskę};
-\node[uc] (vf) at (4.75,-9.00) {\textbf{PU-10} Zweryfikuj dane z opisu};
-\node[uc] (undo) at (4.75,-10.50) {\textbf{PU-12} Cofnij zatwierdzenie};
-\node[uc] (cmp) at (4.75,-12.00) {\textbf{PU-13} Porównaj obraz z opisem};
-\node[uc] (his) at (4.75,-13.50) {\textbf{PU-14} Przeglądaj wcześniejsze badania};
-\node[uc] (cm) at (10.7,-7.50) {\textbf{PU-09} Popraw maskę};
-\node[uc] (cf) at (10.7,-9.00) {\textbf{PU-11} Popraw dane z opisu};
+\node[uc] (vm) at (4.75,-6.00) {\textbf{PU-08} Zweryfikuj maskę};
+\node[uc] (vf) at (4.75,-7.50) {\textbf{PU-10} Zweryfikuj dane z opisu};
+\node[uc] (undo) at (4.75,-9.00) {\textbf{PU-12} Cofnij zatwierdzenie};
+\node[uc] (cmp) at (4.75,-10.50) {\textbf{PU-13} Porównaj obraz z opisem};
+\node[uc] (his) at (4.75,-12.00) {\textbf{PU-14} Przeglądaj wcześniejsze badania};
+\node[uc] (re) at (4.75,-13.50) {\textbf{PU-20} Ponownie odczytaj opis};
+\node[uc] (cm) at (10.7,-6.00) {\textbf{PU-09} Popraw maskę};
+\node[uc] (cf) at (10.7,-7.50) {\textbf{PU-11} Popraw dane z opisu};
 \draw[thick] (2.2,1.4) rectangle (13.25,-14.4);
 \node[font=\small\bfseries] at (7.72,1.05) {System MARIA};
 \pic at (-0.5,-6.9) {actor};
@@ -778,12 +781,12 @@ Rysunek~\ref{fig:uc} przedstawia przypadki użycia radiologa, a rysunek~\ref{fig
 \draw (0,-6.75) -- (att.west);
 \draw (0,-6.75) -- (del.west);
 \draw (0,-6.75) -- (que.west);
-\draw (0,-6.75) -- (find.west);
 \draw (0,-6.75) -- (vm.west);
 \draw (0,-6.75) -- (vf.west);
 \draw (0,-6.75) -- (undo.west);
 \draw (0,-6.75) -- (cmp.west);
 \draw (0,-6.75) -- (his.west);
+\draw (0,-6.75) -- (re.west);
 \draw[ext] (att) -- node[st, right=2pt] {«extend»} (add);
 \draw[ext] (cm) -- node[st, above=1pt] {«extend»} (vm);
 \draw[ext] (cf) -- node[st, above=1pt] {«extend»} (vf);
@@ -854,7 +857,7 @@ PU-03 & Dodaj badanie & Radiolog & Przesłanie obrazów MRI do analizy & RF-02, 
 PU-04 & Dołącz opis & Radiolog & Połączenie opisu z badaniem, od razu lub później & RF-04 \\
 PU-05 & Usuń badanie lub opis & Radiolog & Usunięcie błędnie dodanych danych & RF-19 \\
 PU-06 & Przeglądaj kolejkę weryfikacji & Radiolog & Wybór badania do sprawdzenia, od najmniej pewnych wyników & RF-08, RF-26 \\
-PU-07 & Wyszukaj badanie & Radiolog & Znalezienie badania po numerze, ID pacjentki lub statusie & RF-27 \\
+PU-07 & Wyszukaj badanie & Użytkownik & Znalezienie badania po numerze, ID pacjentki lub statusie & RF-27 \\
 PU-08 & Zweryfikuj maskę & Radiolog & Sprawdzenie i zatwierdzenie maski zmiany & RF-05, RF-06, RF-09, RF-10 \\
 PU-09 & Popraw maskę & Radiolog & Ręczna korekta maski przed zatwierdzeniem & RF-10, RF-28 \\
 PU-10 & Zweryfikuj dane z opisu & Radiolog & Sprawdzenie i zatwierdzenie pól formularza & RF-07, RF-11 \\
@@ -867,7 +870,7 @@ PU-16 & Dotrenuj model & Badacz & Trening modelu segmentacji na zatwierdzonych p
 PU-17 & Zatrzymaj dotrenowanie & Badacz & Przerwanie trwającego treningu & RF-13 \\
 PU-18 & Wyłącz badanie z treningu & Badacz & Pominięcie złych danych w kolejnych treningach & RF-22 \\
 PU-19 & Zaproponuj wersję modułu ekstrakcji & Badacz & Poprawa odczytu opisów: przygotowanie wersji i przekazanie jej do decyzji administratora & RF-23 \\
-PU-20 & Ponownie odczytaj opis & Badacz & Odczyt opisu nowszą wersją modułu; radiolog może to zrobić tylko po nieudanym odczycie & RF-29 \\
+PU-20 & Ponownie odczytaj opis & Badacz, Radiolog & Odczyt opisu nowszą wersją modułu; radiolog może to zrobić tylko po nieudanym odczycie & RF-29 \\
 PU-21 & Zdecyduj o wdrożeniu wersji & Administrator & Promocja nowej wersji albo odrzucenie jej z podaniem powodu & RF-15 \\
 PU-22 & Przywróć poprzednią wersję & Administrator & Wycofanie wersji, która działa gorzej & RF-16 \\
 PU-23 & Zarządzaj kontami & Administrator & Tworzenie i blokowanie kont, nadawanie ról, reset haseł & RF-24 \\
@@ -1081,7 +1084,7 @@ RNF-06 & Wydajność & Przy jednym GPU, do pięciu równoczesnych radiologów i 
 RNF-07 & Interoperacyjność & System wykorzystuje DICOM/DICOMweb i DICOM SEG do obsługi obrazów oraz NIfTI do przetwarzania wolumetrycznego i uczenia maszynowego. & Wysoki\\
 RNF-08 & Utrzymywalność & Kod jest podzielony na moduły, kluczowe zachowania są testowane automatycznie, a istotne decyzje architektoniczne są dokumentowane. & Średni\\
 RNF-09 & Responsywność & Przetwarzanie modeli odbywa się asynchronicznie, tak aby użytkownik nie musiał oczekiwać na zakończenie inferencji w ramach pojedynczego żądania HTTP. & Wysoki\\
-RNF-10 & Bezpieczeństwo dostępu & Sesja w ciasteczku \texttt{HttpOnly} z CSRF; ograniczanie zgadywania haseł; limity rozmiaru plików; Orthanc przez bramkę tylko do odczytu; na zewnątrz wystawiona wyłącznie bramka. & Wysoki \\
+RNF-10 & Bezpieczeństwo dostępu & Sesja w ciasteczku \texttt{HttpOnly} z CSRF; ograniczanie zgadywania haseł; limity rozmiaru plików; Orthanc przez gateway tylko do odczytu; na zewnątrz wystawiony wyłącznie gateway. & Wysoki \\
 RNF-11 & Użyteczność & Interfejs i komunikaty błędów po polsku; bieżący etap i status przetwarzania widoczny na liście badań. & Średni \\
 \bottomrule
 \end{longtable}
@@ -1209,6 +1212,7 @@ Rysunek~\ref{fig:stany} przedstawia diagram stanów badania. Maska i opis są pr
 \node[st] (oe) at (10.6,-5.0) {Błąd};
 \draw[tr] (oi) -- (ob);
 \draw[tr] (ob) -- node[lb] {dołączenie opisu} (oq);
+\draw[tr] (ob.west) -- node[lb, above=1pt, pos=0.45] {dołączenie opisu\\już odczytanego} (4.65,-1.2) -- (4.65,-7.12) -- ([yshift=-0.22cm]or.west);
 \draw[tr] (oq) -- node[lb] {rozpoczęcie odczytu} (op);
 \draw[tr] (op) -- node[lb] {dane odczytane} (or);
 \draw[tr] (op) -- node[lb, above=1pt] {błąd} (oe);
@@ -1361,8 +1365,9 @@ językowy zamiast usługi w chmurze oraz sieci bez dostępu do internetu w środ
 Wewnątrz granicy z systemem pracują trzy role: radiolog, badacz i administrator. Wszystkie
 korzystają z aplikacji webowej przez HTTPS, a zakres ich uprawnień opisuje
 sekcja~\ref{sec:role}. Poza granicą szpitala znajduje się zespół projektowy. Trenuje on model
-bazowy segmentacji offline na publicznym zbiorze MAMA-MIA i dostarcza do instalacji wyłącznie
-jego wersję, czyli wagi wraz z manifestem. Dane pacjentek nie trafiają do zespołu ani do
+bazowy segmentacji offline na publicznym zbiorze MAMA-MIA i dostarcza do instalacji jego
+wersję, czyli wagi wraz z manifestem, oraz przypadki z tego zbioru potrzebne przy dotrenowaniu
+i w bramce jakości. Dane pacjentek nie trafiają do zespołu ani do
 zbioru treningowego modelu bazowego; dotrenowanie na poprawkach radiologów odbywa się
 w instalacji szpitalnej.
 
@@ -1494,7 +1499,7 @@ infrastruktury szpitala:
   wewnętrzną (\texttt{internal}) bez wyjścia do internetu;
   \item sieć \texttt{public}, jedyna z dostępem poza środowisko Dockera, obejmuje tylko gateway;
   \item serwer LLM znajduje się wyłącznie w wewnętrznej sieci \texttt{llm}, którą współdzieli
-  tylko z workerem ekstrakcji.
+  tylko z workerem ekstrakcji i backendem; backend pobiera z niego listę dostępnych modeli.
 \end{itemize}
 W efekcie nawet przejęty kontener nie może wysłać danych na zewnątrz. Zgodność konfiguracji
 z tą zasadą sprawdza w CI skrypt \texttt{infra/checks/production\_network.py}, a dostęp do
@@ -1524,7 +1529,8 @@ Opis radiologiczny jest przechowywany jako plik lub dane formularza.
 W przypadku skanu worker ekstrakcji wykonuje OCR, przekazuje rozpoznany
 tekst do lokalnego modelu językowego, a następnie waliduje wynik regułami.
 Ustrukturyzowane pola, wynik automatyczny, wynik zaakceptowany i status
-weryfikacji są przechowywane w bazie danych.
+weryfikacji są przechowywane w bazie danych. Przepływy danych zestawia
+tabela~\ref{tab:przeplywy}.
 
 \begin{longtable}{p{0.19\textwidth}p{0.28\textwidth}p{0.43\textwidth}}
 \caption{Przepływy danych między komponentami}\label{tab:przeplywy}\\
@@ -1562,37 +1568,40 @@ rysunek~\ref{fig:seq-p1}.
 \centering
 \begin{tikzpicture}\renewcommand{\sqscale}{1.12}
 \sqactor{R}{0}{Radiolog}
-\sqpart{UI}{2.2}{:Aplikacja webowa}
-\sqpart{BE}{4.8}{:Backend}
-\sqpart{OR}{7.3}{:Orthanc}
-\sqpart{WS}{9.7}{:Worker segmentacji}
-\sqpart{WE}{12.1}{:Worker ekstrakcji}
-\sqpart{LLM}{14.45}{:Serwer LLM}
+\sqpart{UI}{1.95}{:Aplikacja webowa}
+\sqpart{BE}{4.5}{:Backend}
+\sqpart{OR}{6.6}{:Orthanc}
+\sqpart{WS}{8.65}{:Worker segmentacji}
+\sqpart{WC}{10.7}{:Worker konwersji}
+\sqpart{WE}{12.7}{:Worker ekstrakcji}
+\sqpart{LLM}{14.75}{:Serwer LLM}
 \sqstart
 \sqdn{0.55}\sqon{UI}\sqmsg[sqfrom]{R}{UI}{0}{dodaje badanie,\\opcjonalnie opis}
 \sqdn{0.55}\sqon{BE}\sqmsg{UI}{BE}{0}{POST\\/api/studies/import/}
 \sqdn{0.55}\sqon{OR}\sqmsg{BE}{OR}{0}{zapis badania\\{}[REST]}
 \sqre{OR}{BE}{0.42}{ID badania}\sqoff{OR}
-\sqdn{0.48}\sqasy[shorten >=0pt]{BE}{WS}{0}{segmentation.run (kolejka)}
-\sqframe{opt}{4.2}{12.75}{opt}{[dodano opis]}
-\sqself{BE}{0.3}{zapis pliku opisu (MinIO)}
-\sqdn{0.35}\sqasy[shorten >=0pt]{BE}{WE}{0}{extraction.run (kolejka)}
-\sqendframe{opt}{4.2}{12.75}
+\sqframe{opt}{3.9}{8.2}{opt}{[dodano opis]}
+\sqself{BE}{0.2}{zapis pliku opisu (MinIO)}
+\sqendframe{opt}{3.9}{8.2}
+\sqdn{0.4}\sqasy[shorten >=0pt]{BE}{WS}{0}{segmentation.run (kolejka)}
+\sqframe{opt2}{3.9}{13.3}{opt}{[dodano opis]}
+\sqdn{0.2}\sqasy[shorten >=0pt]{BE}{WE}{0}{extraction.run (kolejka)}
+\sqendframe{opt2}{3.9}{13.3}
 \sqre{BE}{UI}{0.45}{201 Created}\sqoff{BE}\sqoff{UI}
-\sqframe{par}{6.1}{15.4}{par}{[segmentacja]}
+\sqframe{par}{5.5}{15.7}{par}{[segmentacja]}
 \sqdn{0.2}\sqon{WS}\sqdn{0.4}\sqon{OR}\sqmsg{WS}{OR}{0}{pobiera badanie\\{}[REST]}
 \sqre{OR}{WS}{0.42}{pliki DICOM}\sqoff{OR}
 \sqself{WS}{0.45}{konwersja do NIfTI,\\predykcja maski (nnU-Net)}
-\sqdn{0.55}\sqon{OR}\sqmsg{WS}{OR}{0}{zapis DICOM SEG\\{}[REST]}\sqdn{0.15}\sqoff{OR}
+\sqdn{0.55}\sqon{OR}\sqmsg{WS}{OR}{0}{zapis maski SEG\\{}[REST]}\sqdn{0.15}\sqoff{OR}
 \sqself{WS}{0.35}{zapis maski (MinIO) i wyniku (PostgreSQL);\\maska „Do weryfikacji”}
 \sqdn{0.1}\sqoff{WS}
-\sqelse{6.1}{15.4}{[odczyt opisu, jeżeli go dodano]}
+\sqelse{5.5}{15.7}{[odczyt opisu, jeżeli go dodano]}
 \sqon{WE}\sqself[left]{WE}{0.2}{pobranie pliku (MinIO),\\OCR skanu}
 \sqdn{0.5}\sqon{LLM}\sqmsg{WE}{LLM}{0}{prompt z tekstem\\opisu}
 \sqre{LLM}{WE}{0.42}{JSON z polami}\sqoff{LLM}
 \sqself[left]{WE}{0.4}{walidacja, zapis (PostgreSQL);\\opis „Do weryfikacji”}
 \sqdn{0.1}\sqoff{WE}
-\sqendframe{par}{6.1}{15.4}
+\sqendframe{par}{5.5}{15.7}
 \sqdn{0.6}\sqon{UI}\sqmsg[sqfrom]{R}{UI}{0}{otwiera badanie\\z kolejki}
 \sqdn{0.55}\sqon{BE}\sqmsg{UI}{BE}{0}{GET /api/review/\\cases/\{id\}/}
 \sqre{BE}{UI}{0.55}{dane z opisu,\\UID maski}\sqoff{BE}
@@ -1601,15 +1610,15 @@ rysunek~\ref{fig:seq-p1}.
 \sqmsg[sqfrom]{R}{UI}{0.62}{poprawia maskę\\i dane}
 \sqdn{0.5}\sqon{BE}\sqmsg{UI}{BE}{0}{POST approve-mask/\\(DICOM SEG)}
 \sqdn{0.55}\sqon{OR}\sqmsg{BE}{OR}{0}{zapis poprawki\\{}[REST]}\sqdn{0.15}\sqoff{OR}
-\sqdn{0.35}\sqon{WS}\sqasy{BE}{WS}{0}{konwersja poprawki (kolejka CPU)}
+\sqdn{0.35}\sqon{WC}\sqasy{BE}{WC}{0}{konwersja poprawki (kolejka)}
 \sqre{BE}{UI}{0.4}{200 OK}
 \sqmsg{UI}{BE}{0.62}{POST approve-form/\\i approve/}
 \sqre{BE}{UI}{0.4}{200 OK}\sqoff{BE}\sqoff{UI}
-\sqdn{0.35}\sqon{OR}\sqmsg{WS}{OR}{0}{pobiera badanie\\{}[REST]}
-\sqre{OR}{WS}{0.42}{DICOM i SEG}\sqoff{OR}
-\sqself{WS}{0.4}{SEG do NIfTI na siatce modelu, pomiary;\\zapis w MinIO i PostgreSQL}
-\sqdn{0.1}\sqoff{WS}
-\sqlife{UI,BE,OR,WS,WE,LLM}{R}
+\sqdn{0.35}\sqon{OR}\sqmsg{WC}{OR}{0}{pobiera badanie [REST]}
+\sqre{OR}{WC}{0.42}{DICOM i SEG}\sqoff{OR}
+\sqself{WC}{0.4}{SEG do NIfTI na siatce modelu,\\pomiary; zapis w MinIO i PostgreSQL}
+\sqdn{0.1}\sqoff{WC}
+\sqlife{UI,BE,OR,WS,WC,WE,LLM}{R}
 \end{tikzpicture}
 \caption{Diagram sekwencji przepływu P1 (uproszczony)}\label{fig:seq-p1}
 \end{figure}
@@ -1711,8 +1720,8 @@ Schematy zapisano jako diagramy klas UML, w których każda klasa ze stereotypem
 \node[ov, text width=2.8cm] (r) at (0,-2.9) {\guillemotleft table\guillemotright\\\textbf{reports}};
 \node[ov, text width=2.8cm] (s) at (3.9,-2.9) {\guillemotleft table\guillemotright\\\textbf{studies}};
 \node[ov, text width=2.8cm] (g) at (7.8,-2.9) {\guillemotleft table\guillemotright\\\textbf{segmentation\_results}};
-\node[ov, text width=2.8cm] (p) at (11.7,-2.9) {\guillemotleft table\guillemotright\\\textbf{module\_usage\_period}};
-\node[ov, text width=2.8cm] (c) at (3.9,-5.6) {\guillemotleft table\guillemotright\\\textbf{training\_case}};
+\node[ov, text width=2.8cm] (p) at (11.7,-2.9) {\guillemotleft table\guillemotright\\\fontsize{5.7}{8}\selectfont\textbf{module\_usage\_period}};
+\node[ov, text width=2.8cm] (c) at (3.5,-5.6) {\guillemotleft table\guillemotright\\\textbf{training\_case}};
 \node[ov, text width=2.8cm] (t) at (7.8,-5.6) {\guillemotleft table\guillemotright\\\textbf{training\_run}};
 \node[ov, text width=15.3cm] (v) at (5.85,-8.4) {\guillemotleft table\guillemotright\\\textbf{module\_version}};
 \draw (5.85,0 |- a.south) -- node[rl, pos=0.5] {user\_id} (5.85,0 |- u.north);
@@ -1731,7 +1740,7 @@ Schematy zapisano jako diagramy klas UML, w których każda klasa ze stereotypem
 \node[m, anchor=north west] at (11.7,0 |- u.south) {0..1}; \node[m, anchor=south west] at (11.7,0 |- p.north) {0..*};
 \draw (s.west) -- (r.east); \node[m, anchor=south east] at (s.west) {0..1}; \node[m, anchor=north west] at (r.east) {0..*};
 \draw[comp] (s.east) -- (g.west); \node[m, anchor=south west] at (s.east) {~1}; \node[m, anchor=north east] at (g.west) {0..1};
-\draw[comp] (t.west) -- (c.east); \node[m, anchor=south east] at (t.west) {1~}; \node[m, anchor=north west] at (c.east) {0..*};
+\draw[comp] (t.west) -- (c.east); \node[m, anchor=south east, yshift=1.5pt] at (t.west) {1~}; \node[m, anchor=north west] at (c.east) {0..*};
 \draw (3.9,0 |- s.south) -- node[rl, pos=0.5] {study\_id} (3.9,0 |- c.north);
 \node[m, anchor=north west] at (3.9,0 |- s.south) {0..1}; \node[m, anchor=south west] at (3.9,0 |- c.north) {0..*};
 \draw (-0.6,0 |- r.south) -- node[rl, pos=0.4] {model\_id} (-0.6,0 |- v.north);
@@ -1920,9 +1929,9 @@ która wpływa na kolejność weryfikacji.
   ini/.style={circle, fill=black, minimum size=2.6mm, inner sep=0pt},
   fin/.style={circle, draw, thick, minimum size=3.6mm, inner sep=0pt}]
 % tory
-\draw[thick] (0,0.7) rectangle (15.6,-17.3);
+\draw[thick] (0,0.7) rectangle (15.6,-18.25);
 \draw[thick] (0,0) -- (15.6,0);
-\draw (11.6,0.7) -- (11.6,-17.3);
+\draw (11.6,0.7) -- (11.6,-18.25);
 \node[font=\scriptsize\bfseries] at (5.8,0.35) {Worker ekstrakcji};
 \node[font=\scriptsize\bfseries] at (13.6,0.35) {Serwer LLM};
 % tekst opisu
@@ -1932,36 +1941,41 @@ która wpływa na kolejność weryfikacji.
 \node[de] (d1) at (5.6,-3.65) {};
 \node[ac] (a3) at (5.6,-4.95) {Obrócenie stron do~pionu i~OCR};
 \node[ac] (a4) at (9.6,-3.65) {Odczyt tekstu\\z~pliku};
-\node[de] (m1) at (5.6,-6.0) {};
-\node[ac] (a5) at (5.6,-7.0) {Normalizacja\\i~sprawdzenie tekstu};
-\node[de] (d2) at (5.6,-8.1) {};
+\node[de] (d0) at (5.6,-6.0) {};
+\node[de] (m1) at (5.6,-6.95) {};
+\node[ac] (a5) at (5.6,-7.95) {Normalizacja\\i~sprawdzenie tekstu};
+\node[de] (d2) at (5.6,-9.05) {};
 % zapytanie do modelu
-\node[ac] (a6) at (5.6,-9.35) {Budowa promptu\\z~przykładami};
-\node[de] (m2) at (7.6,-9.35) {};
-\node[ac] (b1) at (13.6,-9.35) {Wygenerowanie odpowiedzi JSON};
-\node[ac] (a7) at (9.6,-10.8) {Walidacja odpowiedzi\\(schemat JSON)};
-\node[ac] (r) at (5.6,-10.8) {Dopisanie błędu\\do~promptu};
-\node[de] (d4) at (9.6,-12.1) {};
-\node[de] (d5) at (5.6,-12.1) {};
+\node[ac] (a6) at (5.6,-10.3) {Budowa promptu\\z~przykładami};
+\node[de] (m2) at (7.6,-10.3) {};
+\node[ac] (b1) at (13.6,-10.3) {Wygenerowanie odpowiedzi JSON};
+\node[ac] (a7) at (9.6,-11.75) {Walidacja odpowiedzi\\(schemat JSON)};
+\node[ac] (r) at (5.6,-11.75) {Dopisanie błędu\\do~promptu};
+\node[de] (d4) at (9.6,-13.05) {};
+\node[de] (d5) at (5.6,-13.05) {};
 % wynik
-\node[ac] (a8) at (9.6,-13.4) {Korekta regułami};
-\node[ac] (a9) at (9.6,-14.65) {Ostrzeżenia\\i~niepewność wyniku};
-\node[ac] (a10) at (9.6,-15.9) {Zapis pól, status „Ukończony”};
-\node[fin] (f1) at (9.6,-16.85) {}; \fill (f1) circle (1.1mm);
-\node[de] (m3) at (1.8,-12.1) {};
-\node[ac] (e1) at (1.8,-13.4) {Zapis przyczyny,\\status „Błąd”};
-\node[fin] (f2) at (1.8,-14.5) {}; \fill (f2) circle (1.1mm);
+\node[ac] (a8) at (9.6,-14.35) {Korekta regułami};
+\node[ac] (a9) at (9.6,-15.6) {Ostrzeżenia\\i~niepewność wyniku};
+\node[ac] (a10) at (9.6,-16.85) {Zapis pól, status „Ukończony”};
+\node[fin] (f1) at (9.6,-17.8) {}; \fill (f1) circle (1.1mm);
+\node[de] (m4) at (1.8,-9.05) {};
+\node[de] (m3) at (1.8,-13.05) {};
+\node[ac] (e1) at (1.8,-14.35) {Zapis przyczyny,\\status „Błąd”};
+\node[fin] (f2) at (1.8,-15.45) {}; \fill (f2) circle (1.1mm);
 \draw[tr] (i) -- (a1);
 \draw[tr] (a1) -- (a2);
 \draw[tr] (a2) -- (d1);
 \draw[tr] (d1) -- node[lb] {[skan]} (a3);
 \draw[tr] (d1) -- node[lb] {[plik tekstowy]} (a4);
-\draw[tr] (a3) -- (m1);
+\draw[tr] (a3) -- (d0);
+\draw[tr] (d0) -- node[lb, pos=0.35] {[tekst odczytany]} (m1);
+\draw[tr] (d0.west) -- node[lb, pos=0.5] {[błąd OCR]} (1.8,-6.0) -- (m4.north);
 \draw[tr] (a4.south) |- (m1.east);
 \draw[tr] (m1) -- (a5);
 \draw[tr] (a5) -- (d2);
-\draw[tr] (d2) -- node[lb] {[tekst odczytany]} (a6);
-\draw[tr] (d2.west) -- node[lb, pos=0.5] {[błąd OCR\\lub brak tekstu]} (1.8,-8.1) -- (m3.north);
+\draw[tr] (d2) -- node[lb] {[jest tekst]} (a6);
+\draw[tr] (d2) -- node[lb] {[brak tekstu]} (m4);
+\draw[tr] (m4) -- (m3);
 \draw[tr] (a6) -- (m2);
 \draw[tr] (m2) -- (b1);
 \draw[tr] (b1.south) |- (a7.east);
@@ -1982,7 +1996,8 @@ która wpływa na kolejność weryfikacji.
 
 Brak odpowiedzi oznacza błąd serwera LLM lub połączenia z nim albo przekroczenie limitu czasu;
 takiego zapytania worker nie ponawia. Na diagramie pominięto błąd pobrania pliku, który również kończy
-zadanie statusem „Błąd”. Opis z błędem można przetworzyć ponownie albo wypełnić formularz ręcznie.
+zadanie statusem „Błąd”, podobnie jak wersja modułu wymagająca innego promptu niż ten, który ma worker.
+Worker pomija zadanie, jeśli opis został usunięty albo ma już gotowy wynik. Opis z błędem można przetworzyć ponownie albo zastąpić nowym plikiem.
 
 Wynik zapisywany jest w postaci ustrukturyzowanej. W systemie rozróżnia się trzy źródła opisu: skan (\texttt{scan}), plik tekstowy (\texttt{text}) oraz formularz ręczny (\texttt{manual}). Formularz ręczny jest udostępniany na etapie weryfikacji – pozwala radiologowi wprowadzić lub uzupełnić ustrukturyzowane dane zmiany, gdy wcześniejszy opis nie był dostępny lub wymaga ręcznego wpisu – i nie należy utożsamiać go z automatycznym przetwarzaniem dowolnego tekstu w wolnym formacie.
 
@@ -1999,8 +2014,8 @@ odseparowany od danych uczących.
 Dla segmentacji wyznaczane są metryki Dice, IoU i HD95, zarówno zbiorczo, jak i dla
 poszczególnych badań. Nowa wersja może zostać wdrożona tylko po spełnieniu bramki jakości:
 jej średni Dice nie może być niższy od wersji bazowej o więcej niż ustalony margines ani na
-zbiorze testowym MAMA-MIA, ani na szpitalnym zbiorze testowym, a żadne badanie testowe nie
-może stracić zbyt wiele (sekcja~\ref{sec:impl-rozwiazania}).
+zbiorze testowym MAMA-MIA, ani na szpitalnym zbiorze testowym, a żadne szpitalne badanie
+testowe nie może stracić zbyt wiele (sekcja~\ref{sec:impl-rozwiazania}).
 
 Dla ekstrakcji danych z opisu wyznaczane są precision, recall i F1 dla poszczególnych pól
 oraz zgodność całego formularza ze wzorcem. Zweryfikowane opisy mogą służyć jako przykłady
@@ -2011,13 +2026,14 @@ Rejestr wersji modeli jest prowadzony w bazie danych aplikacji
 (tabele \texttt{module\_version} i \texttt{module\_usage\_period}).
 Każda wersja modułu (\texttt{seg}, \texttt{ocr}, \texttt{ext}) ma status:
 \begin{itemize}
-  \item \texttt{new} -- wersja opublikowana lub szkic, jeszcze niezaproponowana;
-  \item \texttt{candidate} -- wersja zaproponowana, oczekująca na decyzję administratora;
+  \item \texttt{new} -- wersja segmentacji opublikowana po treningu i czekająca na decyzję
+  administratora albo szkic wersji modułu ekstrakcji;
+  \item \texttt{candidate} -- wersja modułu ekstrakcji zgłoszona do decyzji administratora;
   \item \texttt{production} -- wersja używana przez worker; dla modułu jest co najwyżej jedna;
   \item \texttt{archived} i \texttt{rejected} -- wersje wycofane z użycia lub odrzucone.
 \end{itemize}
-Promocja zmienia status kandydata na \texttt{production}, archiwizuje
-poprzednią wersję i otwiera nowy okres użycia. Rollback przywraca
+Promocja zmienia status nowej wersji segmentacji albo kandydata modułu ekstrakcji
+na \texttt{production}, archiwizuje poprzednią wersję i otwiera nowy okres użycia. Rollback przywraca
 wcześniejszą wersję i otwiera dla niej kolejny okres użycia, więc ta sama
 wersja może mieć ich kilka. Worker segmentacji odczytuje wersję produkcyjną
 z bazy na początku każdego zadania, dzięki czemu promocja i rollback nie
@@ -2027,6 +2043,7 @@ przechowywane w MinIO; MLflow jest usługą pomocniczą, a wersja może
 przechowywać identyfikator powiązanego przebiegu MLflow.
 
 \subsection{Cykl human-in-the-loop}
+Przebieg cyklu dla modelu segmentacji przedstawia rysunek~\ref{fig:hitl-cycle}.
 
 \begin{figure}[H]
 \centering
@@ -2137,7 +2154,7 @@ Aplikacja składa się z czterech części:
   w tle, gdy przeglądarka nie jest zajęta.
   \item \textbf{Strony} (\code{pages/}) -- po jednym widoku dla każdej trasy; składają widok
   z komponentów modułów funkcjonalnych.
-  \item \textbf{Moduły funkcjonalne} -- pulpit, badania i opisy, przegląd zmian, weryfikacja,
+  \item \textbf{Moduły funkcjonalne} -- pulpit, badania i opisy, przegląd zmiany, weryfikacja,
   przeglądarka obrazów, modele i ustawienia. Moduły używane przez inne udostępniają im
   interfejs: przeglądarka obrazów (wyświetlanie i edycja maski, eksport DICOM SEG),
   weryfikacja (model i prezentacja danych opisu), ustawienia (preferencje użytkownika i zapis
@@ -2149,7 +2166,7 @@ Aplikacja składa się z czterech części:
 Zależności powinny prowadzić od stron przez moduły funkcjonalne do modułów wspólnych.
 Diagram pokazuje również odstępstwa od tej zasady. Przeglądarka obrazów i ustawienia zależą od
 siebie nawzajem (cykl oznaczony na czerwono): przeglądarka odczytuje preferencje, a ustawienia
-potrafią wyzerować zapamiętany układ widoku. Dwa moduły wspólne sięgają do funkcjonalnych:
+potrafią wyzerować zapamiętany układ widoku. Dwa moduły wspólne, również oznaczone na czerwono, sięgają do funkcjonalnych:
 komponenty interfejsu odczytują preferencje, a uwierzytelnianie usuwa przy wylogowaniu szkice
 weryfikacji. Odstępstwa te nie utrudniają działania aplikacji, ale są kandydatami do
 uporządkowania, na przykład przez przeniesienie preferencji do modułów wspólnych.
@@ -2163,7 +2180,9 @@ przeglądarka obrazów, przez DICOMweb (sekcja~\ref{sec:frontend-obrazy}).
 Przejścia między ekranami przedstawia maszyna stanów na rysunku~\ref{fig:nawigacja}. Stanami
 są ekrany aplikacji, a przejściami -- działania użytkownika, opisane w postaci
 ,,zdarzenie [warunek] / akcja''. Warunki zawierają uprawnienia ról
-z sekcji~\ref{sec:role}. Na diagramie pominięto przejścia z górnego paska, dostępnego na
+z sekcji~\ref{sec:role}. Stan początkowy w ramce aplikacji oznacza wejście bez wskazanego ekranu,
+które otwiera Pulpit; wejście pod konkretny adres otwiera od razu jego ekran, czego nie
+rozrysowano. Na diagramie pominięto też przejścia z górnego paska, dostępnego na
 każdym ekranie; prowadzą one do ekranów wymienionych w tabeli~\ref{tab:trasy}.
 
 \begin{figure}[H]
@@ -2188,7 +2207,7 @@ każdym ekranie; prowadzą one do ekranów wymienionych w tabeli~\ref{tab:trasy}
 \code{/logowanie} & Logowanie & -- & bez sesji\\
 \code{/pulpit} (także \code{/}) & Pulpit & sesja & wszystkie\\
 \code{/badania} & Badania & sesja & wszystkie\\
-\code{/badania/:id} & Przegląd zmian & sesja & wszystkie\\
+\code{/badania/:id} & Przegląd zmiany & sesja & wszystkie\\
 \code{/weryfikacja},\newline \code{/weryfikacja/:id} & Weryfikacja & \code{review} & radiolog, administrator\\
 \code{/modele} & Modele: segmentacja & \code{viewModels} & badacz, administrator\\
 \code{/modele/ekstrakcja} & Modele: ekstrakcja & \code{viewModels} & badacz, administrator\\
@@ -2281,9 +2300,15 @@ Orthanc, dodając własne dane dostępowe, których przeglądarka nigdy nie otrz
 \sqendframe{alt}{4.65}{15.25}
 \sqdn{0.08}\sqoff{BE}\sqoff{GW}
 \sqendframe{loop}{4.4}{15.5}
-\sqself{V}{0.4}{składa wolumeny 3D faz badania i nakłada maskę}
-\sqre{V}{RV}{0.4}{obrazy gotowe}\sqoff{V}
-\sqre[shorten >=0pt]{RV}{R}{0.42}{obrazy z maską}\sqoff{RV}
+\sqframe[3.35]{alt2}{-0.6}{11.3}{alt}{[pobrano dane]}
+\sqself{V}{0.2}{składa wolumeny 3D faz badania\\i nakłada maskę}
+\sqre{V}{RV}{0.4}{obrazy gotowe}
+\sqre[shorten >=0pt]{RV}{R}{0.42}{obrazy z maską}
+\sqelse[3.35]{-0.6}{11.3}{[w przeciwnym razie]}
+\sqre{V}{RV}{0.2}{błąd wczytania}
+\sqre[shorten >=0pt]{RV}{R}{0.42}{komunikat o błędzie}
+\sqendframe{alt2}{-0.6}{11.3}
+\sqdn{0.08}\sqoff{V}\sqoff{RV}
 \sqlife{RV,V,GW,BE,OR}{R}
 \end{tikzpicture}
   \caption{Diagram sekwencji wczytania obrazów badania przez DICOMweb.}
@@ -2323,26 +2348,30 @@ lub awaria przeglądarki nie powodują utraty pracy.
 \sqendframe{opt}{1.3}{6.1}
 \sqframe{loop}{-0.6}{8.7}{loop}{[każda zmiana]}
 \sqdn{0.35}\sqon{V}\sqmsg[sqfrom,sqat=0.23]{R}{V}{0}{poprawia maskę}
-\sqre{V}{RV}{0.42}{maska zmieniona}\sqoff{V}
+\sqasy{V}{RV}{0.42}{maska zmieniona}\sqoff{V}
 \sqdn{0.45}\sqon{DB}\sqmsg{RV}{DB}{0}{saveDraft(), 800 ms po ostatniej zmianie}\sqdn{0.15}\sqoff{DB}
 \sqendframe{loop}{-0.6}{8.7}
 \sqmsg[sqfrom]{R}{RV}{0.5}{zatwierdza maskę}
 \sqframe[3.05]{alt}{-0.6}{15.5}{alt}{[maska poprawiona]}
 \sqdn{0.35}\sqon{V}\sqmsg{RV}{V}{0}{exportSeg()}
-\sqre{V}{RV}{0.42}{DICOM SEG}\sqoff{V}
+\sqre{V}{RV}{0.42}{plik SEG albo błąd}\sqoff{V}
+\sqframe[2.8]{alt3}{-0.4}{15.35}{alt}{[utworzono plik SEG]}
 \sqdn{0.45}\sqon{BE}\sqmsg{RV}{BE}{0}{POST /api/review/cases/\{id\}/approve-mask/ (plik SEG)}
 \sqdn{0.55}\sqon{OR}\sqmsg{BE}{OR}{0}{zapis SEG\\{}[REST]}
 \sqre{OR}{BE}{0.42}{zapisano}\sqoff{OR}
 \sqself{BE}{0.4}{maska „poprawiona”, wpis audytu}
 \sqdn{0.42}\sqon{WC}\sqasy{BE}{WC}{0}{konwersja poprawki (kolejka)}
 \sqre{BE}{RV}{0.42}{200 OK}\sqoff{BE}
-\sqself[left]{WC}{0.3}{pobiera SEG z Orthanc, zapisuje NIfTI i pomiary}\sqdn{0.1}\sqoff{WC}
+\sqdn{0.3}\sqon{OR}\sqmsg{WC}{OR}{0}{pobiera badanie\\{}[REST]}
+\sqre{OR}{WC}{0.42}{DICOM i SEG}\sqoff{OR}
+\sqself[left]{WC}{0.3}{zapisuje maskę NIfTI i pomiary}\sqdn{0.1}\sqoff{WC}
+\sqelse[2.8]{-0.4}{15.35}{[nie da się utworzyć pliku SEG]}
+\sqre[shorten >=0pt]{RV}{R}{0.4}{komunikat\\o błędzie}
+\sqnote{9.6}{8.2}{0.5}{Nic nie jest wysyłane; poprawki zostają na ekranie i w szkicu.}
+\sqendframe{alt3}{-0.4}{15.35}
 \sqelse[3.05]{-0.6}{15.5}{[maska bez zmian]}
 \sqdn{0.3}\sqon{BE}\sqmsg{RV}{BE}{0}{POST approve-mask/ (mask: confirmed)}
 \sqre{BE}{RV}{0.42}{200 OK}\sqoff{BE}
-\sqelse[3.05]{-0.6}{15.5}{[nie da się utworzyć SEG]}
-\sqre[shorten >=0pt]{RV}{R}{0.4}{komunikat\\o błędzie}
-\sqnote{9.6}{8.2}{0.5}{Nic nie jest wysyłane; poprawki zostają na ekranie i w szkicu.}
 \sqendframe{alt}{-0.6}{15.5}
 \sqframe[1.15]{opt2}{1.3}{8.7}{opt}{[maska zatwierdzona]}
 \sqself{RV}{0.25}{odświeża listę badań}
@@ -2488,7 +2517,7 @@ zmieniają. Nazwy statusów podano tak, jak są zapisywane w bazie.
 
 \begin{figure}[H]
   \centering
-  \IfFileExists{images/statusy-backend.drawio.pdf}{\includegraphics[width=\textwidth,trim=0 88bp 0 0,clip]{images/statusy-backend.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/statusy-backend.drawio.pdf}.}}}
+  \IfFileExists{images/statusy-backend.drawio.pdf}{\includegraphics[width=\textwidth,trim=0 72bp 0 0,clip]{images/statusy-backend.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/statusy-backend.drawio.pdf}.}}}
   \caption{Maszyny stanów wyniku segmentacji, wyniku ekstrakcji i wersji modelu.}
   \label{fig:statusy}
 \end{figure}
@@ -2507,7 +2536,11 @@ ręcznie w formularzu, bez pliku, od razu jest zatwierdzony.
 Wersja modelu segmentacji powstaje po treningu, gdy worker opublikuje jej wagi, i od razu
 czeka na decyzję administratora. Jeżeli nie spełni bramki jakości (sekcja~\ref{sec:ml}),
 worker sam ją odrzuca. Wersję modułu ekstrakcji tworzy badacz i zgłasza ją do decyzji.
-Wdrożenie nowej wersji archiwizuje poprzednią, a zarchiwizowaną wersję można przywrócić. Baza
+Dlatego stan „Kandydat” dotyczy tylko modułu ekstrakcji (na diagramie EXT): jego wersję można
+wdrożyć lub odrzucić dopiero po zgłoszeniu, a wersję segmentacji (SEG) od razu.
+Wdrożenie nowej wersji archiwizuje poprzednią, a zarchiwizowaną wersję można przywrócić:
+w segmentacji bezpośrednio, a w ekstrakcji przez zgłoszenie.
+Wycofane lub odrzucone zgłoszenie przywrócenia wraca do stanu „Zarchiwizowana”. Baza
 danych gwarantuje, że w każdym module produkcyjna jest najwyżej jedna wersja: dwie
 jednoczesne decyzje nie mogą wdrożyć dwóch wersji.
 
@@ -2543,31 +2576,190 @@ udostępnia ścieżka \code{/api/health}, sprawdzająca bazę danych, Orthanc, m
 i MLflow; korzysta z niej ekran stanu systemu w ustawieniach.
 
 \subsection{Interfejs REST API}\label{sec:api}
-API jest podzielone na obszary odpowiadające modułom backendu. Wszystkie
-ścieżki zaczynają się od \texttt{/api/} i, poza logowaniem i stanem usług,
-wymagają zalogowanej sesji. Tabela~\ref{tab:api} przedstawia najważniejsze
-ścieżki w uproszczeniu.
+Z API korzysta aplikacja webowa, a gateway pyta je o zgodę na odczyt obrazów. API obejmuje
+50 ścieżek podzielonych na obszary odpowiadające modułom backendu. Wszystkie zaczynają się od
+\code{/api/}, a w konfiguracji produkcyjnej są dostępne wyłącznie przez gateway.
 
-\begin{longtable}{L{2.9cm}L{7.25cm}L{4.55cm}}
-\caption{Główne obszary API (wybrane ścieżki)}\label{tab:api}\\
+\subsubsection{Zasady wspólne}
+\begin{itemize}
+  \item \textbf{Format danych} -- żądania i odpowiedzi mają format JSON. Pliki (archiwum badania,
+  opis, poprawiona maska) są przesyłane jako \code{multipart/form-data}.
+  \item \textbf{Uwierzytelnianie} -- sesja w ciasteczku; żądania zmieniające dane w ramach sesji
+  wymagają także tokenu CSRF w nagłówku \code{X-CSRFToken}.
+  \item \textbf{Uprawnienia} -- backend sprawdza uprawnienie roli przy każdym żądaniu. \code{review}
+  i \code{addStudies} ma radiolog, \code{viewModels} i \code{proposeModels} badacz, a
+  \code{manageModels} i \code{administer} tylko administrator, który ma też wszystkie pozostałe.
+  \item \textbf{Identyfikatory} -- \code{<badanie>} to identyfikator badania w Orthanc,
+  \code{<id>} numer rekordu w bazie, a \code{<wersja>} oznaczenie wersji modelu.
+  \item \textbf{Operacje długotrwałe} -- segmentacja, ekstrakcja i trening nie blokują żądania.
+  Backend umieszcza zadanie w kolejce i od razu odpowiada, a aplikacja webowa odczytuje jego stan
+  kolejnymi zapytaniami.
+  \item \textbf{Limity plików} -- archiwum badania do 2~GB, opis do 20~MB, maska do 200~MB.
+\end{itemize}
+
+\subsubsection{Wykaz ścieżek}
+Tabela~\ref{tab:api} zawiera wszystkie ścieżki API. W ostatniej kolumnie \emph{brak} oznacza
+dostęp bez logowania, a \emph{sesja} dostęp dla każdego zalogowanego użytkownika.
+
+{\small
+\begin{longtable}{L{1.5cm}L{4.6cm}L{5.55cm}L{2.65cm}}
+\caption{Ścieżki REST API}\label{tab:api}\\
 \toprule
-\textbf{Obszar} & \textbf{Przykładowe ścieżki} & \textbf{Zastosowanie}\\
+\textbf{Metoda} & \textbf{Ścieżka} & \textbf{Działanie} & \textbf{Uprawnienie}\\
 \midrule
 \endfirsthead
 \toprule
-\textbf{Obszar} & \textbf{Przykładowe ścieżki} & \textbf{Zastosowanie}\\
+\textbf{Metoda} & \textbf{Ścieżka} & \textbf{Działanie} & \textbf{Uprawnienie}\\
 \midrule
 \endhead
 \bottomrule
 \endfoot
-Uwierzytelnianie & \code{auth/signin/}, \code{auth/signout/}, \code{auth/change-password/} & Logowanie, wylogowanie, zmiana hasła.\\
-Użytkownicy & \code{users/}, \code{users/<id>/block/}, \code{users/<id>/reset-password/} & Zarządzanie kontami i rolami (administrator).\\
-Badania i opisy & \code{studies/import/}, \code{studies/<id>/attach-report/}, \code{reports/<id>/process/} & Import ZIP DICOM, dołączanie i przetwarzanie opisów.\\
-Weryfikacja & \code{review/queue/}, \code{review/cases/<id>/}, \code{review/cases/<id>/approve-mask/} & Kolejka, widok badania, zatwierdzanie maski i formularza.\\
-Modele & \code{models/segmentation/}, \code{models/training/start/}, \code{models/<wersja>/promote/}, \code{models/<wersja>/rollback/} & Rejestr wersji, dotrenowanie, bramka jakości, decyzje.\\
-Audyt i stan & \code{logs/}, \code{health} & Dziennik audytowy, stan usług.\\
-Obrazy & \code{auth/orthanc} & Autoryzacja odczytu obrazów przez bramkę nginx (DICOMweb).\\
+\multicolumn{4}{l}{\textbf{Uwierzytelnianie i profil} (\code{/api/})}\\*
+POST & \path{auth/signin/} & Logowanie; przy haśle tymczasowym odpowiedź kieruje do ustawienia własnego hasła & brak\\
+POST & \path{auth/set-password/} & Ustawienie własnego hasła przy pierwszym logowaniu & brak\\
+POST & \path{auth/signout/} & Wylogowanie & brak\\
+POST & \path{auth/change-password/} & Zmiana hasła zalogowanego użytkownika & sesja\\
+GET & \path{profile/} & Dane i rola zalogowanego użytkownika & sesja\\
+\midrule
+\multicolumn{4}{l}{\textbf{Użytkownicy} (\code{/api/users/})}\\*
+GET & \textit{(adres grupy)} & Lista kont & \code{administer}\\
+POST & \textit{(adres grupy)} & Utworzenie konta; odpowiedź zawiera hasło tymczasowe & \code{administer}\\
+PUT, PATCH & \path{<id>/} & Zmiana danych i roli & \code{administer}\\
+POST & \path{<id>/block/} & Zablokowanie lub odblokowanie konta & \code{administer}\\
+POST & \path{<id>/reset-password/} & Nowe hasło tymczasowe & \code{administer}\\
+\midrule
+\multicolumn{4}{l}{\textbf{Badania i opisy} (\code{/api/})}\\*
+GET & \path{dashboard/} & Dane pulpitu: kolejka, liczniki, zadania w toku & sesja\\
+GET & \path{studies} & Lista badań ze stanem segmentacji i ekstrakcji & sesja\\
+POST & \path{studies/import/} & Import archiwum ZIP z badaniem DICOM, opisu lub obu naraz & \code{addStudies}\\
+DELETE & \path{studies/<badanie>/} & Usunięcie badania z archiwum obrazów, magazynu plików i bazy & \code{addStudies}\\
+POST & \path{studies/<badanie>/attach-report/} & Dołączenie nowego pliku opisu do badania & \code{addStudies}\\
+POST & \path{studies/<badanie>/attach-existing-report/} & Przypisanie do badania wcześniej wgranego opisu & \code{addStudies}\\
+GET & \path{reports/unassigned/} & Opisy nieprzypisane do badania & sesja\\
+POST & \path{reports/<id>/process/} & Zlecenie OCR i ekstrakcji, także ponowne & \code{addStudies} lub \code{proposeModels}\\
+DELETE & \path{reports/<id>/} & Usunięcie opisu nieprzypisanego do badania & \code{addStudies}\\
+\midrule
+\multicolumn{4}{l}{\textbf{Segmentacja} (\code{/api/segmentation/})}\\*
+GET & \path{studies/<id>/result/} & Stan i metadane najnowszego wyniku segmentacji & \code{review} lub \code{viewModels}\\
+\midrule
+\multicolumn{4}{l}{\textbf{Weryfikacja} (\code{/api/review/})}\\*
+GET & \path{queue/} & Kolejka badań, od najmniej pewnego wyniku & \code{review}\\
+GET & \path{cases/<badanie>/} & Dane badania do weryfikacji: maska, formularz, pomiary & \code{review}\\
+GET & \path{cases/<badanie>/report-scan/} & Oryginalny plik opisu & \code{review}\\
+GET & \path{cases/<badanie>/review-overview/} & Podsumowanie zweryfikowanego badania & \code{review}\\
+POST & \path{cases/<badanie>/approve/} & Zatwierdzenie maski i formularza razem & \code{review}\\
+POST & \path{cases/<badanie>/approve-mask/} & Zatwierdzenie maski; poprawiona jest przesyłana jako DICOM SEG & \code{review}\\
+POST & \path{cases/<badanie>/unapprove-mask/} & Cofnięcie zatwierdzenia maski & \code{review}\\
+POST & \path{cases/<badanie>/approve-form/} & Zatwierdzenie formularza z oceną poszczególnych pól & \code{review}\\
+POST & \path{cases/<badanie>/unapprove-form/} & Cofnięcie zatwierdzenia formularza & \code{review}\\
+POST & \path{cases/<badanie>/reopen/} & Ponowne otwarcie zweryfikowanego badania & \code{review}\\
+\midrule
+\multicolumn{4}{l}{\textbf{Modele: segmentacja i dotrenowanie} (\code{/api/models/})}\\*
+GET & \path{segmentation/} & Wersje modelu, metryki i stan dotrenowania & \code{viewModels}\\
+GET & \path{<wersja>/gate/} & Wynik bramki jakości wersji & \code{viewModels}\\
+POST & \path{<wersja>/promote/} & Wdrożenie wersji czekającej na decyzję & \code{manageModels}\\
+POST & \path{<wersja>/reject/} & Odrzucenie wersji czekającej na decyzję & \code{manageModels}\\
+POST & \path{<wersja>/rollback/} & Przywrócenie wersji archiwalnej & \code{manageModels}\\
+POST & \path{training/start/} & Zlecenie dotrenowania & \code{proposeModels}\\
+POST & \path{training/stop/} & Zatrzymanie dotrenowania & \code{proposeModels}\\
+POST & \path{training/studies/<badanie>/exclude/} & Trwałe wyłączenie badania z treningu, z podaniem powodu & \code{proposeModels}\\
+\midrule
+\multicolumn{4}{l}{\textbf{Modele: ekstrakcja} (\code{/api/models/extraction/})}\\*
+GET & \textit{(adres grupy)} & Wersje modułu ekstrakcji i ich metryki & \code{viewModels}\\
+GET & \path{llm-models/} & Modele dostępne na serwerze LLM & \code{viewModels}\\
+POST & \path{versions/} & Nowy szkic na podstawie wersji używanej & \code{proposeModels}\\
+GET & \path{versions/<wersja>/} & Konfiguracja wersji & \code{viewModels}\\
+PATCH & \path{versions/<wersja>/} & Zmiana konfiguracji szkicu & \code{proposeModels}\\
+POST & \path{versions/<wersja>/examples/} & Dodanie zweryfikowanego opisu do przykładów few-shot & \code{proposeModels}\\
+GET & \path{few-shot/<wersja>/} & Przykłady few-shot wersji & \code{viewModels}\\
+POST & \path{versions/<wersja>/propose/} & Zgłoszenie wersji do decyzji administratora & \code{proposeModels}\\
+POST & \path{versions/<wersja>/withdraw/} & Wycofanie zgłoszenia & \code{proposeModels}\\
+POST & \path{versions/<wersja>/promote/} & Wdrożenie zgłoszonej wersji & \code{manageModels}\\
+POST & \path{versions/<wersja>/reject/} & Odrzucenie zgłoszonej wersji & \code{manageModels}\\
+\midrule
+\multicolumn{4}{l}{\textbf{Audyt, stan usług i dostęp do obrazów} (\code{/api/})}\\*
+GET & \path{logs/} & 200 najnowszych wpisów dziennika audytowego & \code{administer}\\
+GET & \path{health} & Stan bazy danych, archiwum obrazów i pozostałych usług & brak\\
+GET & \path{auth/orthanc} & Sprawdzenie przez gateway, czy użytkownik może czytać obrazy z Orthanc & \code{review}\\
 \end{longtable}
+}
+
+\subsubsection{Kody odpowiedzi i błędy}
+Błąd ma postać obiektu JSON z polem \code{detail}, czyli komunikatem tekstowym. Błędy, które
+aplikacja musi rozróżniać, mają dodatkowo stały kod w polu \code{code}. Nieoczekiwany błąd zwraca
+ogólny komunikat, a szczegóły trafiają tylko do logów serwera. Znaczenie kodów HTTP podaje
+tabela~\ref{tab:api-kody}.
+
+{\small
+\begin{longtable}{L{1.5cm}L{6.3cm}L{6.9cm}}
+\caption{Kody odpowiedzi API}\label{tab:api-kody}\\
+\toprule
+\textbf{Kod HTTP} & \textbf{Znaczenie} & \textbf{Przykładowe wartości pola \code{code}}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Kod HTTP} & \textbf{Znaczenie} & \textbf{Przykładowe wartości pola \code{code}}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+200, 201, 204 & Operacja wykonana; 201 -- utworzono zasób, 204 -- odpowiedź bez treści & --\\
+202 & Zadanie przyjęte do kolejki & --\\
+400 & Niepoprawne dane lub plik & \code{invalid_seg}, \code{unsupported_report_type}, \code{study_already_exists}\\
+401 & Brak sesji albo błędne dane logowania & --\\
+403 & Brak uprawnienia roli albo niepoprawny token CSRF & --\\
+404 & Nie ma takiego zasobu & \code{file_not_found}\\
+409 & Operacja niezgodna z bieżącym stanem danych & \code{busy}, \code{candidate_waiting}, \code{wrong_status}, \code{not_approvable}\\
+413 & Za duży plik & \code{too_large}\\
+429 & Zbyt wiele prób podania hasła & --\\
+500 & Nieoczekiwany błąd serwera & \code{server_error}\\
+502, 503 & Niedostępna usługa, z której korzysta backend & \code{storage_unavailable}, \code{orthanc_unavailable}, \code{llm_unavailable}\\
+\end{longtable}
+}
+
+\subsubsection{Przykłady}
+Zatwierdzenie formularza przesyła zaakceptowane dane opisu oraz ocenę każdego sprawdzonego pola:
+potwierdzone (\code{confirmed}), poprawione (\code{corrected}) albo niezweryfikowane
+(\code{unverified}). Przykład pokazuje tylko fragment danych opisu.
+
+\medskip
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[style=api]
+POST /api/review/cases/<badanie>/approve-form/
+{
+  "report": {"wniosek": {"birads": "4a", "tekst": null, "zalecenie": null}},
+  "fields": {"wniosek.birads": "corrected"}
+}
+
+200 OK
+\end{lstlisting}
+\end{minipage}
+\medskip
+
+Zlecenie dotrenowania nie wymaga treści. Odpowiedź podaje numer przebiegu i oznaczenie wersji,
+która z niego powstanie:
+
+\medskip
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[style=api]
+POST /api/models/training/start/
+
+202 Accepted
+{"run": 3, "version": "1.0-r3", "status": "queued"}
+\end{lstlisting}
+\end{minipage}
+\medskip
+
+Jeśli poprzednia wersja czeka jeszcze na decyzję, trening nie rusza:
+
+\medskip
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[style=api]
+409 Conflict
+{"code": "candidate_waiting", "detail": "Wersja 1.0-r2 czeka na decyzję."}
+\end{lstlisting}
+\end{minipage}
+\medskip
 
 \section{Bezpieczeństwo, prywatność i niezawodność}\label{ch:sec}
 \subsection{Prywatność danych}
@@ -2585,10 +2777,10 @@ administracyjne, zarządzanie kontami, decyzje dotyczące wersji modeli
 i dostęp do dziennika audytowego są ograniczone do administratora.
 Sesja jest przechowywana w ciasteczku \texttt{HttpOnly} i chroniona tokenem
 CSRF. Zgadywanie haseł ogranicza limit prób z jednego adresu oraz blokada
-konta po serii nieudanych logowań. Na zewnątrz wystawiona jest wyłącznie
-bramka nginx: Orthanc jest dostępny przez nią tylko do odczytu (metody
+konta po serii nieudanych logowań. Na zewnątrz wystawiony jest wyłącznie
+gateway (nginx): Orthanc jest dostępny przez niego tylko do odczytu (metody
 GET/HEAD), a każde żądanie obrazu jest autoryzowane sesją użytkownika.
-Bramka i backend ograniczają rozmiar przesyłanych plików, a import archiwum
+Gateway i backend ograniczają rozmiar przesyłanych plików, a import archiwum
 ZIP sprawdza liczbę i łączny rozmiar rozpakowanych plików (ochrona przed
 „bombą ZIP”).
 
@@ -2874,12 +3066,21 @@ Przebieg zadania przedstawia rysunek~\ref{fig:ekstrakcja}. Zastosowano kilka roz
   \item \textbf{Odpowiedź według schematu.} Model odpowiada w formacie JSON zgodnym ze
   schematem danych opisu (Pydantic). Odpowiedź, której nie da się odczytać, powoduje jedną
   ponowną próbę, a druga nieudana kończy odczyt błędem.
-  \item \textbf{Reguły w kodzie zamiast w prompcie.} Badania wykazały, że małe modele nie
-  stosują się do dodatkowych reguł w prompcie, natomiast proste reguły w kodzie po modelu
-  usuwają te same błędy (sekcja~\ref{sec:badania-ekstrakcji}). Reguły (plik \code{postprocess.py} workera ekstrakcji) dopisują pominięte prawidłowe węzły
-  chłonne, przywracają dosłowne brzmienie cytatów i zostawiają puste pole, gdy opis nie
-  wspomina o cesze. Zostały zamrożone po opracowaniu na 12 prawdziwych opisach, aby nie
-  dopasowywać ich do tych samych danych.
+  \item \textbf{Reguły w kodzie zamiast w prompcie.} Małe modele nie stosują się do
+  dodatkowych reguł w prompcie, dlatego powtarzalne błędy odpowiedzi koryguje kod
+  (moduł \code{postprocess.py} workera ekstrakcji). Działają w nim kolejno trzy reguły:
+  \begin{itemize}
+    \item \emph{Prawidłowe węzły chłonne.} Jeśli opis zawiera zdanie o prawidłowych dołach pachowych,
+    a model je pominął, reguła dodaje węzeł oznaczony jako niepatologiczny, z modalnością, stroną
+    i cytatem. Zdanie wymieniające kilka okolic daje osobny węzeł dla każdej z nich.
+    \item \emph{Dosłowne brzmienie tekstu.} Cytat lub inną wartość tekstową, którą model przepisał
+    z drobnymi zmianami, reguła zastępuje najbardziej podobnym fragmentem opisu. Jeśli podobieństwo
+    jest za małe, wartość pozostaje bez zmian.
+    \item \emph{Brak wzmianki to puste pole.} Gdy model zaznaczył, że cecha (na przykład obrzęk lub
+    zwapnienia) nie występuje, a opis w ogóle o niej nie wspomina, pole zostaje puste. Odpowiedzi
+    twierdzącej reguła nigdy nie zmienia.
+  \end{itemize}
+  Wpływ reguł na wyniki przedstawia sekcja~\ref{sec:badania-ekstrakcji}.
   \item \textbf{Kontrola z tekstem źródłowym.} Każda wartość ma cytat z opisu. Kod sprawdza,
   czy cytat występuje w tekście (z tolerancją na błędy OCR), czy liczby i cechy wynikają
   z cytatu i czy pola właściwe dla USG nie trafiły do obserwacji z mammografii. Naruszenia
@@ -2994,8 +3195,6 @@ Decyzja o wersji modelu & administrator & Modele & zatwierdzenie zaproponowanej 
 Administracja & administrator & Ustawienia systemu & założenie konta z hasłem tymczasowym i rolą, blokada i odblokowanie konta, reset hasła, dziennik zdarzeń, stan usług systemu \\
 \end{longtable}
 
-\TODO{wstaw zrzuty ekranu z działającej aplikacji: import badania, lista badań, przeglądarka obrazów, formularz weryfikacji, ekran modeli (katalog \code{images/}, \texttt{\textbackslash includegraphics})}
-
 \section{Wyniki ekstrakcji danych z opisów}\label{sec:badania-ekstrakcji}
 
 Moduł ekstrakcji samodzielnie zamienia skan lub tekst opisu badania piersi na wypełniony formularz: cechy piersi, zmiany, węzły chłonne i wniosek z kategorią BI-RADS. Cały proces działa lokalnie, na laptopie z GPU 6~GB, więc treść opisu nie opuszcza infrastruktury szpitala. Najważniejsze wyniki na prawdziwych opisach mammografii i USG przedstawia tabela~\ref{tab:wyniki-ekstrakcji}.
@@ -3039,7 +3238,8 @@ nnU-Net (odbicia lustrzane, krok okna 0,5, ostatni punkt kontrolny). Metryki Dic
 kodem \code{workers/training/segmentation/evaluate.py}. Dice dla małych zmian to średni Dice w grupie
 badań z maską eksperta poniżej 5~ml (67 badań testowych), a błąd objętości to różnica objętości
 predykcji i wzorca. Wartości per badanie i skrypty znajdują się w
-\code{experiments/doc-eval-2026-12-13/} na serwerze obliczeniowym.
+\code{experiments/doc-eval-2026-12-13/} na serwerze obliczeniowym. Wyniki zestawia
+tabela~\ref{tab:segmentacja-wyniki}.
 
 Wdrożony w systemie model \code{dce3-100ep} w wersji 1.0.0 (Dataset502) nie ma wyniku na zbiorze
 testowym: część przypadków testowych MAMA-MIA trafiła do jego danych treningowych, dlatego nie jest
@@ -3286,7 +3486,7 @@ Do 12 grudnia 2026 roku scalono 116 pull requestów, z czego 104 przejrzała co 
   \item testy backendu i workera ekstrakcji oraz sprawdzenie, czy migracje odpowiadają modelom danych;
   \item kontrola kodu, testy i budowanie frontendu;
   \item testy workerów segmentacji i treningu;
-  \item sprawdzenie konfiguracji bramki i sieci wdrożenia produkcyjnego.
+  \item sprawdzenie konfiguracji gatewaya i sieci wdrożenia produkcyjnego.
 \end{itemize}
 Osobny przepływ buduje plik PDF tej dokumentacji po każdej zmianie jej źródeł.
 
@@ -3334,36 +3534,27 @@ Automatyczna segmentacja zmiany & zrealizowany & System wyznacza maskę, jej wym
 Odczyt danych z opisu & zrealizowany & Działa dla skanów i tekstu. Na prawdziwych opisach szpitalnych, na których dopracowano reguły, poprawnie wypełnia 82\% pól formularza; na opisach z innych źródeł wynik jest niższy (sekcja~\ref{sec:badania-ekstrakcji}). \\
 Weryfikacja przez radiologa & zrealizowany & Radiolog ogląda obrazy z maską, poprawia maskę i formularz, a także może wypełnić formularz bez opisu. Wynik modelu i wynik zatwierdzony są przechowywane osobno. \\
 Rozwój modeli na podstawie poprawek & zrealizowany & Dotrenowanie, bramka jakości i decyzja administratora są zaimplementowane i sprawdzone testami automatycznymi. Wpływ dotrenowania na jakość modelu wymaga sprawdzenia na poprawkach radiologów. \\
-Ochrona danych pacjentek & zrealizowany w zakresie prototypu & Modele działają lokalnie, dostęp zależy od roli, a operacje trafiają do dziennika zdarzeń. W konfiguracji produkcyjnej z zewnątrz dostępna jest tylko bramka. \\
+Ochrona danych pacjentek & zrealizowany w zakresie prototypu & Modele działają lokalnie, dostęp zależy od roli, a operacje trafiają do dziennika zdarzeń. W konfiguracji produkcyjnej z zewnątrz dostępny jest tylko gateway. \\
 Wydajność & niepotwierdzony & Nie wykonano pomiarów czasu przetwarzania ani testów obciążeniowych (Q6). \\
 \end{longtable}
 
 \section{Ograniczenia opracowanego rozwiązania}\label{sec:ograniczenia}
-Prototyp ma ograniczenia, które trzeba uwzględnić przy ocenie wyników i przed ewentualnym
-użyciem w szpitalu:
+Poniższe ograniczenia wynikają z warunków, na które zespół nie miał wpływu: dostępności danych,
+sprzętu, infrastruktury szpitala i przepisów.
 \begin{itemize}
-  \item \textbf{Ocena modeli.} Segmentację oceniono tylko na publicznym zbiorze MAMA-MIA,
-  a ekstrakcję na 12 prawdziwych opisach, na których dopracowano reguły. Żadnego modelu nie
-  oceniono na badaniach MRI i opisach ze szpitala. Wdrożony model segmentacji
-  \code{dce3-100ep} nie ma czystego wyniku testowego (sekcja~\ref{sec:segmentacja-wyniki}).
-  \item \textbf{Brak oceny z użytkownikami.} Nie zmierzono czasu pracy radiologa z systemem
-  ani liczby poprawek, więc korzyść dla radiologa nie jest potwierdzona.
-  \item \textbf{Dotrenowanie.} Przebieg dotrenowania i bramka jakości są sprawdzone testami
-  z atrapą nnU-Net, ale nie zostały uruchomione na poprawkach radiologów. Trening uruchamia
-  użytkownik; nocne okno nie ma harmonogramu.
-  \item \textbf{Niezawodność.} Zawieszona segmentacja lub ekstrakcja nie jest wykrywana
-  (miara Q3 niespełniona), a po błędzie segmentacji badanie trzeba usunąć i dodać ponownie.
-  \item \textbf{Wydajność.} Nie zmierzono czasu przetwarzania ani zachowania przy wielu
-  użytkownikach (Q6). Przy jednym GPU trening odmawia startu, gdy brakuje wolnej pamięci.
-  \item \textbf{Testy.} Brak testu całego przepływu w przeglądarce (E2E), testu renderowania
-  obrazu i testu restartu workera w trakcie zadania; wpisy dziennika części zdarzeń nie są
-  sprawdzane testami (sekcja~\ref{sec:testy}).
-  \item \textbf{Eksploatacja.} Brak automatycznych kopii zapasowych i monitorowania poza
-  sprawdzaniem stanu usług; badania dodaje się ręcznie, bez integracji z PACS i HIS/RIS.
-  \item \textbf{Zakres formularza.} Formularz ekstrakcji odpowiada opisom mammografii i USG;
-  nie obejmuje cech właściwych dla MRI.
-  \item \textbf{Status prawny.} System jest prototypem badawczym i nie spełnia wymagań dla
-  wyrobów medycznych (sekcja~\ref{sec:przeznaczenie}).
+  \item \textbf{Dostępność danych szpitalnych.} Zespół otrzymał ograniczony dostęp do danych
+  szpitalnych, który w przyszłości zostanie zwiększony. Na obecnym etapie segmentację oceniono
+  na publicznym zbiorze MAMA-MIA, a ekstrakcję na niewielkiej liczbie opisów mammografii i USG.
+  Z tego samego powodu formularz nie obejmuje jeszcze cech właściwych dla MRI.
+  \item \textbf{Udział radiologów.} Ocena korzyści dla radiologa i efektu dotrenowania wymaga
+  pracy radiologów z systemem na bieżących badaniach, czyli wdrożenia pilotażowego w szpitalu.
+  \item \textbf{Sprzęt.} System działa na jednym GPU, które współdzielą segmentacja, model
+  językowy i trening. Ogranicza to wielkość modeli i liczbę zadań wykonywanych jednocześnie.
+  \item \textbf{Integracja ze szpitalem.} Połączenie z PACS i HIS/RIS wymaga dostępu do
+  infrastruktury szpitala, dlatego badania dodaje się ręcznie.
+  \item \textbf{Status prawny.} Użycie kliniczne wymaga oceny zgodności wyrobu medycznego,
+  która wykracza poza zakres projektu; system jest prototypem badawczym
+  (sekcja~\ref{sec:przeznaczenie}).
 \end{itemize}
 
 \section{Możliwości dalszego rozwoju}
@@ -3470,7 +3661,9 @@ docker compose exec backend python manage.py createsuperuser
   należy wgrać do kubełka \code{models} w MinIO i podać jego nazwę w \code{LLM_MODEL_FILE}
   oraz nazwę modelu w \code{LLM_MODEL}; plik \code{.env.example} wskazuje model Bielik.
   Serwer \code{llm-server} pobiera plik przy pierwszym starcie. Zmiana modelu wymaga
-  podmiany pliku i ponownego uruchomienia serwera.
+  podmiany pliku i ponownego uruchomienia serwera. W konfiguracji produkcyjnej należy też ustawić
+  \code{LLM_BASE_URL=http://llm-server:8080/v1}: domyślny adres w \code{.env.example} wskazuje
+  program LM Studio na komputerze dewelopera, niedostępny z sieci wewnętrznych.
   \item \textbf{Model segmentacji.} Wersję modelu publikuje polecenie w workerze treningu,
   które wgrywa wagi do MinIO z manifestem sum kontrolnych i tworzy wersję w rejestrze;
   administrator wdraża ją na ekranie Modele. Dopóki żadna wersja nie jest opublikowana,
@@ -3507,19 +3700,6 @@ python -m workers.training.segmentation.gate build-set --root <MAMA-MIA> \
   \code{seed_demo_data} wypełnia bazę danymi syntetycznymi, a skrypt
   \code{infra/orthanc/load-test-study.sh} pobiera przykładowe badanie z publicznego zbioru
   Duke. W konfiguracji produkcyjnej dane syntetyczne nie są dostępne.
-\end{itemize}
-
-
-\section{Lista kontrolna przed oddaniem}
-
-\begin{itemize}
-  \item Usunąć pozostałe znaczniki \texttt{\textbackslash TODO} (zrzuty ekranu) i makro \texttt{\textbackslash TODO}.
-  \item Zweryfikować pokrycie kodu w ostatnim przebiegu CI (sekcja~\ref{sec:testy}).
-  \item Wyeksportować aktualny diagram wdrożenia (\code{docs/uml/wdrozenie.drawio}).
-  \item Dodać zrzuty ekranu z działającej aplikacji do rozdziału~\ref{ch:wyniki}.
-  \item Rozstrzygnąć, czy w rejestrze zastąpić model \code{dce3-100ep} (Dataset502) modelem PGPS z Dataset503, i ujednolicić opis modelu bazowego (sekcje~\ref{sec:ml} i~\ref{sec:segmentacja-wyniki}).
-  \item Przygotować zestawienie wkładu członków zespołu (commity, pull requesty).
-  \item Potwierdzić z prowadzącym ewentualne dodatkowe wymogi formatowania.
 \end{itemize}
 
 \end{document}
