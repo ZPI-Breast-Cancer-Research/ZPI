@@ -2229,7 +2229,7 @@ każdym ekranie; prowadzą one do ekranów wymienionych w tabeli~\ref{tab:trasy}
 \code{/logowanie} & Logowanie & -- & bez sesji\\
 \code{/pulpit} (także \code{/}) & Pulpit & sesja & wszystkie\\
 \code{/badania} & Badania & sesja & wszystkie\\
-\code{/badania/:id} & Przegląd zmiany & sesja & wszystkie\\
+\code{/badania/:id} & Przegląd zmiany & \code{review} & radiolog, administrator\\
 \code{/weryfikacja},\newline \code{/weryfikacja/:id} & Weryfikacja & \code{review} & radiolog, administrator\\
 \code{/modele} & Modele: segmentacja & \code{viewModels} & badacz, administrator\\
 \code{/modele/ekstrakcja} & Modele: ekstrakcja & \code{viewModels} & badacz, administrator\\
@@ -2249,8 +2249,9 @@ poszczególnych ekranach przyciski działań zależą od dalszych uprawnień: do
 decyduje backend, który sprawdza te same uprawnienia przy każdym żądaniu API.
 
 Wejście do weryfikacji bez wskazanego badania otwiera pierwsze badanie z kolejki, a gdy
-kolejka jest pusta -- listę badań zweryfikowanych tego dnia. Zatwierdzenie badania prowadzi
-do następnego w kolejce. Sesja może zakończyć się na dwa sposoby: wylogowanie usuwa
+kolejka jest pusta -- listę badań zweryfikowanych tego dnia. Przycisk „Dalej” prowadzi
+do następnego badania w kolejce, także gdy bieżące nie zostało zatwierdzone; zostaje ono wtedy
+w kolejce. Sesja może zakończyć się na dwa sposoby: wylogowanie usuwa
 niezapisane szkice weryfikacji z komputera, natomiast wygaśnięcie sesji je zachowuje, aby
 radiolog po ponownym zalogowaniu nie stracił pracy. Wygaśnięcie aplikacja rozpoznaje po
 odpowiedzi 401 lub 403 z API, potwierdzonej zapytaniem o profil użytkownika.
@@ -2983,7 +2984,7 @@ testy automatyczne, uruchamiane w CI przy zmianach w jej katalogu
 \code{workers/segmentation/} & Konwersja DICOM do NIfTI, inferencja nnU-Net, niepewność, pomiary, zapis i odczyt DICOM SEG. & 51\\
 \code{workers/extraction/} & OCR, model językowy, reguły po modelu, kontrola z tekstem źródłowym, niepewność; skrypty eksperymentów i oceny. & 202\\
 \code{workers/training/} & Eksport danych dotrenowania, fine-tuning, bramka jakości, publikacja wersji. & 145\\
-\code{frontend/} & Aplikacja webowa (sekcja~\ref{sec:frontend}). & 331\\
+\code{frontend/} & Aplikacja webowa (sekcja~\ref{sec:frontend}). & 333\\
 \code{infra/} & Konfiguracja gatewaya, Orthanc, MinIO, serwera LLM i MLflow; kontrola sieci wdrożenia produkcyjnego. & --\\
 \code{docs/}, \code{notebook/} & Dokumenty ADR, opis bazy danych, bezpieczeństwa i testów, makiety, ta dokumentacja; notatniki z analizami danych. & --\\
 \end{longtable}
