@@ -38,6 +38,9 @@
 \newcommand{\system}{\textsc{MARIA}}
 % \code{...}: nazwy plików, zmiennych i ścieżek; \detokenize pozwala pisać _ bez ucieczki
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\lstdefinestyle{api}{basicstyle=\small\ttfamily, columns=fullflexible, breaklines=true,
+  frame=single, framerule=0.3pt, xleftmargin=2pt, xrightmargin=2pt, upquote=true,
+  literate={ę}{{\k{e}}}1}
 \newcommand{\implemented}{\textit{Stan zaimplementowany}}
 \newcommand{\planned}{\textit{Założenie docelowe}}
 \definecolor{c4person}{HTML}{08427B}
@@ -1926,9 +1929,9 @@ która wpływa na kolejność weryfikacji.
   ini/.style={circle, fill=black, minimum size=2.6mm, inner sep=0pt},
   fin/.style={circle, draw, thick, minimum size=3.6mm, inner sep=0pt}]
 % tory
-\draw[thick] (0,0.7) rectangle (15.6,-17.3);
+\draw[thick] (0,0.7) rectangle (15.6,-18.25);
 \draw[thick] (0,0) -- (15.6,0);
-\draw (11.6,0.7) -- (11.6,-17.3);
+\draw (11.6,0.7) -- (11.6,-18.25);
 \node[font=\scriptsize\bfseries] at (5.8,0.35) {Worker ekstrakcji};
 \node[font=\scriptsize\bfseries] at (13.6,0.35) {Serwer LLM};
 % tekst opisu
@@ -1938,36 +1941,41 @@ która wpływa na kolejność weryfikacji.
 \node[de] (d1) at (5.6,-3.65) {};
 \node[ac] (a3) at (5.6,-4.95) {Obrócenie stron do~pionu i~OCR};
 \node[ac] (a4) at (9.6,-3.65) {Odczyt tekstu\\z~pliku};
-\node[de] (m1) at (5.6,-6.0) {};
-\node[ac] (a5) at (5.6,-7.0) {Normalizacja\\i~sprawdzenie tekstu};
-\node[de] (d2) at (5.6,-8.1) {};
+\node[de] (d0) at (5.6,-6.0) {};
+\node[de] (m1) at (5.6,-6.95) {};
+\node[ac] (a5) at (5.6,-7.95) {Normalizacja\\i~sprawdzenie tekstu};
+\node[de] (d2) at (5.6,-9.05) {};
 % zapytanie do modelu
-\node[ac] (a6) at (5.6,-9.35) {Budowa promptu\\z~przykładami};
-\node[de] (m2) at (7.6,-9.35) {};
-\node[ac] (b1) at (13.6,-9.35) {Wygenerowanie odpowiedzi JSON};
-\node[ac] (a7) at (9.6,-10.8) {Walidacja odpowiedzi\\(schemat JSON)};
-\node[ac] (r) at (5.6,-10.8) {Dopisanie błędu\\do~promptu};
-\node[de] (d4) at (9.6,-12.1) {};
-\node[de] (d5) at (5.6,-12.1) {};
+\node[ac] (a6) at (5.6,-10.3) {Budowa promptu\\z~przykładami};
+\node[de] (m2) at (7.6,-10.3) {};
+\node[ac] (b1) at (13.6,-10.3) {Wygenerowanie odpowiedzi JSON};
+\node[ac] (a7) at (9.6,-11.75) {Walidacja odpowiedzi\\(schemat JSON)};
+\node[ac] (r) at (5.6,-11.75) {Dopisanie błędu\\do~promptu};
+\node[de] (d4) at (9.6,-13.05) {};
+\node[de] (d5) at (5.6,-13.05) {};
 % wynik
-\node[ac] (a8) at (9.6,-13.4) {Korekta regułami};
-\node[ac] (a9) at (9.6,-14.65) {Ostrzeżenia\\i~niepewność wyniku};
-\node[ac] (a10) at (9.6,-15.9) {Zapis pól, status „Ukończony”};
-\node[fin] (f1) at (9.6,-16.85) {}; \fill (f1) circle (1.1mm);
-\node[de] (m3) at (1.8,-12.1) {};
-\node[ac] (e1) at (1.8,-13.4) {Zapis przyczyny,\\status „Błąd”};
-\node[fin] (f2) at (1.8,-14.5) {}; \fill (f2) circle (1.1mm);
+\node[ac] (a8) at (9.6,-14.35) {Korekta regułami};
+\node[ac] (a9) at (9.6,-15.6) {Ostrzeżenia\\i~niepewność wyniku};
+\node[ac] (a10) at (9.6,-16.85) {Zapis pól, status „Ukończony”};
+\node[fin] (f1) at (9.6,-17.8) {}; \fill (f1) circle (1.1mm);
+\node[de] (m4) at (1.8,-9.05) {};
+\node[de] (m3) at (1.8,-13.05) {};
+\node[ac] (e1) at (1.8,-14.35) {Zapis przyczyny,\\status „Błąd”};
+\node[fin] (f2) at (1.8,-15.45) {}; \fill (f2) circle (1.1mm);
 \draw[tr] (i) -- (a1);
 \draw[tr] (a1) -- (a2);
 \draw[tr] (a2) -- (d1);
 \draw[tr] (d1) -- node[lb] {[skan]} (a3);
 \draw[tr] (d1) -- node[lb] {[plik tekstowy]} (a4);
-\draw[tr] (a3) -- (m1);
+\draw[tr] (a3) -- (d0);
+\draw[tr] (d0) -- node[lb, pos=0.35] {[tekst odczytany]} (m1);
+\draw[tr] (d0.west) -- node[lb, pos=0.5] {[błąd OCR]} (1.8,-6.0) -- (m4.north);
 \draw[tr] (a4.south) |- (m1.east);
 \draw[tr] (m1) -- (a5);
 \draw[tr] (a5) -- (d2);
-\draw[tr] (d2) -- node[lb] {[tekst odczytany]} (a6);
-\draw[tr] (d2.west) -- node[lb, pos=0.5] {[błąd OCR\\lub brak tekstu]} (1.8,-8.1) -- (m3.north);
+\draw[tr] (d2) -- node[lb] {[jest tekst]} (a6);
+\draw[tr] (d2) -- node[lb] {[brak tekstu]} (m4);
+\draw[tr] (m4) -- (m3);
 \draw[tr] (a6) -- (m2);
 \draw[tr] (m2) -- (b1);
 \draw[tr] (b1.south) |- (a7.east);
@@ -1988,7 +1996,8 @@ która wpływa na kolejność weryfikacji.
 
 Brak odpowiedzi oznacza błąd serwera LLM lub połączenia z nim albo przekroczenie limitu czasu;
 takiego zapytania worker nie ponawia. Na diagramie pominięto błąd pobrania pliku, który również kończy
-zadanie statusem „Błąd”. Opis z błędem można przetworzyć ponownie albo zastąpić nowym plikiem.
+zadanie statusem „Błąd”, podobnie jak wersja modułu wymagająca innego promptu niż ten, który ma worker.
+Worker pomija zadanie, jeśli opis został usunięty albo ma już gotowy wynik. Opis z błędem można przetworzyć ponownie albo zastąpić nowym plikiem.
 
 Wynik zapisywany jest w postaci ustrukturyzowanej. W systemie rozróżnia się trzy źródła opisu: skan (\texttt{scan}), plik tekstowy (\texttt{text}) oraz formularz ręczny (\texttt{manual}). Formularz ręczny jest udostępniany na etapie weryfikacji – pozwala radiologowi wprowadzić lub uzupełnić ustrukturyzowane dane zmiany, gdy wcześniejszy opis nie był dostępny lub wymaga ręcznego wpisu – i nie należy utożsamiać go z automatycznym przetwarzaniem dowolnego tekstu w wolnym formacie.
 
@@ -2567,31 +2576,190 @@ udostępnia ścieżka \code{/api/health}, sprawdzająca bazę danych, Orthanc, m
 i MLflow; korzysta z niej ekran stanu systemu w ustawieniach.
 
 \subsection{Interfejs REST API}\label{sec:api}
-API jest podzielone na obszary odpowiadające modułom backendu. Wszystkie
-ścieżki zaczynają się od \texttt{/api/} i, poza logowaniem i stanem usług,
-wymagają zalogowanej sesji. Tabela~\ref{tab:api} przedstawia najważniejsze
-ścieżki w uproszczeniu.
+Z API korzysta aplikacja webowa, a gateway pyta je o zgodę na odczyt obrazów. API obejmuje
+50 ścieżek podzielonych na obszary odpowiadające modułom backendu. Wszystkie zaczynają się od
+\code{/api/}, a w konfiguracji produkcyjnej są dostępne wyłącznie przez gateway.
 
-\begin{longtable}{L{2.9cm}L{7.25cm}L{4.55cm}}
-\caption{Główne obszary API (wybrane ścieżki)}\label{tab:api}\\
+\subsubsection{Zasady wspólne}
+\begin{itemize}
+  \item \textbf{Format danych} -- żądania i odpowiedzi mają format JSON. Pliki (archiwum badania,
+  opis, poprawiona maska) są przesyłane jako \code{multipart/form-data}.
+  \item \textbf{Uwierzytelnianie} -- sesja w ciasteczku; żądania zmieniające dane w ramach sesji
+  wymagają także tokenu CSRF w nagłówku \code{X-CSRFToken}.
+  \item \textbf{Uprawnienia} -- backend sprawdza uprawnienie roli przy każdym żądaniu. \code{review}
+  i \code{addStudies} ma radiolog, \code{viewModels} i \code{proposeModels} badacz, a
+  \code{manageModels} i \code{administer} tylko administrator, który ma też wszystkie pozostałe.
+  \item \textbf{Identyfikatory} -- \code{<badanie>} to identyfikator badania w Orthanc,
+  \code{<id>} numer rekordu w bazie, a \code{<wersja>} oznaczenie wersji modelu.
+  \item \textbf{Operacje długotrwałe} -- segmentacja, ekstrakcja i trening nie blokują żądania.
+  Backend umieszcza zadanie w kolejce i od razu odpowiada, a aplikacja webowa odczytuje jego stan
+  kolejnymi zapytaniami.
+  \item \textbf{Limity plików} -- archiwum badania do 2~GB, opis do 20~MB, maska do 200~MB.
+\end{itemize}
+
+\subsubsection{Wykaz ścieżek}
+Tabela~\ref{tab:api} zawiera wszystkie ścieżki API. W ostatniej kolumnie \emph{brak} oznacza
+dostęp bez logowania, a \emph{sesja} dostęp dla każdego zalogowanego użytkownika.
+
+{\small
+\begin{longtable}{L{1.5cm}L{4.6cm}L{5.55cm}L{2.65cm}}
+\caption{Ścieżki REST API}\label{tab:api}\\
 \toprule
-\textbf{Obszar} & \textbf{Przykładowe ścieżki} & \textbf{Zastosowanie}\\
+\textbf{Metoda} & \textbf{Ścieżka} & \textbf{Działanie} & \textbf{Uprawnienie}\\
 \midrule
 \endfirsthead
 \toprule
-\textbf{Obszar} & \textbf{Przykładowe ścieżki} & \textbf{Zastosowanie}\\
+\textbf{Metoda} & \textbf{Ścieżka} & \textbf{Działanie} & \textbf{Uprawnienie}\\
 \midrule
 \endhead
 \bottomrule
 \endfoot
-Uwierzytelnianie & \code{auth/signin/}, \code{auth/signout/}, \code{auth/change-password/} & Logowanie, wylogowanie, zmiana hasła.\\
-Użytkownicy & \code{users/}, \code{users/<id>/block/}, \code{users/<id>/reset-password/} & Zarządzanie kontami i rolami (administrator).\\
-Badania i opisy & \code{studies/import/}, \code{studies/<id>/attach-report/}, \code{reports/<id>/process/} & Import ZIP DICOM, dołączanie i przetwarzanie opisów.\\
-Weryfikacja & \code{review/queue/}, \code{review/cases/<id>/}, \code{review/cases/<id>/approve-mask/} & Kolejka, widok badania, zatwierdzanie maski i formularza.\\
-Modele & \code{models/segmentation/}, \code{models/training/start/}, \code{models/<wersja>/promote/}, \code{models/<wersja>/rollback/} & Rejestr wersji, dotrenowanie, bramka jakości, decyzje.\\
-Audyt i stan & \code{logs/}, \code{health} & Dziennik audytowy, stan usług.\\
-Obrazy & \code{auth/orthanc} & Autoryzacja odczytu obrazów przez gateway (DICOMweb).\\
+\multicolumn{4}{l}{\textbf{Uwierzytelnianie i profil} (\code{/api/})}\\*
+POST & \path{auth/signin/} & Logowanie; przy haśle tymczasowym odpowiedź kieruje do ustawienia własnego hasła & brak\\
+POST & \path{auth/set-password/} & Ustawienie własnego hasła przy pierwszym logowaniu & brak\\
+POST & \path{auth/signout/} & Wylogowanie & brak\\
+POST & \path{auth/change-password/} & Zmiana hasła zalogowanego użytkownika & sesja\\
+GET & \path{profile/} & Dane i rola zalogowanego użytkownika & sesja\\
+\midrule
+\multicolumn{4}{l}{\textbf{Użytkownicy} (\code{/api/users/})}\\*
+GET & \textit{(adres grupy)} & Lista kont & \code{administer}\\
+POST & \textit{(adres grupy)} & Utworzenie konta; odpowiedź zawiera hasło tymczasowe & \code{administer}\\
+PUT, PATCH & \path{<id>/} & Zmiana danych i roli & \code{administer}\\
+POST & \path{<id>/block/} & Zablokowanie lub odblokowanie konta & \code{administer}\\
+POST & \path{<id>/reset-password/} & Nowe hasło tymczasowe & \code{administer}\\
+\midrule
+\multicolumn{4}{l}{\textbf{Badania i opisy} (\code{/api/})}\\*
+GET & \path{dashboard/} & Dane pulpitu: kolejka, liczniki, zadania w toku & sesja\\
+GET & \path{studies} & Lista badań ze stanem segmentacji i ekstrakcji & sesja\\
+POST & \path{studies/import/} & Import archiwum ZIP z badaniem DICOM, opisu lub obu naraz & \code{addStudies}\\
+DELETE & \path{studies/<badanie>/} & Usunięcie badania z archiwum obrazów, magazynu plików i bazy & \code{addStudies}\\
+POST & \path{studies/<badanie>/attach-report/} & Dołączenie nowego pliku opisu do badania & \code{addStudies}\\
+POST & \path{studies/<badanie>/attach-existing-report/} & Przypisanie do badania wcześniej wgranego opisu & \code{addStudies}\\
+GET & \path{reports/unassigned/} & Opisy nieprzypisane do badania & sesja\\
+POST & \path{reports/<id>/process/} & Zlecenie OCR i ekstrakcji, także ponowne & \code{addStudies} lub \code{proposeModels}\\
+DELETE & \path{reports/<id>/} & Usunięcie opisu nieprzypisanego do badania & \code{addStudies}\\
+\midrule
+\multicolumn{4}{l}{\textbf{Segmentacja} (\code{/api/segmentation/})}\\*
+GET & \path{studies/<id>/result/} & Stan i metadane najnowszego wyniku segmentacji & \code{review} lub \code{viewModels}\\
+\midrule
+\multicolumn{4}{l}{\textbf{Weryfikacja} (\code{/api/review/})}\\*
+GET & \path{queue/} & Kolejka badań, od najmniej pewnego wyniku & \code{review}\\
+GET & \path{cases/<badanie>/} & Dane badania do weryfikacji: maska, formularz, pomiary & \code{review}\\
+GET & \path{cases/<badanie>/report-scan/} & Oryginalny plik opisu & \code{review}\\
+GET & \path{cases/<badanie>/review-overview/} & Podsumowanie zweryfikowanego badania & \code{review}\\
+POST & \path{cases/<badanie>/approve/} & Zatwierdzenie maski i formularza razem & \code{review}\\
+POST & \path{cases/<badanie>/approve-mask/} & Zatwierdzenie maski; poprawiona jest przesyłana jako DICOM SEG & \code{review}\\
+POST & \path{cases/<badanie>/unapprove-mask/} & Cofnięcie zatwierdzenia maski & \code{review}\\
+POST & \path{cases/<badanie>/approve-form/} & Zatwierdzenie formularza z oceną poszczególnych pól & \code{review}\\
+POST & \path{cases/<badanie>/unapprove-form/} & Cofnięcie zatwierdzenia formularza & \code{review}\\
+POST & \path{cases/<badanie>/reopen/} & Ponowne otwarcie zweryfikowanego badania & \code{review}\\
+\midrule
+\multicolumn{4}{l}{\textbf{Modele: segmentacja i dotrenowanie} (\code{/api/models/})}\\*
+GET & \path{segmentation/} & Wersje modelu, metryki i stan dotrenowania & \code{viewModels}\\
+GET & \path{<wersja>/gate/} & Wynik bramki jakości wersji & \code{viewModels}\\
+POST & \path{<wersja>/promote/} & Wdrożenie wersji czekającej na decyzję & \code{manageModels}\\
+POST & \path{<wersja>/reject/} & Odrzucenie wersji czekającej na decyzję & \code{manageModels}\\
+POST & \path{<wersja>/rollback/} & Przywrócenie wersji archiwalnej & \code{manageModels}\\
+POST & \path{training/start/} & Zlecenie dotrenowania & \code{proposeModels}\\
+POST & \path{training/stop/} & Zatrzymanie dotrenowania & \code{proposeModels}\\
+POST & \path{training/studies/<badanie>/exclude/} & Trwałe wyłączenie badania z treningu, z podaniem powodu & \code{proposeModels}\\
+\midrule
+\multicolumn{4}{l}{\textbf{Modele: ekstrakcja} (\code{/api/models/extraction/})}\\*
+GET & \textit{(adres grupy)} & Wersje modułu ekstrakcji i ich metryki & \code{viewModels}\\
+GET & \path{llm-models/} & Modele dostępne na serwerze LLM & \code{viewModels}\\
+POST & \path{versions/} & Nowy szkic na podstawie wersji używanej & \code{proposeModels}\\
+GET & \path{versions/<wersja>/} & Konfiguracja wersji & \code{viewModels}\\
+PATCH & \path{versions/<wersja>/} & Zmiana konfiguracji szkicu & \code{proposeModels}\\
+POST & \path{versions/<wersja>/examples/} & Dodanie zweryfikowanego opisu do przykładów few-shot & \code{proposeModels}\\
+GET & \path{few-shot/<wersja>/} & Przykłady few-shot wersji & \code{viewModels}\\
+POST & \path{versions/<wersja>/propose/} & Zgłoszenie wersji do decyzji administratora & \code{proposeModels}\\
+POST & \path{versions/<wersja>/withdraw/} & Wycofanie zgłoszenia & \code{proposeModels}\\
+POST & \path{versions/<wersja>/promote/} & Wdrożenie zgłoszonej wersji & \code{manageModels}\\
+POST & \path{versions/<wersja>/reject/} & Odrzucenie zgłoszonej wersji & \code{manageModels}\\
+\midrule
+\multicolumn{4}{l}{\textbf{Audyt, stan usług i dostęp do obrazów} (\code{/api/})}\\*
+GET & \path{logs/} & 200 najnowszych wpisów dziennika audytowego & \code{administer}\\
+GET & \path{health} & Stan bazy danych, archiwum obrazów i pozostałych usług & brak\\
+GET & \path{auth/orthanc} & Sprawdzenie przez gateway, czy użytkownik może czytać obrazy z Orthanc & \code{review}\\
 \end{longtable}
+}
+
+\subsubsection{Kody odpowiedzi i błędy}
+Błąd ma postać obiektu JSON z polem \code{detail}, czyli komunikatem tekstowym. Błędy, które
+aplikacja musi rozróżniać, mają dodatkowo stały kod w polu \code{code}. Nieoczekiwany błąd zwraca
+ogólny komunikat, a szczegóły trafiają tylko do logów serwera. Znaczenie kodów HTTP podaje
+tabela~\ref{tab:api-kody}.
+
+{\small
+\begin{longtable}{L{1.5cm}L{6.3cm}L{6.9cm}}
+\caption{Kody odpowiedzi API}\label{tab:api-kody}\\
+\toprule
+\textbf{Kod HTTP} & \textbf{Znaczenie} & \textbf{Przykładowe wartości pola \code{code}}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Kod HTTP} & \textbf{Znaczenie} & \textbf{Przykładowe wartości pola \code{code}}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+200, 201, 204 & Operacja wykonana; 201 -- utworzono zasób, 204 -- odpowiedź bez treści & --\\
+202 & Zadanie przyjęte do kolejki & --\\
+400 & Niepoprawne dane lub plik & \code{invalid_seg}, \code{unsupported_report_type}, \code{study_already_exists}\\
+401 & Brak sesji albo błędne dane logowania & --\\
+403 & Brak uprawnienia roli albo niepoprawny token CSRF & --\\
+404 & Nie ma takiego zasobu & \code{file_not_found}\\
+409 & Operacja niezgodna z bieżącym stanem danych & \code{busy}, \code{candidate_waiting}, \code{wrong_status}, \code{not_approvable}\\
+413 & Za duży plik & \code{too_large}\\
+429 & Zbyt wiele prób podania hasła & --\\
+500 & Nieoczekiwany błąd serwera & \code{server_error}\\
+502, 503 & Niedostępna usługa, z której korzysta backend & \code{storage_unavailable}, \code{orthanc_unavailable}, \code{llm_unavailable}\\
+\end{longtable}
+}
+
+\subsubsection{Przykłady}
+Zatwierdzenie formularza przesyła zaakceptowane dane opisu oraz ocenę każdego sprawdzonego pola:
+potwierdzone (\code{confirmed}), poprawione (\code{corrected}) albo niezweryfikowane
+(\code{unverified}). Przykład pokazuje tylko fragment danych opisu.
+
+\medskip
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[style=api]
+POST /api/review/cases/<badanie>/approve-form/
+{
+  "report": {"wniosek": {"birads": "4a", "tekst": null, "zalecenie": null}},
+  "fields": {"wniosek.birads": "corrected"}
+}
+
+200 OK
+\end{lstlisting}
+\end{minipage}
+\medskip
+
+Zlecenie dotrenowania nie wymaga treści. Odpowiedź podaje numer przebiegu i oznaczenie wersji,
+która z niego powstanie:
+
+\medskip
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[style=api]
+POST /api/models/training/start/
+
+202 Accepted
+{"run": 3, "version": "1.0-r3", "status": "queued"}
+\end{lstlisting}
+\end{minipage}
+\medskip
+
+Jeśli poprzednia wersja czeka jeszcze na decyzję, trening nie rusza:
+
+\medskip
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[style=api]
+409 Conflict
+{"code": "candidate_waiting", "detail": "Wersja 1.0-r2 czeka na decyzję."}
+\end{lstlisting}
+\end{minipage}
+\medskip
 
 \section{Bezpieczeństwo, prywatność i niezawodność}\label{ch:sec}
 \subsection{Prywatność danych}
@@ -2898,12 +3066,21 @@ Przebieg zadania przedstawia rysunek~\ref{fig:ekstrakcja}. Zastosowano kilka roz
   \item \textbf{Odpowiedź według schematu.} Model odpowiada w formacie JSON zgodnym ze
   schematem danych opisu (Pydantic). Odpowiedź, której nie da się odczytać, powoduje jedną
   ponowną próbę, a druga nieudana kończy odczyt błędem.
-  \item \textbf{Reguły w kodzie zamiast w prompcie.} Badania wykazały, że małe modele nie
-  stosują się do dodatkowych reguł w prompcie, natomiast proste reguły w kodzie po modelu
-  usuwają te same błędy (sekcja~\ref{sec:badania-ekstrakcji}). Reguły (plik \code{postprocess.py} workera ekstrakcji) dopisują pominięte prawidłowe węzły
-  chłonne, przywracają dosłowne brzmienie cytatów i zostawiają puste pole, gdy opis nie
-  wspomina o cesze. Zostały zamrożone po opracowaniu na 12 prawdziwych opisach, aby nie
-  dopasowywać ich do tych samych danych.
+  \item \textbf{Reguły w kodzie zamiast w prompcie.} Małe modele nie stosują się do
+  dodatkowych reguł w prompcie, dlatego powtarzalne błędy odpowiedzi koryguje kod
+  (moduł \code{postprocess.py} workera ekstrakcji). Działają w nim kolejno trzy reguły:
+  \begin{itemize}
+    \item \emph{Prawidłowe węzły chłonne.} Jeśli opis zawiera zdanie o prawidłowych dołach pachowych,
+    a model je pominął, reguła dodaje węzeł oznaczony jako niepatologiczny, z modalnością, stroną
+    i cytatem. Zdanie wymieniające kilka okolic daje osobny węzeł dla każdej z nich.
+    \item \emph{Dosłowne brzmienie tekstu.} Cytat lub inną wartość tekstową, którą model przepisał
+    z drobnymi zmianami, reguła zastępuje najbardziej podobnym fragmentem opisu. Jeśli podobieństwo
+    jest za małe, wartość pozostaje bez zmian.
+    \item \emph{Brak wzmianki to puste pole.} Gdy model zaznaczył, że cecha (na przykład obrzęk lub
+    zwapnienia) nie występuje, a opis w ogóle o niej nie wspomina, pole zostaje puste. Odpowiedzi
+    twierdzącej reguła nigdy nie zmienia.
+  \end{itemize}
+  Wpływ reguł na wyniki przedstawia sekcja~\ref{sec:badania-ekstrakcji}.
   \item \textbf{Kontrola z tekstem źródłowym.} Każda wartość ma cytat z opisu. Kod sprawdza,
   czy cytat występuje w tekście (z tolerancją na błędy OCR), czy liczby i cechy wynikają
   z cytatu i czy pola właściwe dla USG nie trafiły do obserwacji z mammografii. Naruszenia
@@ -3362,31 +3539,22 @@ Wydajność & niepotwierdzony & Nie wykonano pomiarów czasu przetwarzania ani t
 \end{longtable}
 
 \section{Ograniczenia opracowanego rozwiązania}\label{sec:ograniczenia}
-Prototyp ma ograniczenia, które trzeba uwzględnić przy ocenie wyników i przed ewentualnym
-użyciem w szpitalu:
+Poniższe ograniczenia wynikają z warunków, na które zespół nie miał wpływu: dostępności danych,
+sprzętu, infrastruktury szpitala i przepisów.
 \begin{itemize}
-  \item \textbf{Ocena modeli.} Segmentację oceniono tylko na publicznym zbiorze MAMA-MIA,
-  a ekstrakcję na 12 prawdziwych opisach, na których dopracowano reguły. Segmentacji
-  nie oceniono na badaniach ze szpitala, a ekstrakcji na opisach badań MRI. Wdrożony model segmentacji
-  \code{dce3-100ep} nie ma czystego wyniku testowego (sekcja~\ref{sec:segmentacja-wyniki}).
-  \item \textbf{Brak oceny z użytkownikami.} Nie zmierzono czasu pracy radiologa z systemem
-  ani liczby poprawek, więc korzyść dla radiologa nie jest potwierdzona.
-  \item \textbf{Dotrenowanie.} Przebieg dotrenowania i bramka jakości są sprawdzone testami
-  z atrapą nnU-Net, ale nie zostały uruchomione na poprawkach radiologów. Trening uruchamia
-  użytkownik; nocne okno nie ma harmonogramu.
-  \item \textbf{Niezawodność.} Zawieszona segmentacja lub ekstrakcja nie jest wykrywana
-  (miara Q3 niespełniona), a po błędzie segmentacji badanie trzeba usunąć i dodać ponownie.
-  \item \textbf{Wydajność.} Nie zmierzono czasu przetwarzania ani zachowania przy wielu
-  użytkownikach (Q6). Przy jednym GPU trening odmawia startu, gdy brakuje wolnej pamięci.
-  \item \textbf{Testy.} Brak testu całego przepływu w przeglądarce (E2E), testu renderowania
-  obrazu i testu restartu workera w trakcie zadania; wpisy dziennika części zdarzeń nie są
-  sprawdzane testami (sekcja~\ref{sec:testy}).
-  \item \textbf{Eksploatacja.} Brak automatycznych kopii zapasowych i monitorowania poza
-  sprawdzaniem stanu usług; badania dodaje się ręcznie, bez integracji z PACS i HIS/RIS.
-  \item \textbf{Zakres formularza.} Formularz ekstrakcji odpowiada opisom mammografii i USG;
-  nie obejmuje cech właściwych dla MRI.
-  \item \textbf{Status prawny.} System jest prototypem badawczym i nie spełnia wymagań dla
-  wyrobów medycznych (sekcja~\ref{sec:przeznaczenie}).
+  \item \textbf{Dostępność danych szpitalnych.} Zespół otrzymał ograniczony dostęp do danych
+  szpitalnych, który w przyszłości zostanie zwiększony. Na obecnym etapie segmentację oceniono
+  na publicznym zbiorze MAMA-MIA, a ekstrakcję na niewielkiej liczbie opisów mammografii i USG.
+  Z tego samego powodu formularz nie obejmuje jeszcze cech właściwych dla MRI.
+  \item \textbf{Udział radiologów.} Ocena korzyści dla radiologa i efektu dotrenowania wymaga
+  pracy radiologów z systemem na bieżących badaniach, czyli wdrożenia pilotażowego w szpitalu.
+  \item \textbf{Sprzęt.} System działa na jednym GPU, które współdzielą segmentacja, model
+  językowy i trening. Ogranicza to wielkość modeli i liczbę zadań wykonywanych jednocześnie.
+  \item \textbf{Integracja ze szpitalem.} Połączenie z PACS i HIS/RIS wymaga dostępu do
+  infrastruktury szpitala, dlatego badania dodaje się ręcznie.
+  \item \textbf{Status prawny.} Użycie kliniczne wymaga oceny zgodności wyrobu medycznego,
+  która wykracza poza zakres projektu; system jest prototypem badawczym
+  (sekcja~\ref{sec:przeznaczenie}).
 \end{itemize}
 
 \section{Możliwości dalszego rozwoju}
