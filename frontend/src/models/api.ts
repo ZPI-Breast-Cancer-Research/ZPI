@@ -284,9 +284,9 @@ function mockOverview(): SegmentationOverview {
       studies: 214,
       rejected: [{ reason: "incomplete", count: 3 }],
       weakest: [
-        { studyId: "s42", studyNumber: "0042", dice: 0.31 },
-        { studyId: "s107", studyNumber: "0107", dice: 0.44 },
-        { studyId: "s63", studyNumber: "0063", dice: 0.52 },
+        { studyId: "s7", studyNumber: "0007", dice: 0.31 },
+        { studyId: "s10", studyNumber: "0010", dice: 0.44 },
+        { studyId: "s9", studyNumber: "0009", dice: 0.52 },
       ],
     },
     compareWith: "0.9.0",

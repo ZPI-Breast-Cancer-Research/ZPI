@@ -137,6 +137,7 @@ function ProposalPanel({ proposal, versions }: { proposal: Proposal; versions: M
 
 function InUsePanel({ data }: { data: SegmentationOverview }) {
   const inUse = data.inUse!;
+  const reviews = useCan()("review");
   const current = data.versions.find((v) => v.version === inUse.version);
   // only versions that were in use have anything to compare in the hospital
   const others = data.versions.filter((v) => v.version !== inUse.version && v.agreement);
@@ -222,7 +223,7 @@ function InUsePanel({ data }: { data: SegmentationOverview }) {
                 {inUse.weakest.map((c) => (
                   <tr key={c.studyId}>
                     <th>
-                      <Link className="link" to={`/badania/${c.studyId}`}>
+                      <Link className="link" to={reviews ? `/badania/${c.studyId}` : `/badania?badanie=${encodeURIComponent(c.studyId)}`}>
                         {t("models.weakest.study", { n: c.studyNumber })}
                       </Link>
                     </th>

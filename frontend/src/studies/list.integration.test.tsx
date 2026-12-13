@@ -48,6 +48,15 @@ describe("StudiesPage", () => {
     expect(screen.queryByText(t("studies.add"))).not.toBeInTheDocument();
   });
 
+  it.each([
+    { user: radiologist, label: t("studies.action.overview"), href: "/badania/verified" },
+    { user: researcher, label: t("studies.action.details"), href: "/badania?dzis=0&badanie=verified" },
+  ])("opens a verified study for the $user.role at $href", async ({ user, label, href }) => {
+    backend([{ ...studies[0], orthanc_id: "verified", segmentation_status: "APPROVED", extraction_status: "APPROVED" }]);
+    renderScreen(<StudiesPage />, { route: "/badania?dzis=0", user });
+    expect(await screen.findByRole("link", { name: label })).toHaveAttribute("href", href);
+  });
+
   it("says when there are no studies yet", async () => {
     backend([]);
     renderScreen(<StudiesPage />, { route: "/badania", user: radiologist });
