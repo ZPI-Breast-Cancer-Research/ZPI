@@ -342,6 +342,35 @@ Poza zakresem aktualnego rozwiązania pozostają:
   \item automatyczne podejmowanie decyzji klinicznych na podstawie predykcji.
 \end{itemize}
 
+\section{Interesariusze}\label{sec:interesariusze}
+Interesariuszami są osoby i podmioty, na które system wpływa albo które wpływają na jego
+kształt (tabela~\ref{tab:interesariusze}). Bezpośrednimi użytkownikami są trzy role opisane
+w sekcji~\ref{sec:role}; pozostali interesariusze nie korzystają z aplikacji, ale ich
+potrzeby wyznaczają wymagania dotyczące prywatności, wdrożenia i kontroli nad modelami.
+
+\begin{longtable}{L{2.7cm}L{2.5cm}L{4.6cm}L{4.6cm}}
+\caption{Interesariusze przedsięwzięcia}\label{tab:interesariusze}\\
+\toprule
+\textbf{Interesariusz} & \textbf{Rodzaj} & \textbf{Potrzeby i oczekiwania} & \textbf{Uwzględnienie w systemie}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Interesariusz} & \textbf{Rodzaj} & \textbf{Potrzeby i oczekiwania} & \textbf{Uwzględnienie w systemie}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Radiolog & użytkownik bezpośredni & Krótszy czas obrysowania zmiany i przepisywania opisu, pełna kontrola nad wynikiem. & Propozycja maski i formularza do poprawy, kolejka według niepewności, wynik zawsze zatwierdza człowiek (RB-05). \\
+Badacz & użytkownik bezpośredni & Rozwój modeli na danych szpitala bez ręcznego przygotowywania zbiorów. & Dotrenowanie z poprawek, bramka jakości, wersje modułu ekstrakcji (sekcja~\ref{sec:ml}). \\
+Administrator & użytkownik bezpośredni & Zarządzanie kontami, decyzje o wdrożeniu modeli, wgląd w stan systemu. & Ekran ustawień, dziennik zdarzeń, decyzje o wersjach, stan usług. \\
+Pacjentka & beneficjent pośredni & Poprawny wynik i ochrona danych medycznych. & Lokalne przetwarzanie, brak PESEL w logach i interfejsie, weryfikacja przez lekarza (sekcja~\ref{ch:sec}). \\
+Szpital (zakład radiologii) & interesariusz organizacyjny & Odciążenie radiologów, brak kosztów i ryzyk usług chmurowych, rozliczalność decyzji. & Instalacja na serwerze szpitala, dziennik zdarzeń, rozdzielenie wyniku modelu i wyniku zatwierdzonego. \\
+Dział IT szpitala & interesariusz techniczny & Prosta instalacja i utrzymanie, jeden punkt dostępu z sieci. & Docker Compose na jednym serwerze z GPU, gateway jako jedyny wystawiony port, sprawdzanie stanu usług (sekcja~\ref{sec:arch-wdrozenie}). \\
+Inspektor ochrony danych & interesariusz nadzorczy & Zgodność z RODO, kontrola dostępu i ślad operacji. & Role, sesja z limitem czasu, dziennik zdarzeń bez danych pacjentki, model językowy działający lokalnie. \\
+Zespół projektowy & interesariusz realizacyjny & Realizacja celów w czasie semestru, rozwijalność kodu. & Dokumenty ADR, testy w CI, dostarczanie modelu bazowego jako wersji z manifestem. \\
+Opiekun projektu & interesariusz oceniający & Rzetelna dokumentacja i działający prototyp. & Niniejszy dokument, demonstracja (sekcja~\ref{sec:demo}). \\
+\end{longtable}
+
 \section{Role i aktorzy}\label{sec:role}
 \begin{longtable}{p{0.20\textwidth}p{0.72\textwidth}}
 \toprule
@@ -975,7 +1004,8 @@ Użytkownik & Osoba z kontem w systemie: radiolog, badacz lub administrator. \\
 Wpis w dzienniku & Zapis istotnej operacji, na przykład zatwierdzenia maski lub nieudanego logowania. \\
 \end{longtable}
 
-\section{Wymagania funkcjonalne}
+\section{Wymagania funkcjonalne}\label{sec:wf}
+Realizację każdego wymagania w kodzie i testy, które je sprawdzają, zestawia tabela~\ref{tab:sledzenie} w sekcji~\ref{sec:testy}.
 
 \begin{longtable}{p{0.09\textwidth}p{0.21\textwidth}p{0.51\textwidth}p{0.10\textwidth}}
 \toprule
@@ -2620,6 +2650,36 @@ zadań działa w osobnym workerze, dlatego awaria jednego z nich nie blokuje
 pozostałych etapów. Pokrycie tych zachowań testami przedstawiono
 w sekcji~\ref{sec:testy}.
 
+\section{Zastosowane wzorce projektowe}\label{sec:wzorce}
+Tabela~\ref{tab:wzorce} zestawia wzorce projektowe i architektoniczne zastosowane w systemie
+oraz problem, który każdy z nich rozwiązuje.
+
+\begin{longtable}{L{3.4cm}L{6.4cm}L{4.6cm}}
+\caption{Zastosowane wzorce projektowe}\label{tab:wzorce}\\
+\toprule
+\textbf{Wzorzec} & \textbf{Zastosowanie} & \textbf{Cel}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Wzorzec} & \textbf{Zastosowanie} & \textbf{Cel}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Kolejka zadań z konkurującymi konsumentami & Celery i Redis; osobna kolejka i worker dla segmentacji, konwersji poprawki, ekstrakcji i treningu (sekcja~\ref{sec:backend-zadania}). & Długie obliczenia poza żądaniem HTTP; awaria jednego workera nie blokuje innych. \\
+Zlecenie po zatwierdzeniu transakcji & Zadania wysyłane przez \code{transaction.on_commit}. & Worker nigdy nie dostaje zadania dla rekordu, którego zapis został wycofany. \\
+Idempotentny konsument & Potwierdzenie zadania po wykonaniu; worker zapisuje wynik tylko w rekordzie, który wciąż jest przetwarzany, i pomija wynik zweryfikowany. & Ponowione zadanie nie tworzy drugiego wyniku ani nie nadpisuje pracy radiologa. \\
+Maszyna stanów & Statusy wyników segmentacji i ekstrakcji, wersji modeli i przebiegów treningu z dozwolonymi przejściami (sekcja~\ref{sec:backend-statusy}). & Jednoznaczne reguły, kto i kiedy może zmienić wynik. \\
+Brama do usługi zewnętrznej & Klienci Orthanc, MinIO i MLflow w backendzie zamieniają błędy sieci na nazwane wyjątki; jeden handler zamienia je na odpowiedź \texttt{\{code, detail\}}. & Logika aplikacji nie zależy od szczegółów protokołów, a interfejs dostaje czytelny powód błędu. \\
+Strategia z rejestrem implementacji & Ekstrakcja: interfejsy \code{LLMClient}, \code{OcrEngine} i wykrywania orientacji, implementacja wybierana z rejestru według konfiguracji. & Wymiana modelu językowego lub silnika OCR bez zmiany potoku. \\
+Potok przetwarzania (\emph{pipes and filters}) & Ekstrakcja: OCR, normalizacja, model językowy, reguły, kontrola z tekstem, niepewność (rys.~\ref{fig:ekstrakcja}); segmentacja: konwersja, inferencja, pomiary, zapis. & Każdy etap testowany osobno i wymienny. \\
+Rejestr modeli & Tabela wersji z okresami użycia; worker odczytuje wersję produkcyjną na początku zadania (sekcja~\ref{sec:impl-rejestr}). & Promocja i przywrócenie wersji bez restartu, pełna historia, który model dał który wynik. \\
+Znacznik ukończenia zapisu & Manifest sum SHA-256 wgrywany jako ostatni plik wersji modelu. & Przerwana publikacja nie zostawia wersji uznanej za gotową. \\
+Sygnał życia (\emph{heartbeat}) & Przebieg treningu zapisuje czas ostatniej epoki; brak sygnału przez 60 minut oznacza przebieg jako nieudany. & Zawieszony trening nie blokuje kolejnych przebiegów. \\
+Odwrócony serwer pośredniczący (\emph{gateway}) & nginx jako jedyny punkt wejścia: aplikacja, API i odczyt obrazów z Orthanc tylko metodami GET (sekcja~\ref{sec:arch-wdrozenie}). & Jedno miejsce kontroli dostępu i limitów; usługi wewnętrzne niewidoczne z sieci. \\
+Pamięć podręczna stanu serwera & Frontend: TanStack Query przechowuje odpowiedzi API, odświeża je i unieważnia po zmianach (sekcja~\ref{sec:frontend}). & Brak ręcznej synchronizacji danych między ekranami. \\
+\end{longtable}
+
 \section{Najważniejsze decyzje architektoniczne}
 \begin{longtable}{p{0.25\textwidth}p{0.65\textwidth}}
 \toprule
@@ -3015,6 +3075,63 @@ Q4 -- kontrolowana zmiana modelu & promocja zamyka okres poprzedniej wersji, wer
 Q5 -- audytowalność & wpisy audytu dla zatwierdzeń, usunięć, decyzji o modelach, nieudanych logowań i blokad kont \\
 Q6 -- czas do wyniku & \textbf{brak pomiarów wydajności} \\
 \end{longtable}
+
+\subsection*{Śledzenie wymagań funkcjonalnych}
+Tabela~\ref{tab:sledzenie} wiąże każde wymaganie funkcjonalne z sekcji~\ref{sec:wf}
+z częścią kodu, która je realizuje, i z plikami testów, które je sprawdzają. Litery oznaczają
+część repozytorium: B -- backend (aplikacja Django i jej moduł), W -- worker, F -- frontend.
+Nazwy testów podano bez przedrostka \texttt{test\_} i rozszerzenia; pliki znajdują się
+w katalogu \texttt{tests} danego modułu (B, W) albo obok testowanego kodu (F).
+
+{\small
+\begin{longtable}{L{1.1cm}L{4.5cm}L{8.9cm}}
+\caption{Śledzenie wymagań funkcjonalnych: realizacja i testy}\label{tab:sledzenie}\\
+\toprule
+\textbf{ID} & \textbf{Realizacja} & \textbf{Testy}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Realizacja} & \textbf{Testy}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+RF-01 & B users, F auth & B users: auth, brute\_force, session\_timeout; B patients: permissions; F auth: login, roles, session \\
+RF-02 & B patients, B common (limity plików), F studies & B patients: study\_import; B common: uploads; F studies: import, UploadPanel, files \\
+RF-03 & W segmentation (konwersja) & W segmentation: conversion, tasks \\
+RF-04 & B patients, B review (formularz ręczny), F review & B patients: report\_upload, attach\_report, unassigned\_report; B review: review\_manual\_form; F review: manual \\
+RF-05 & B patients (zlecenie), W segmentation & W segmentation: tasks, weights, channels \\
+RF-06 & W segmentation (pomiary, niepewność) & W segmentation: measurements, uncertainty; B review: review\_measurements \\
+RF-07 & B extraction, W extraction & W extraction: pipeline, tasks, postprocess, checks, uncertainty, llm\_guard, parsing \\
+RF-08 & B review, F dashboard & B review: review\_queue; F dashboard \\
+RF-09 & B review, F viewer & B review: review\_masks, review\_detail; F viewer: dicomweb, maskMesh, maskDiff, outline; F viewerPages; \textbf{brak testu renderowania obrazu} (WebGL) \\
+RF-10 & F viewer, B segmentation, W segmentation (konwersja SEG) & F viewer: segExport, maskTools; B segmentation: approval; B review: review\_corrected\_seg; W segmentation: conversion, tasks \\
+RF-11 & B review, F review & B review: review\_actions, review\_report; F review: extraction, rows, report \\
+RF-12 & B review, F lesion-overview & B review: review\_overview; F lesion-overview: overview \\
+RF-13 & B mlops, W training, F models & B mlops: training\_runs, training\_data; W training: exporting, finetuning, finetune; W segmentation: finetune\_trainer; F models \\
+RF-14 & W training (ocena, bramka) & W training: gating, gate, evaluate \\
+RF-15 & B mlops, F models & B mlops: model\_actions; F models \\
+RF-16 & B mlops, W segmentation (wybór wersji) & B mlops: model\_actions; W segmentation: tasks, weights \\
+RF-17 & B audit & B audit: audit\_logs; B review: review\_scan\_and\_audit; B users: user\_actions, brute\_force \\
+RF-18 & B mlops, W training (publikacja) & B mlops: models, publishing, segmentation\_overview, two\_versions\_at\_once; W training: publishing, publish, model\_spec \\
+RF-19 & B patients, B common & B patients: study\_delete; B common: storage\_delete \\
+RF-20 & B review & B review: review\_actions \\
+RF-21 & B patients, F lesion-overview & B patients: study\_list; F lesion-overview: history \\
+RF-22 & B mlops & B mlops: training\_data; W training: exporting \\
+RF-23 & B mlops, F models & B mlops: extraction\_versions, extraction\_overview; F models: extraction \\
+RF-24 & B users, F settings & B users: manage\_users, user\_actions, passwords; F settings: settings, account \\
+RF-25 & B audit, F settings & B audit: audit\_logs; F settings: settings \\
+RF-26 & B patients, F studies & B patients: study\_list, dashboard; F studies: list \\
+RF-27 & F studies & F studies: list \\
+RF-28 & F review & F review: draft \\
+RF-29 & B patients, B extraction & B patients: report\_processing \\
+RF-30 & B config, F settings & B config: views; F settings: settings \\
+\end{longtable}
+}
+
+Każde wymaganie funkcjonalne ma co najmniej jeden test automatyczny. Testy sprawdzają jednak
+pojedyncze moduły; przejścia przez kilka wymagań naraz (np. RF-02 $\to$ RF-05 $\to$ RF-10)
+nie sprawdza żaden test całego przepływu (E2E), o czym mowa w tabeli~\ref{tab:pokrycie-q}.
 
 Testami nie są objęte: przeglądarka obrazów (Cornerstone/WebGL nie działa w środowisku testowym; testowana jest logika masek), pełny przepływ w przeglądarce (E2E) oraz wydajność. Wymagania Q3 i Q6 pozostają przez to zweryfikowane tylko częściowo.
 
