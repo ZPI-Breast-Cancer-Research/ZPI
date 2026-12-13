@@ -2766,7 +2766,7 @@ Potok ekstrakcji składa się z wymiennych elementów: wykrywania orientacji str
 (PaddleOCR) dla skanów, klienta serwera LLM oraz części, która buduje prompt, odczytuje
 odpowiedź i ją sprawdza. Wersja modułu ekstrakcji określa model językowy, ustawienia OCR,
 wersję promptu i przykłady few-shot; worker zapisuje w wyniku wersje użyte w danym odczycie.
-Zastosowano kilka rozwiązań:
+Przebieg zadania przedstawia rysunek~\ref{fig:ekstrakcja}. Zastosowano kilka rozwiązań:
 \begin{itemize}
   \item \textbf{Odpowiedź według schematu.} Model odpowiada w formacie JSON zgodnym ze
   schematem danych opisu (Pydantic). Odpowiedź, której nie da się odczytać, powoduje jedną
