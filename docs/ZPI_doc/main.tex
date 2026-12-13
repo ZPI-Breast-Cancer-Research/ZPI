@@ -226,7 +226,6 @@ Dice & Współczynnik podobieństwa dwóch masek (podwojona część wspólna po
 DICOM & Standard przechowywania i wymiany obrazów oraz danych medycznych.\\
 DICOM SEG & Obiekt DICOM reprezentujący segmentację obrazu.\\
 DICOMweb & Zestaw usług sieciowych umożliwiających dostęp do obiektów DICOM.\\
-ERD & Diagram związków encji (\textit{Entity Relationship Diagram}).\\
 GGUF & Format pliku z wagami modelu językowego, używany przez serwer llama.cpp.\\
 HD95 & 95. percentyl odległości Hausdorffa, metryka oceny segmentacji.\\
 HIS/RIS & Szpitalny system informacyjny / system informacji radiologicznej.\\
@@ -1093,7 +1092,7 @@ RF-30 & Stan systemu & System pokazuje administratorowi stan swoich składników
 RNF-01 & Prywatność & Dane pacjentek, obrazy, opisy, tekst OCR i maski pozostają w infrastrukturze szpitala. Dane bezpośrednio identyfikujące pacjentkę nie mogą trafiać do logów, komunikatów błędów ani metadanych eksperymentów. & Wysoki\\
 RNF-02 & Spójność ML & Dane wejściowe modelu są przy inferencji przygotowywane tak samo jak przy treningu (wybór faz, kolejność kanałów, orientacja osi). Model o innej kolejności kanałów niż w systemie nie może zostać opublikowany. & Wysoki\\
 RNF-03 & Niezawodność & Awaria workera nie może powodować utraty zatwierdzonych wyników. Etap powinien otrzymać status błędu z przyczyną lub zostać ponowiony, bez tworzenia zduplikowanych rezultatów. & Wysoki\\
-RNF-04 & Kontrolowana zmiana & Nowa wersja modelu może zostać wdrożona dopiero po przejściu bramki jakości i decyzji uprawnionego administratora. System powinien umożliwiać rollback. & Wysoki\\
+RNF-04 & Kontrolowana zmiana & Nowa wersja modelu może zostać wdrożona dopiero po decyzji uprawnionego administratora, a wersja modelu segmentacji także po przejściu bramki jakości. System powinien umożliwiać rollback. & Wysoki\\
 RNF-05 & Audytowalność & Dla wyniku należy przechowywać wersję modelu, informacje o danych wejściowych i wyniku, a także osobę i czas weryfikacji. Wpisy audytowe nie mogą być edytowane z poziomu aplikacji. & Średni\\
 RNF-06 & Wydajność & Przy jednym GPU, do pięciu równoczesnych radiologów i bez aktywnego treningu, docelowy czas od dodania badania do statusu „Do weryfikacji” wynosi do 10 minut. Odpowiedzi API: poniżej 1 s (p95), otwarcie widoku obrazu: poniżej 5 s. & Średni\slash Niski\\
 RNF-07 & Interoperacyjność & System wykorzystuje DICOM/DICOMweb i DICOM SEG do obsługi obrazów oraz NIfTI do przetwarzania wolumetrycznego i uczenia maszynowego. & Wysoki\\
@@ -3218,8 +3217,114 @@ Decyzja o wersji modelu & administrator & Modele & wdrożenie nowej wersji segme
 Administracja & administrator & Ustawienia systemu & założenie konta z hasłem tymczasowym i rolą, blokada i odblokowanie konta, reset hasła, dziennik zdarzeń, stan usług systemu \\
 \end{longtable}
 
-Rysunki~\ref{fig:ekran-admin} i~\ref{fig:ekran-stan} przedstawiają ekran ustawień systemu
-administratora. Dane na zrzutach pochodzą z bazy demonstracyjnej.
+Kolejne podsekcje przedstawiają główne ekrany aplikacji. Dane na zrzutach pochodzą z bazy
+demonstracyjnej.
+
+\subsection{Praca radiologa}
+Po zalogowaniu (rysunek~\ref{fig:ekran-logowanie}) radiolog widzi pulpit z kolejką badań do
+weryfikacji, w której najmniej pewne wyniki są na górze (rysunek~\ref{fig:ekran-pulpit}). Lista
+badań (rysunek~\ref{fig:ekran-badania}) pokazuje stan obrazu i opisu każdego badania; panel po
+prawej służy do dodawania badań i opisów oraz pokazuje etapy przetwarzania wybranego badania.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.45\textwidth]{images/ekran-logowanie.png}
+  \caption{Ekran logowania}
+  \label{fig:ekran-logowanie}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/ekran-pulpit.png}
+  \caption{Pulpit: kolejka weryfikacji uporządkowana według niepewności}
+  \label{fig:ekran-pulpit}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/ekran-badania.png}
+  \caption{Lista badań ze stanem obrazu i opisu oraz etapami przetwarzania wybranego badania}
+  \label{fig:ekran-badania}
+\end{figure}
+
+Na ekranie weryfikacji (rysunek~\ref{fig:ekran-weryfikacja}) radiolog przegląda badanie w trzech
+płaszczyznach z maską wyznaczoną przez model, poprawia ją narzędziami z lewego paska i potwierdza
+pola formularza odczytane z opisu. Oryginał opisu można powiększyć
+(rysunek~\ref{fig:ekran-opis}), a maskę obejrzeć w widoku trójwymiarowym
+(rysunek~\ref{fig:ekran-3d}). Po zatwierdzeniu ekran przeglądu zmiany
+(rysunek~\ref{fig:ekran-przeglad}) zestawia zatwierdzoną maskę, jej objętość i dane z opisu ze
+statusem każdego pola.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/ekran-weryfikacja.png}
+  \caption{Weryfikacja: obraz w trzech płaszczyznach z maską modelu oraz formularz danych z opisu}
+  \label{fig:ekran-weryfikacja}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/ekran-opis.png}
+  \caption{Podgląd oryginału opisu radiologicznego na ekranie weryfikacji}
+  \label{fig:ekran-opis}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/ekran-3d.png}
+  \caption{Widok trójwymiarowy maski z jej objętością}
+  \label{fig:ekran-3d}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/ekran-przeglad.png}
+  \caption{Przegląd zmiany po zatwierdzeniu: maska, objętość i dane z opisu ze statusem pól}
+  \label{fig:ekran-przeglad}
+\end{figure}
+
+\subsection{Modele}
+Zakładka segmentacji (rysunek~\ref{fig:ekran-modele-seg}) zestawia wersję w użyciu z nową wersją
+po dotrenowaniu: metryki na zbiorze testowym, wynik bramki jakości i przyciski decyzji
+administratora, a niżej zgodność wersji w użyciu z maskami zatwierdzonymi przez lekarzy. Dalsza
+część ekranu (rysunek~\ref{fig:ekran-modele-seg-wersje}) pokazuje licznik poprawek do następnego
+treningu i rejestr wszystkich wersji. Zakładka ekstrakcji (rysunek~\ref{fig:ekran-modele-ext})
+porównuje konfigurację zgłoszonej wersji modułu ekstrakcji z wersją w użyciu, a lista wersji
+(rysunek~\ref{fig:ekran-modele-ext-wersje}) podaje dla każdej z nich model językowy, liczbę
+przykładów few-shot i wynik F1.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/ekran-modele-seg.png}
+  \caption{Modele, segmentacja: porównanie wersji, bramka jakości i decyzja administratora}
+  \label{fig:ekran-modele-seg}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/ekran-modele-seg-wersje.png}
+  \caption{Modele, segmentacja: licznik poprawek i rejestr wersji}
+  \label{fig:ekran-modele-seg-wersje}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/ekran-modele-ext.png}
+  \caption{Modele, ekstrakcja: porównanie zgłoszonej wersji z wersją w użyciu}
+  \label{fig:ekran-modele-ext}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{images/ekran-modele-ext-wersje.png}
+  \caption{Modele, ekstrakcja: lista wersji modułu}
+  \label{fig:ekran-modele-ext-wersje}
+\end{figure}
+
+\subsection{Administracja}
+Ekran ustawień systemu służy administratorowi do zarządzania kontami i rolami oraz przeglądania
+dziennika zdarzeń (rysunek~\ref{fig:ekran-admin}) i stanu składników systemu
+(rysunek~\ref{fig:ekran-stan}).
 
 \begin{figure}[H]
   \centering
@@ -3363,7 +3468,7 @@ Użycie poza zakresem & Diagnoza bez weryfikacji lekarza; badania bez trzech faz
 
 \section{Testowanie i zgodność z wymaganiami jakościowymi}\label{sec:testy}
 
-Backend, workery i frontend mają testy jednostkowe i integracyjne (pytest, vitest), uruchamiane automatycznie w CI przed każdym scaleniem zmian. Modele ML (nnU-Net, LLM) są w testach aplikacyjnych zastąpione atrapami, a jakość rzeczywistych modeli oceniana jest osobno (sekcje~\ref{sec:badania-ekstrakcji} i~\ref{sec:segmentacja-wyniki}). CI mierzy też pokrycie kodu instrukcjami i gałęziami: w wersji z 13 grudnia 2026 roku wynosi ono 95\% dla backendu i 84\% dla workera ekstrakcji (łącznie 88\%). Workery segmentacji i treningu mają testy, ale bez pomiaru pokrycia. 
+Backend, workery i frontend mają testy jednostkowe i integracyjne (pytest, vitest), uruchamiane automatycznie w CI przed każdym scaleniem zmian. Modele ML (nnU-Net, LLM) są w testach aplikacyjnych zastąpione atrapami, a jakość rzeczywistych modeli oceniana jest osobno (sekcje~\ref{sec:badania-ekstrakcji} i~\ref{sec:segmentacja-wyniki}). CI mierzy też pokrycie kodu instrukcjami i gałęziami: w wersji z 13 grudnia 2026 roku wynosi ono 95\% dla backendu i 84\% dla workera ekstrakcji (łącznie 88\%). Workery segmentacji i treningu mają testy, ale bez pomiaru pokrycia. Tabela~\ref{tab:pokrycie-q} pokazuje, co testy sprawdzają dla wymagań jakościowych. 
 
 \begin{longtable}{L{4.2cm}L{10.5cm}}
 \caption{Pokrycie wymagań jakościowych i przepływów testami}\label{tab:pokrycie-q}\\
