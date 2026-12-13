@@ -1498,7 +1498,7 @@ infrastruktury szpitala:
   wewnętrzną (\texttt{internal}) bez wyjścia do internetu;
   \item sieć \texttt{public}, jedyna z dostępem poza środowisko Dockera, obejmuje tylko gateway;
   \item serwer LLM znajduje się wyłącznie w wewnętrznej sieci \texttt{llm}, którą współdzieli
-  tylko z workerem ekstrakcji.
+  tylko z workerem ekstrakcji i backendem; backend pobiera z niego listę dostępnych modeli.
 \end{itemize}
 W efekcie nawet przejęty kontener nie może wysłać danych na zewnątrz. Zgodność konfiguracji
 z tą zasadą sprawdza w CI skrypt \texttt{infra/checks/production\_network.py}, a dostęp do
@@ -2170,7 +2170,9 @@ przeglądarka obrazów, przez DICOMweb (sekcja~\ref{sec:frontend-obrazy}).
 Przejścia między ekranami przedstawia maszyna stanów na rysunku~\ref{fig:nawigacja}. Stanami
 są ekrany aplikacji, a przejściami -- działania użytkownika, opisane w postaci
 ,,zdarzenie [warunek] / akcja''. Warunki zawierają uprawnienia ról
-z sekcji~\ref{sec:role}. Na diagramie pominięto przejścia z górnego paska, dostępnego na
+z sekcji~\ref{sec:role}. Stan początkowy w ramce aplikacji oznacza wejście bez wskazanego ekranu,
+które otwiera Pulpit; wejście pod konkretny adres otwiera od razu jego ekran, czego nie
+rozrysowano. Na diagramie pominięto też przejścia z górnego paska, dostępnego na
 każdym ekranie; prowadzą one do ekranów wymienionych w tabeli~\ref{tab:trasy}.
 
 \begin{figure}[H]
@@ -2505,7 +2507,7 @@ zmieniają. Nazwy statusów podano tak, jak są zapisywane w bazie.
 
 \begin{figure}[H]
   \centering
-  \IfFileExists{images/statusy-backend.drawio.pdf}{\includegraphics[width=\textwidth,trim=0 88bp 0 0,clip]{images/statusy-backend.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/statusy-backend.drawio.pdf}.}}}
+  \IfFileExists{images/statusy-backend.drawio.pdf}{\includegraphics[width=\textwidth,trim=0 72bp 0 0,clip]{images/statusy-backend.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/statusy-backend.drawio.pdf}.}}}
   \caption{Maszyny stanów wyniku segmentacji, wyniku ekstrakcji i wersji modelu.}
   \label{fig:statusy}
 \end{figure}
@@ -2524,7 +2526,10 @@ ręcznie w formularzu, bez pliku, od razu jest zatwierdzony.
 Wersja modelu segmentacji powstaje po treningu, gdy worker opublikuje jej wagi, i od razu
 czeka na decyzję administratora. Jeżeli nie spełni bramki jakości (sekcja~\ref{sec:ml}),
 worker sam ją odrzuca. Wersję modułu ekstrakcji tworzy badacz i zgłasza ją do decyzji.
-Wdrożenie nowej wersji archiwizuje poprzednią, a zarchiwizowaną wersję można przywrócić.
+Dlatego stan „Kandydat” dotyczy tylko modułu ekstrakcji (na diagramie EXT): jego wersję można
+wdrożyć lub odrzucić dopiero po zgłoszeniu, a wersję segmentacji (SEG) od razu.
+Wdrożenie nowej wersji archiwizuje poprzednią, a zarchiwizowaną wersję można przywrócić:
+w segmentacji bezpośrednio, a w ekstrakcji przez zgłoszenie.
 Wycofane lub odrzucone zgłoszenie przywrócenia wraca do stanu „Zarchiwizowana”. Baza
 danych gwarantuje, że w każdym module produkcyjna jest najwyżej jedna wersja: dwie
 jednoczesne decyzje nie mogą wdrożyć dwóch wersji.

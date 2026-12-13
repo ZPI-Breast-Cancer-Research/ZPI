@@ -200,7 +200,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="t3c" edge="1" parent="1" source="m_cand" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.8235;entryY=1;entryDx=0;entryDy=0;" target="m_new" value="wycofanie&lt;br&gt;[nowa wersja]">
+        <mxCell id="t3c" edge="1" parent="1" source="m_cand" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.8235;entryY=1;entryDx=0;entryDy=0;" target="m_new" value="wycofanie (EXT)&lt;br&gt;[nowa wersja]">
           <mxGeometry relative="1" as="geometry">
             <mxPoint y="8" as="offset" />
             <Array as="points">
@@ -208,12 +208,12 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="t3d" edge="1" parent="1" source="m_new" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.1765;exitY=1;exitDx=0;exitDy=0;entryX=0.1765;entryY=0;entryDx=0;entryDy=0;" target="m_prod" value="wdrożenie">
+        <mxCell id="t3d" edge="1" parent="1" source="m_new" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.1765;exitY=1;exitDx=0;exitDy=0;entryX=0.1765;entryY=0;entryDx=0;entryDy=0;" target="m_prod" value="wdrożenie&lt;br&gt;(SEG)">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="-30" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="t3e" edge="1" parent="1" source="m_cand" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.2353;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="m_prod" value="wdrożenie">
+        <mxCell id="t3e" edge="1" parent="1" source="m_cand" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.2353;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="m_prod" value="wdrożenie&lt;br&gt;(EXT)">
           <mxGeometry relative="1" as="geometry">
             <mxPoint y="-10" as="offset" />
             <Array as="points">
@@ -221,16 +221,15 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="t3f" edge="1" parent="1" source="m_new" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5294;exitY=1;exitDx=0;exitDy=0;entryX=0.8824;entryY=0;entryDx=0;entryDy=0;" target="m_rej" value="odrzucenie lub bramka&lt;br&gt;jakości niespełniona (SEG)">
+        <mxCell id="t3f" edge="1" parent="1" source="m_new" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5294;exitY=1;exitDx=0;exitDy=0;entryX=0.8824;entryY=0;entryDx=0;entryDy=0;" target="m_rej" value="odrzucenie (SEG)&lt;br&gt;lub bramka jakości&lt;br&gt;niespełniona (SEG)">
           <mxGeometry relative="1" x="0.25" as="geometry">
-            <mxPoint x="40" y="-14" as="offset" />
             <Array as="points">
               <mxPoint x="1150" y="370" />
               <mxPoint x="1450" y="370" />
             </Array>
-          </mxGeometry>
+          <mxPoint x="-132" y="-25" as="offset" /></mxGeometry>
         </mxCell>
-        <mxCell id="t3g" edge="1" parent="1" source="m_cand" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5882;exitY=1;exitDx=0;exitDy=0;entryX=0.5882;entryY=0;entryDx=0;entryDy=0;" target="m_rej" value="odrzucenie&lt;br&gt;[nowa wersja]">
+        <mxCell id="t3g" edge="1" parent="1" source="m_cand" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5882;exitY=1;exitDx=0;exitDy=0;entryX=0.5882;entryY=0;entryDx=0;entryDy=0;" target="m_rej" value="odrzucenie (EXT)&lt;br&gt;[nowa wersja]">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="-6" as="offset" />
           </mxGeometry>
@@ -240,7 +239,7 @@
             <mxPoint x="-46" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="t3i" edge="1" parent="1" source="m_arch" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.7647;exitY=0;exitDx=0;exitDy=0;entryX=0.7647;entryY=1;entryDx=0;entryDy=0;" target="m_prod" value="przywrócenie">
+        <mxCell id="t3i" edge="1" parent="1" source="m_arch" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.7647;exitY=0;exitDx=0;exitDy=0;entryX=0.7647;entryY=1;entryDx=0;entryDy=0;" target="m_prod" value="przywrócenie&lt;br&gt;(SEG)">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="34" as="offset" />
           </mxGeometry>
@@ -259,9 +258,9 @@
         <mxCell id="n3" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=14;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;spacingRight=6;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" value="Poprawiony: wynik pozostaje w tym stanie także podczas konwersji; aplikacja pokazuje „zapisywanie”, dopóki worker nie zapisze maski NIfTI." vertex="1">
           <mxGeometry height="88" width="480" x="520" y="780" as="geometry" />
         </mxCell>
-      <mxCell id="t3k" edge="1" parent="1" source="m_cand" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitDx=0;exitDy=0;entryDx=0;entryDy=0;exitX=0;exitY=0.8;entryX=1;entryY=0.24;" target="m_arch" value="wycofanie lub odrzucenie&lt;br&gt;[zgłoszenie przywrócenia]">
+      <mxCell id="t3k" edge="1" parent="1" source="m_cand" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitDx=0;exitDy=0;entryDx=0;entryDy=0;exitX=0;exitY=0.8;entryX=1;entryY=0.24;" target="m_arch" value="wycofanie lub odrzucenie (EXT)&lt;br&gt;[zgłoszenie przywrócenia]">
           <mxGeometry relative="1" as="geometry" x="0.5">
-            <Array as="points"><mxPoint x="1258" y="310" /><mxPoint x="1258" y="632" /></Array><mxPoint x="72" y="10" as="offset" /></mxGeometry>
+            <Array as="points"><mxPoint x="1258" y="310" /><mxPoint x="1258" y="632" /></Array><mxPoint x="80" y="10" as="offset" /></mxGeometry>
         </mxCell>
         </root>
     </mxGraphModel>
