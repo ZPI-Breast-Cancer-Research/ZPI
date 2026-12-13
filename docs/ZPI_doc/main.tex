@@ -1516,12 +1516,15 @@ rysunek~\ref{fig:seq-p1}.
 \sqpart{WE}{12.1}{:Worker ekstrakcji}
 \sqpart{LLM}{14.45}{:Serwer LLM}
 \sqstart
-\sqdn{0.55}\sqon{UI}\sqmsg[sqfrom]{R}{UI}{0}{dodaje badanie\\(ZIP) i opis}
+\sqdn{0.55}\sqon{UI}\sqmsg[sqfrom]{R}{UI}{0}{dodaje badanie,\\opcjonalnie opis}
 \sqdn{0.55}\sqon{BE}\sqmsg{UI}{BE}{0}{POST\\/api/studies/import/}
 \sqdn{0.55}\sqon{OR}\sqmsg{BE}{OR}{0}{zapis badania\\{}[REST]}
 \sqre{OR}{BE}{0.42}{ID badania}\sqoff{OR}
 \sqdn{0.48}\sqasy[shorten >=0pt]{BE}{WS}{0}{segmentation.run (kolejka)}
-\sqdn{0.48}\sqasy[shorten >=0pt]{BE}{WE}{0}{extraction.run (kolejka)}
+\sqframe{opt}{4.2}{12.75}{opt}{[dodano opis]}
+\sqself{BE}{0.3}{zapis pliku opisu (MinIO)}
+\sqdn{0.35}\sqasy[shorten >=0pt]{BE}{WE}{0}{extraction.run (kolejka)}
+\sqendframe{opt}{4.2}{12.75}
 \sqre{BE}{UI}{0.45}{201 Created}\sqoff{BE}\sqoff{UI}
 \sqframe{par}{6.1}{15.4}{par}{[segmentacja]}
 \sqdn{0.2}\sqon{WS}\sqdn{0.4}\sqon{OR}\sqmsg{WS}{OR}{0}{pobiera badanie\\{}[REST]}
@@ -1530,7 +1533,7 @@ rysunek~\ref{fig:seq-p1}.
 \sqdn{0.55}\sqon{OR}\sqmsg{WS}{OR}{0}{zapis DICOM SEG\\{}[REST]}\sqdn{0.15}\sqoff{OR}
 \sqself{WS}{0.35}{zapis maski (MinIO) i wyniku (PostgreSQL);\\maska „Do weryfikacji”}
 \sqdn{0.1}\sqoff{WS}
-\sqelse{6.1}{15.4}{[odczyt opisu]}
+\sqelse{6.1}{15.4}{[odczyt opisu, jeżeli go dodano]}
 \sqon{WE}\sqself[left]{WE}{0.2}{pobranie pliku (MinIO),\\OCR skanu}
 \sqdn{0.5}\sqon{LLM}\sqmsg{WE}{LLM}{0}{prompt z tekstem\\opisu}
 \sqre{LLM}{WE}{0.42}{JSON z polami}\sqoff{LLM}
@@ -1845,6 +1848,88 @@ Moduł ekstrakcji przetwarza opis radiologiczny w dwóch etapach:
   \item \textbf{OCR} – odczyt tekstu z obrazu lub skanu, jeżeli źródłem opisu jest skan;
   \item \textbf{ekstrakcja} – lokalny model językowy generuje pola ustrukturyzowane, a reguły postprocessingu (np. wyrażenia regularne) weryfikują i korygują wybrane typy pomyłek.
 \end{enumerate}
+
+Przebieg zadania przedstawia rysunek~\ref{fig:ekstrakcja}. OCR jest wykonywany tylko dla skanów,
+a tekst z pliku trafia od razu do dalszego przetwarzania. Odpowiedź modelu musi być poprawnym
+obiektem JSON zgodnym ze schematem. Jeżeli nie jest, worker ponawia zapytanie jeden raz, dołączając
+opis błędu. Poprawną odpowiedź korygują reguły, a następnie worker porównuje ją z tekstem opisu:
+sprawdza na przykład, czy cytaty i wymiary rzeczywiście w nim występują. Niezgodności zapisuje jako
+ostrzeżenia. Na ich podstawie oraz na podstawie pewności OCR i liczby prób wyznacza niepewność,
+która wpływa na kolejność weryfikacji.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  ac/.style={rectangle, rounded corners=6pt, draw, thick, fill=blue!6, font=\scriptsize, align=center, text width=2.75cm, minimum height=0.85cm, inner sep=2pt},
+  de/.style={diamond, draw, thick, fill=white, minimum size=4.5mm, inner sep=0pt},
+  tr/.style={-{Straight Barb[length=1.4mm]}, rounded corners=3pt},
+  lb/.style={font=\tiny, align=center, fill=white, inner sep=1pt},
+  ini/.style={circle, fill=black, minimum size=2.6mm, inner sep=0pt},
+  fin/.style={circle, draw, thick, minimum size=3.6mm, inner sep=0pt}]
+% tory
+\draw[thick] (0,0.7) rectangle (15.6,-17.3);
+\draw[thick] (0,0) -- (15.6,0);
+\draw (11.6,0.7) -- (11.6,-17.3);
+\node[font=\scriptsize\bfseries] at (5.8,0.35) {Worker ekstrakcji};
+\node[font=\scriptsize\bfseries] at (13.6,0.35) {Serwer LLM};
+% tekst opisu
+\node[ini] (i) at (5.6,-0.4) {};
+\node[ac] (a1) at (5.6,-1.35) {Przejęcie zadania, zapis użytych wersji};
+\node[ac] (a2) at (5.6,-2.65) {Pobranie pliku opisu\\z~MinIO};
+\node[de] (d1) at (5.6,-3.65) {};
+\node[ac] (a3) at (5.6,-4.95) {Obrócenie stron do~pionu i~OCR};
+\node[ac] (a4) at (9.6,-3.65) {Odczyt tekstu\\z~pliku};
+\node[de] (m1) at (5.6,-6.0) {};
+\node[ac] (a5) at (5.6,-7.0) {Normalizacja\\i~sprawdzenie tekstu};
+\node[de] (d2) at (5.6,-8.1) {};
+% zapytanie do modelu
+\node[ac] (a6) at (5.6,-9.35) {Budowa promptu\\z~przykładami};
+\node[de] (m2) at (7.6,-9.35) {};
+\node[ac] (b1) at (13.6,-9.35) {Wygenerowanie odpowiedzi JSON};
+\node[ac] (a7) at (9.6,-10.8) {Walidacja odpowiedzi\\(schemat JSON)};
+\node[ac] (r) at (5.6,-10.8) {Dopisanie błędu\\do~promptu};
+\node[de] (d4) at (9.6,-12.1) {};
+\node[de] (d5) at (5.6,-12.1) {};
+% wynik
+\node[ac] (a8) at (9.6,-13.4) {Korekta regułami};
+\node[ac] (a9) at (9.6,-14.65) {Ostrzeżenia\\i~niepewność wyniku};
+\node[ac] (a10) at (9.6,-15.9) {Zapis pól, status „Ukończony”};
+\node[fin] (f1) at (9.6,-16.85) {}; \fill (f1) circle (1.1mm);
+\node[de] (m3) at (1.8,-12.1) {};
+\node[ac] (e1) at (1.8,-13.4) {Zapis przyczyny,\\status „Błąd”};
+\node[fin] (f2) at (1.8,-14.5) {}; \fill (f2) circle (1.1mm);
+\draw[tr] (i) -- (a1);
+\draw[tr] (a1) -- (a2);
+\draw[tr] (a2) -- (d1);
+\draw[tr] (d1) -- node[lb] {[skan]} (a3);
+\draw[tr] (d1) -- node[lb] {[plik tekstowy]} (a4);
+\draw[tr] (a3) -- (m1);
+\draw[tr] (a4.south) |- (m1.east);
+\draw[tr] (m1) -- (a5);
+\draw[tr] (a5) -- (d2);
+\draw[tr] (d2) -- node[lb] {[tekst odczytany]} (a6);
+\draw[tr] (d2.west) -- node[lb, pos=0.5] {[błąd OCR\\lub brak tekstu]} (1.8,-8.1) -- (m3.north);
+\draw[tr] (a6) -- (m2);
+\draw[tr] (m2) -- (b1);
+\draw[tr] (b1.south) |- (a7.east);
+\draw[tr] (a7) -- (d4);
+\draw[tr] (d4) -- node[lb] {[poprawna]} (a8);
+\draw[tr] (d4) -- node[lb] {[niepoprawna\\lub jej brak]} (d5);
+\draw[tr] (d5) -- node[lb] {[niepoprawna, pierwsza próba]} (r);
+\draw[tr] (r.east) -| (m2.south);
+\draw[tr] (d5) -- node[lb] {[druga próba\\lub brak odpowiedzi]} (m3);
+\draw[tr] (m3) -- (e1);
+\draw[tr] (e1) -- (f2);
+\draw[tr] (a8) -- (a9);
+\draw[tr] (a9) -- (a10);
+\draw[tr] (a10) -- (f1);
+\end{tikzpicture}
+\caption{Przebieg ekstrakcji danych z opisu (diagram aktywności)}\label{fig:ekstrakcja}
+\end{figure}
+
+Brak odpowiedzi oznacza błąd serwera LLM lub połączenia z nim albo przekroczenie limitu czasu;
+takiego zapytania worker nie ponawia. Na diagramie pominięto błąd pobrania pliku, który również kończy
+zadanie statusem „Błąd”. Opis z błędem można przetworzyć ponownie albo wypełnić formularz ręcznie.
 
 Wynik zapisywany jest w postaci ustrukturyzowanej. W systemie rozróżnia się trzy źródła opisu: skan (\texttt{scan}), plik tekstowy (\texttt{text}) oraz formularz ręczny (\texttt{manual}). Formularz ręczny jest udostępniany na etapie weryfikacji – pozwala radiologowi wprowadzić lub uzupełnić ustrukturyzowane dane zmiany, gdy wcześniejszy opis nie był dostępny lub wymaga ręcznego wpisu – i nie należy utożsamiać go z automatycznym przetwarzaniem dowolnego tekstu w wolnym formacie.
 
@@ -2351,7 +2436,7 @@ zmieniają. Nazwy statusów podano tak, jak są zapisywane w bazie.
 
 \begin{figure}[H]
   \centering
-  \IfFileExists{images/statusy-backend.drawio.pdf}{\includegraphics[width=\textwidth]{images/statusy-backend.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/statusy-backend.drawio.pdf}.}}}
+  \IfFileExists{images/statusy-backend.drawio.pdf}{\includegraphics[width=\textwidth,trim=0 88bp 0 0,clip]{images/statusy-backend.drawio.pdf}}{\fbox{\parbox{0.7\textwidth}{\centering Brak pliku \texttt{images/statusy-backend.drawio.pdf}.}}}
   \caption{Maszyny stanów wyniku segmentacji, wyniku ekstrakcji i wersji modelu.}
   \label{fig:statusy}
 \end{figure}
@@ -2360,7 +2445,9 @@ Wyniki segmentacji i ekstrakcji mają ten sam przebieg: oczekiwanie w kolejce, p
 przez worker, wynik gotowy do weryfikacji albo błąd, a następnie zatwierdzenie bez zmian lub
 z poprawkami. Zatwierdzenie można cofnąć, co przywraca wynik do weryfikacji; kto zatwierdził
 wcześniej, pozostaje w dzienniku audytu. Wynik segmentacji powstaje przy imporcie badania
-i nie jest ponawiany automatycznie: po błędzie badanie usuwa się i dodaje ponownie. Wynik
+i nie jest ponawiany automatycznie: po błędzie badanie usuwa się i dodaje ponownie. Poprawiona
+maska zachowuje status \code{CORRECTED} także podczas konwersji; aplikacja pokazuje wtedy
+„zapisywanie”, dopóki worker nie zapisze maski NIfTI. Wynik
 ekstrakcji można przetworzyć ponownie -- po błędzie może to zrobić każdy uprawniony
 użytkownik, a wynik gotowy do weryfikacji tylko badacz lub administrator. Opis wpisany
 ręcznie w formularzu, bez pliku, od razu jest zatwierdzony.
@@ -2452,6 +2539,64 @@ GET/HEAD), a każde żądanie obrazu jest autoryzowane sesją użytkownika.
 Bramka i backend ograniczają rozmiar przesyłanych plików, a import archiwum
 ZIP sprawdza liczbę i łączny rozmiar rozpakowanych plików (ochrona przed
 „bombą ZIP”).
+
+Przebieg logowania przedstawia rysunek~\ref{fig:seq-logowanie}. Nowe konto i konto po resecie hasła
+mają hasło tymczasowe, które przekazuje administrator. Samo hasło tymczasowe nie daje dostępu do
+systemu: sesja powstaje dopiero po ustawieniu własnego hasła.
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[sqhead/.append style={text width=2.2cm}]\renewcommand{\sqscale}{1.1}
+\sqactor{U}{0}{Użytkownik}
+\sqpart{UI}{3.0}{:Aplikacja webowa}
+\sqpart{BE}{7.0}{:Backend}
+\sqpart{RD}{10.7}{:Licznik prób\\(Redis)}
+\sqpart{DB}{14.0}{:Baza danych\\(PostgreSQL)}
+\sqstart
+\sqdn{0.4}\sqon{UI}\sqmsg[sqfrom]{U}{UI}{0}{podaje login i hasło}
+\sqdn{0.45}\sqon{BE}\sqmsg{UI}{BE}{0}{POST /api/auth/signin/}
+\sqdn{0.45}\sqon{RD}\sqmsg{BE}{RD}{0}{nieudane próby dla loginu}
+\sqre{RD}{BE}{0.42}{liczba prób}\sqoff{RD}
+\sqframe{alt}{-0.7}{15.5}{alt}{[limit wyczerpany]}
+\sqre{BE}{UI}{0.3}{429 Too Many Requests}\sqoff{BE}
+\sqre[shorten >=0pt]{UI}{U}{0.42}{komunikat o blokadzie}
+\sqelse{-0.7}{15.5}{[poniżej limitu]}
+\sqon{BE}\sqdn{0.3}\sqon{DB}\sqmsg[sqat=0.25]{BE}{DB}{0}{odczyt konta}
+\sqre[sqat=0.75]{DB}{BE}{0.42}{konto ze skrótem hasła}\sqoff{DB}
+\sqself{BE}{0.4}{sprawdza hasło i czy konto jest aktywne}
+\sqframe{alt2}{-0.5}{15.3}{alt}{[niepoprawne dane]}
+\sqdn{0.3}\sqon{RD}\sqmsg{BE}{RD}{0}{zwiększa licznik}\sqdn{0.15}\sqoff{RD}
+\sqdn{0.35}\sqon{DB}\sqmsg[sqat=0.25]{BE}{DB}{0}{wpis w dzienniku}\sqdn{0.15}\sqoff{DB}
+\sqre{BE}{UI}{0.3}{401 Unauthorized}\sqoff{BE}
+\sqre[shorten >=0pt]{UI}{U}{0.42}{komunikat o błędzie}
+\sqelse{-0.5}{15.3}{[hasło tymczasowe]}
+\sqon{BE}\sqdn{0.3}\sqon{RD}\sqmsg{BE}{RD}{0}{zeruje licznik}\sqdn{0.15}\sqoff{RD}
+\sqre{BE}{UI}{0.3}{200 OK (pierwsze logowanie)}\sqoff{BE}
+\sqre[shorten >=0pt]{UI}{U}{0.42}{formularz hasła}
+\sqmsg[sqfrom]{U}{UI}{0.45}{podaje nowe hasło}
+\sqdn{0.5}\sqon{BE}\sqmsg{UI}{BE}{0}{POST /api/auth/set-password/\\(hasło tymczasowe i nowe)}
+\sqself{BE}{0.4}{sprawdza hasło tymczasowe i siłę nowego}
+\sqdn{0.6}\sqon{DB}\sqmsg[sqat=0.25]{BE}{DB}{0}{skrót hasła, sesja,\\wpis w dzienniku}\sqdn{0.15}\sqoff{DB}
+\sqre{BE}{UI}{0.3}{200 OK (ciasteczko sesji)}\sqoff{BE}
+\sqre[shorten >=0pt]{UI}{U}{0.42}{ekran aplikacji}
+\sqelse{-0.5}{15.3}{[własne hasło]}
+\sqon{BE}\sqdn{0.3}\sqon{RD}\sqmsg{BE}{RD}{0}{zeruje licznik}\sqdn{0.15}\sqoff{RD}
+\sqdn{0.35}\sqon{DB}\sqmsg[sqat=0.25]{BE}{DB}{0}{zapis sesji}\sqdn{0.15}\sqoff{DB}
+\sqre{BE}{UI}{0.3}{200 OK (ciasteczko sesji)}\sqoff{BE}
+\sqre[shorten >=0pt]{UI}{U}{0.42}{ekran aplikacji}
+\sqendframe{alt2}{-0.5}{15.3}
+\sqendframe{alt}{-0.7}{15.5}
+\sqdn{0.1}\sqoff{UI}
+\sqlife{UI,BE,RD,DB}{U}
+\end{tikzpicture}
+\caption{Diagram sekwencji logowania}\label{fig:seq-logowanie}
+\end{figure}
+
+Login jest blokowany po pięciu nieudanych próbach, na 15 minut od pierwszej z nich. Licznik
+obejmuje również loginy nieistniejące, więc blokada nie zdradza, które konta istnieją. Próba z poprawnym hasłem także jest odrzucana, dopóki blokada trwa;
+blokada wygasa sama albo znosi ją reset hasła przez administratora. Te same zasady dotyczą
+ustawiania pierwszego hasła. Niezależnie od licznika backend przyjmuje najwyżej 10 prób na minutę
+z jednego adresu; tego limitu nie pokazano na diagramie. Nowe hasło musi mieć co najmniej
+12 znaków, różnić się od tymczasowego i nie może być hasłem powszechnie używanym.
 
 \subsection{Audyt}
 Dziennik audytowy obejmuje 26 rodzajów zdarzeń w czterech grupach:
