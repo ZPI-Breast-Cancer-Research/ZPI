@@ -36,8 +36,6 @@
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcommand{\system}{\textsc{MARIA}}
-\newcommand{\TODO}[1]{\textcolor{red}{\textbf{[DO UZUPEŁNIENIA: #1]}}}
-\newcommand{\todo}[1]{\TODO{#1}}
 % \code{...}: nazwy plików, zmiennych i ścieżek; \detokenize pozwala pisać _ bez ucieczki
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
 \newcommand{\implemented}{\textit{Stan zaimplementowany}}
@@ -360,7 +358,7 @@ Poza zakresem aktualnego rozwiązania pozostają:
   przesłaniu archiwum ZIP zawierającego pliki DICOM;
   \item obsługa wielu szpitali w jednej instalacji;
   \item obsługa innych modalności obrazowania, takich jak mammografia, RTG i USG;
-  \item trening bazowego modelu segmentacji w instalacji szpitalnej --model
+  \item trening bazowego modelu segmentacji w instalacji szpitalnej -- model
   bazowy jest przygotowywany offline przez zespół;
   \item automatyczne podejmowanie decyzji klinicznych na podstawie predykcji.
 \end{itemize}
@@ -455,7 +453,7 @@ Segmentacja & Wyznaczenie w obrazie obszaru zajmowanego przez zmianę; wynikiem 
 Subtrakcja & Różnica obrazu po podaniu kontrastu i obrazu przed jego podaniem; uwidacznia obszary, które uległy wzmocnieniu. \\
 Szpitalny zbiór testowy & Zweryfikowane badania szpitala wydzielone na stałe do oceny modeli; nigdy nie są używane w treningu. \\
 Wersja produkcyjna & Wersja modelu aktywna w systemie (status \code{production} w rejestrze wersji w bazie danych); w danej chwili dla każdego modułu jest co najwyżej jedna. \\
-Wersja kandydująca & Wersja zgłoszona do wdrożenia, która czeka na decyzję administratora (status \code{candidate}). \\
+Wersja kandydująca & Wersja modułu ekstrakcji zgłoszona do wdrożenia, która czeka na decyzję administratora (status \code{candidate}). Wersja segmentacji czeka na decyzję od razu po publikacji (status \code{new}). \\
 Woksel & Najmniejszy element obrazu trójwymiarowego, odpowiednik piksela w obrazie płaskim. \\
 Worker & Osobny proces wykonujący w tle zadania pobrane z kolejki, np.\ segmentację lub ekstrakcję. \\
 Złoty standard & Zbiór opisów z ręcznie przygotowanymi poprawnymi wynikami, na którym ocenia się moduł ekstrakcji. \\
@@ -1083,7 +1081,7 @@ RNF-06 & Wydajność & Przy jednym GPU, do pięciu równoczesnych radiologów i 
 RNF-07 & Interoperacyjność & System wykorzystuje DICOM/DICOMweb i DICOM SEG do obsługi obrazów oraz NIfTI do przetwarzania wolumetrycznego i uczenia maszynowego. & Wysoki\\
 RNF-08 & Utrzymywalność & Kod jest podzielony na moduły, kluczowe zachowania są testowane automatycznie, a istotne decyzje architektoniczne są dokumentowane. & Średni\\
 RNF-09 & Responsywność & Przetwarzanie modeli odbywa się asynchronicznie, tak aby użytkownik nie musiał oczekiwać na zakończenie inferencji w ramach pojedynczego żądania HTTP. & Wysoki\\
-RNF-10 & Bezpieczeństwo dostępu & Sesja w ciasteczku \texttt{HttpOnly} z CSRF; ograniczanie zgadywania haseł; limity rozmiaru plików; Orthanc przez bramkę tylko do odczytu; na zewnątrz wystawiona wyłącznie bramka. & Wysoki \\
+RNF-10 & Bezpieczeństwo dostępu & Sesja w ciasteczku \texttt{HttpOnly} z CSRF; ograniczanie zgadywania haseł; limity rozmiaru plików; Orthanc przez gateway tylko do odczytu; na zewnątrz wystawiony wyłącznie gateway. & Wysoki \\
 RNF-11 & Użyteczność & Interfejs i komunikaty błędów po polsku; bieżący etap i status przetwarzania widoczny na liście badań. & Średni \\
 \bottomrule
 \end{longtable}
@@ -1528,7 +1526,8 @@ Opis radiologiczny jest przechowywany jako plik lub dane formularza.
 W przypadku skanu worker ekstrakcji wykonuje OCR, przekazuje rozpoznany
 tekst do lokalnego modelu językowego, a następnie waliduje wynik regułami.
 Ustrukturyzowane pola, wynik automatyczny, wynik zaakceptowany i status
-weryfikacji są przechowywane w bazie danych.
+weryfikacji są przechowywane w bazie danych. Przepływy danych zestawia
+tabela~\ref{tab:przeplywy}.
 
 \begin{longtable}{p{0.19\textwidth}p{0.28\textwidth}p{0.43\textwidth}}
 \caption{Przepływy danych między komponentami}\label{tab:przeplywy}\\
@@ -2006,8 +2005,8 @@ odseparowany od danych uczących.
 Dla segmentacji wyznaczane są metryki Dice, IoU i HD95, zarówno zbiorczo, jak i dla
 poszczególnych badań. Nowa wersja może zostać wdrożona tylko po spełnieniu bramki jakości:
 jej średni Dice nie może być niższy od wersji bazowej o więcej niż ustalony margines ani na
-zbiorze testowym MAMA-MIA, ani na szpitalnym zbiorze testowym, a żadne badanie testowe nie
-może stracić zbyt wiele (sekcja~\ref{sec:impl-rozwiazania}).
+zbiorze testowym MAMA-MIA, ani na szpitalnym zbiorze testowym, a żadne szpitalne badanie
+testowe nie może stracić zbyt wiele (sekcja~\ref{sec:impl-rozwiazania}).
 
 Dla ekstrakcji danych z opisu wyznaczane są precision, recall i F1 dla poszczególnych pól
 oraz zgodność całego formularza ze wzorcem. Zweryfikowane opisy mogą służyć jako przykłady
@@ -2018,13 +2017,14 @@ Rejestr wersji modeli jest prowadzony w bazie danych aplikacji
 (tabele \texttt{module\_version} i \texttt{module\_usage\_period}).
 Każda wersja modułu (\texttt{seg}, \texttt{ocr}, \texttt{ext}) ma status:
 \begin{itemize}
-  \item \texttt{new} -- wersja opublikowana lub szkic, jeszcze niezaproponowana;
-  \item \texttt{candidate} -- wersja zaproponowana, oczekująca na decyzję administratora;
+  \item \texttt{new} -- wersja segmentacji opublikowana po treningu i czekająca na decyzję
+  administratora albo szkic wersji modułu ekstrakcji;
+  \item \texttt{candidate} -- wersja modułu ekstrakcji zgłoszona do decyzji administratora;
   \item \texttt{production} -- wersja używana przez worker; dla modułu jest co najwyżej jedna;
   \item \texttt{archived} i \texttt{rejected} -- wersje wycofane z użycia lub odrzucone.
 \end{itemize}
-Promocja zmienia status kandydata na \texttt{production}, archiwizuje
-poprzednią wersję i otwiera nowy okres użycia. Rollback przywraca
+Promocja zmienia status nowej wersji segmentacji albo kandydata modułu ekstrakcji
+na \texttt{production}, archiwizuje poprzednią wersję i otwiera nowy okres użycia. Rollback przywraca
 wcześniejszą wersję i otwiera dla niej kolejny okres użycia, więc ta sama
 wersja może mieć ich kilka. Worker segmentacji odczytuje wersję produkcyjną
 z bazy na początku każdego zadania, dzięki czemu promocja i rollback nie
@@ -2034,6 +2034,7 @@ przechowywane w MinIO; MLflow jest usługą pomocniczą, a wersja może
 przechowywać identyfikator powiązanego przebiegu MLflow.
 
 \subsection{Cykl human-in-the-loop}
+Przebieg cyklu dla modelu segmentacji przedstawia rysunek~\ref{fig:hitl-cycle}.
 
 \begin{figure}[H]
 \centering
@@ -2144,7 +2145,7 @@ Aplikacja składa się z czterech części:
   w tle, gdy przeglądarka nie jest zajęta.
   \item \textbf{Strony} (\code{pages/}) -- po jednym widoku dla każdej trasy; składają widok
   z komponentów modułów funkcjonalnych.
-  \item \textbf{Moduły funkcjonalne} -- pulpit, badania i opisy, przegląd zmian, weryfikacja,
+  \item \textbf{Moduły funkcjonalne} -- pulpit, badania i opisy, przegląd zmiany, weryfikacja,
   przeglądarka obrazów, modele i ustawienia. Moduły używane przez inne udostępniają im
   interfejs: przeglądarka obrazów (wyświetlanie i edycja maski, eksport DICOM SEG),
   weryfikacja (model i prezentacja danych opisu), ustawienia (preferencje użytkownika i zapis
@@ -2197,7 +2198,7 @@ każdym ekranie; prowadzą one do ekranów wymienionych w tabeli~\ref{tab:trasy}
 \code{/logowanie} & Logowanie & -- & bez sesji\\
 \code{/pulpit} (także \code{/}) & Pulpit & sesja & wszystkie\\
 \code{/badania} & Badania & sesja & wszystkie\\
-\code{/badania/:id} & Przegląd zmian & sesja & wszystkie\\
+\code{/badania/:id} & Przegląd zmiany & sesja & wszystkie\\
 \code{/weryfikacja},\newline \code{/weryfikacja/:id} & Weryfikacja & \code{review} & radiolog, administrator\\
 \code{/modele} & Modele: segmentacja & \code{viewModels} & badacz, administrator\\
 \code{/modele/ekstrakcja} & Modele: ekstrakcja & \code{viewModels} & badacz, administrator\\
@@ -2589,7 +2590,7 @@ Badania i opisy & \code{studies/import/}, \code{studies/<id>/attach-report/}, \c
 Weryfikacja & \code{review/queue/}, \code{review/cases/<id>/}, \code{review/cases/<id>/approve-mask/} & Kolejka, widok badania, zatwierdzanie maski i formularza.\\
 Modele & \code{models/segmentation/}, \code{models/training/start/}, \code{models/<wersja>/promote/}, \code{models/<wersja>/rollback/} & Rejestr wersji, dotrenowanie, bramka jakości, decyzje.\\
 Audyt i stan & \code{logs/}, \code{health} & Dziennik audytowy, stan usług.\\
-Obrazy & \code{auth/orthanc} & Autoryzacja odczytu obrazów przez bramkę nginx (DICOMweb).\\
+Obrazy & \code{auth/orthanc} & Autoryzacja odczytu obrazów przez gateway (DICOMweb).\\
 \end{longtable}
 
 \section{Bezpieczeństwo, prywatność i niezawodność}\label{ch:sec}
@@ -2608,10 +2609,10 @@ administracyjne, zarządzanie kontami, decyzje dotyczące wersji modeli
 i dostęp do dziennika audytowego są ograniczone do administratora.
 Sesja jest przechowywana w ciasteczku \texttt{HttpOnly} i chroniona tokenem
 CSRF. Zgadywanie haseł ogranicza limit prób z jednego adresu oraz blokada
-konta po serii nieudanych logowań. Na zewnątrz wystawiona jest wyłącznie
-bramka nginx: Orthanc jest dostępny przez nią tylko do odczytu (metody
+konta po serii nieudanych logowań. Na zewnątrz wystawiony jest wyłącznie
+gateway (nginx): Orthanc jest dostępny przez niego tylko do odczytu (metody
 GET/HEAD), a każde żądanie obrazu jest autoryzowane sesją użytkownika.
-Bramka i backend ograniczają rozmiar przesyłanych plików, a import archiwum
+Gateway i backend ograniczają rozmiar przesyłanych plików, a import archiwum
 ZIP sprawdza liczbę i łączny rozmiar rozpakowanych plików (ochrona przed
 „bombą ZIP”).
 
@@ -3017,8 +3018,6 @@ Decyzja o wersji modelu & administrator & Modele & zatwierdzenie zaproponowanej 
 Administracja & administrator & Ustawienia systemu & założenie konta z hasłem tymczasowym i rolą, blokada i odblokowanie konta, reset hasła, dziennik zdarzeń, stan usług systemu \\
 \end{longtable}
 
-\TODO{wstaw zrzuty ekranu z działającej aplikacji: import badania, lista badań, przeglądarka obrazów, formularz weryfikacji, ekran modeli (katalog \code{images/}, \texttt{\textbackslash includegraphics})}
-
 \section{Wyniki ekstrakcji danych z opisów}\label{sec:badania-ekstrakcji}
 
 Moduł ekstrakcji samodzielnie zamienia skan lub tekst opisu badania piersi na wypełniony formularz: cechy piersi, zmiany, węzły chłonne i wniosek z kategorią BI-RADS. Cały proces działa lokalnie, na laptopie z GPU 6~GB, więc treść opisu nie opuszcza infrastruktury szpitala. Najważniejsze wyniki na prawdziwych opisach mammografii i USG przedstawia tabela~\ref{tab:wyniki-ekstrakcji}.
@@ -3062,7 +3061,8 @@ nnU-Net (odbicia lustrzane, krok okna 0,5, ostatni punkt kontrolny). Metryki Dic
 kodem \code{workers/training/segmentation/evaluate.py}. Dice dla małych zmian to średni Dice w grupie
 badań z maską eksperta poniżej 5~ml (67 badań testowych), a błąd objętości to różnica objętości
 predykcji i wzorca. Wartości per badanie i skrypty znajdują się w
-\code{experiments/doc-eval-2026-12-13/} na serwerze obliczeniowym.
+\code{experiments/doc-eval-2026-12-13/} na serwerze obliczeniowym. Wyniki zestawia
+tabela~\ref{tab:segmentacja-wyniki}.
 
 Wdrożony w systemie model \code{dce3-100ep} w wersji 1.0.0 (Dataset502) nie ma wyniku na zbiorze
 testowym: część przypadków testowych MAMA-MIA trafiła do jego danych treningowych, dlatego nie jest
@@ -3309,7 +3309,7 @@ Do 12 grudnia 2026 roku scalono 116 pull requestów, z czego 104 przejrzała co 
   \item testy backendu i workera ekstrakcji oraz sprawdzenie, czy migracje odpowiadają modelom danych;
   \item kontrola kodu, testy i budowanie frontendu;
   \item testy workerów segmentacji i treningu;
-  \item sprawdzenie konfiguracji bramki i sieci wdrożenia produkcyjnego.
+  \item sprawdzenie konfiguracji gatewaya i sieci wdrożenia produkcyjnego.
 \end{itemize}
 Osobny przepływ buduje plik PDF tej dokumentacji po każdej zmianie jej źródeł.
 
@@ -3357,7 +3357,7 @@ Automatyczna segmentacja zmiany & zrealizowany & System wyznacza maskę, jej wym
 Odczyt danych z opisu & zrealizowany & Działa dla skanów i tekstu. Na prawdziwych opisach szpitalnych, na których dopracowano reguły, poprawnie wypełnia 82\% pól formularza; na opisach z innych źródeł wynik jest niższy (sekcja~\ref{sec:badania-ekstrakcji}). \\
 Weryfikacja przez radiologa & zrealizowany & Radiolog ogląda obrazy z maską, poprawia maskę i formularz, a także może wypełnić formularz bez opisu. Wynik modelu i wynik zatwierdzony są przechowywane osobno. \\
 Rozwój modeli na podstawie poprawek & zrealizowany & Dotrenowanie, bramka jakości i decyzja administratora są zaimplementowane i sprawdzone testami automatycznymi. Wpływ dotrenowania na jakość modelu wymaga sprawdzenia na poprawkach radiologów. \\
-Ochrona danych pacjentek & zrealizowany w zakresie prototypu & Modele działają lokalnie, dostęp zależy od roli, a operacje trafiają do dziennika zdarzeń. W konfiguracji produkcyjnej z zewnątrz dostępna jest tylko bramka. \\
+Ochrona danych pacjentek & zrealizowany w zakresie prototypu & Modele działają lokalnie, dostęp zależy od roli, a operacje trafiają do dziennika zdarzeń. W konfiguracji produkcyjnej z zewnątrz dostępny jest tylko gateway. \\
 Wydajność & niepotwierdzony & Nie wykonano pomiarów czasu przetwarzania ani testów obciążeniowych (Q6). \\
 \end{longtable}
 
@@ -3366,8 +3366,8 @@ Prototyp ma ograniczenia, które trzeba uwzględnić przy ocenie wyników i prze
 użyciem w szpitalu:
 \begin{itemize}
   \item \textbf{Ocena modeli.} Segmentację oceniono tylko na publicznym zbiorze MAMA-MIA,
-  a ekstrakcję na 12 prawdziwych opisach, na których dopracowano reguły. Żadnego modelu nie
-  oceniono na badaniach MRI i opisach ze szpitala. Wdrożony model segmentacji
+  a ekstrakcję na 12 prawdziwych opisach, na których dopracowano reguły. Segmentacji
+  nie oceniono na badaniach ze szpitala, a ekstrakcji na opisach badań MRI. Wdrożony model segmentacji
   \code{dce3-100ep} nie ma czystego wyniku testowego (sekcja~\ref{sec:segmentacja-wyniki}).
   \item \textbf{Brak oceny z użytkownikami.} Nie zmierzono czasu pracy radiologa z systemem
   ani liczby poprawek, więc korzyść dla radiologa nie jest potwierdzona.
@@ -3493,7 +3493,9 @@ docker compose exec backend python manage.py createsuperuser
   należy wgrać do kubełka \code{models} w MinIO i podać jego nazwę w \code{LLM_MODEL_FILE}
   oraz nazwę modelu w \code{LLM_MODEL}; plik \code{.env.example} wskazuje model Bielik.
   Serwer \code{llm-server} pobiera plik przy pierwszym starcie. Zmiana modelu wymaga
-  podmiany pliku i ponownego uruchomienia serwera.
+  podmiany pliku i ponownego uruchomienia serwera. W konfiguracji produkcyjnej należy też ustawić
+  \code{LLM_BASE_URL=http://llm-server:8080/v1}: domyślny adres w \code{.env.example} wskazuje
+  program LM Studio na komputerze dewelopera, niedostępny z sieci wewnętrznych.
   \item \textbf{Model segmentacji.} Wersję modelu publikuje polecenie w workerze treningu,
   które wgrywa wagi do MinIO z manifestem sum kontrolnych i tworzy wersję w rejestrze;
   administrator wdraża ją na ekranie Modele. Dopóki żadna wersja nie jest opublikowana,
@@ -3530,19 +3532,6 @@ python -m workers.training.segmentation.gate build-set --root <MAMA-MIA> \
   \code{seed_demo_data} wypełnia bazę danymi syntetycznymi, a skrypt
   \code{infra/orthanc/load-test-study.sh} pobiera przykładowe badanie z publicznego zbioru
   Duke. W konfiguracji produkcyjnej dane syntetyczne nie są dostępne.
-\end{itemize}
-
-
-\section{Lista kontrolna przed oddaniem}
-
-\begin{itemize}
-  \item Usunąć pozostałe znaczniki \texttt{\textbackslash TODO} (zrzuty ekranu) i makro \texttt{\textbackslash TODO}.
-  \item Zweryfikować pokrycie kodu w ostatnim przebiegu CI (sekcja~\ref{sec:testy}).
-  \item Wyeksportować aktualny diagram wdrożenia (\code{docs/uml/wdrozenie.drawio}).
-  \item Dodać zrzuty ekranu z działającej aplikacji do rozdziału~\ref{ch:wyniki}.
-  \item Rozstrzygnąć, czy w rejestrze zastąpić model \code{dce3-100ep} (Dataset502) modelem PGPS z Dataset503, i ujednolicić opis modelu bazowego (sekcje~\ref{sec:ml} i~\ref{sec:segmentacja-wyniki}).
-  \item Przygotować zestawienie wkładu członków zespołu (commity, pull requesty).
-  \item Potwierdzić z prowadzącym ewentualne dodatkowe wymogi formatowania.
 \end{itemize}
 
 \end{document}
