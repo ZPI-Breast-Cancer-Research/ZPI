@@ -2178,7 +2178,8 @@ Aplikacja składa się z czterech części:
   z komponentów modułów funkcjonalnych.
   \item \textbf{Moduły funkcjonalne} -- pulpit, badania i opisy, przegląd zmiany, weryfikacja,
   przeglądarka obrazów, modele i ustawienia. Moduły używane przez inne udostępniają im
-  interfejs: przeglądarka obrazów (wyświetlanie i edycja maski, eksport DICOM SEG),
+  interfejs: badania (lista badań, z której przegląd zmiany bierze historię pacjentki),
+  przeglądarka obrazów (wyświetlanie i edycja maski, eksport DICOM SEG),
   weryfikacja (model i prezentacja danych opisu), ustawienia (preferencje użytkownika i zapis
   zdarzeń w dzienniku audytu).
   \item \textbf{Moduły wspólne} -- uwierzytelnianie i ochrona tras, komponenty układu
@@ -2273,11 +2274,11 @@ przechowywane są wyłącznie kopie robocze potrzebne do pracy.
 \endhead
 \bottomrule
 \endfoot
-Dane z API (badania, kolejka, wersje modeli) & pamięć podręczna TanStack Query & W pamięci karty; odświeżane po każdej zmianie danych, a status odczytu opisu co 5~s i stan systemu co 60~s. Czyszczone przy wylogowaniu.\\
+Dane z API (badania, kolejka, wersje modeli) & pamięć podręczna TanStack Query & W pamięci karty; odświeżane po każdej zmianie danych, a status odczytu opisu co 5~s i stan systemu co 60~s. Czyszczone przy wylogowaniu i wygaśnięciu sesji.\\
 Zalogowany użytkownik (login, rola) & \code{sessionStorage} & Do zamknięcia karty. Samą sesję przechowuje backend w ciasteczku \code{HttpOnly}.\\
 Szkice weryfikacji (poprawki maski i formularza) & IndexedDB, klucz: login i badanie & Do zatwierdzenia albo wylogowania; zapisywane 800~ms po ostatniej zmianie. Inny użytkownik tego samego komputera ich nie widzi.\\
-Preferencje (motyw, domyślna seria i płaszczyzna, widoczność maski, podpowiedzi) & \code{localStorage}, osobno dla każdego loginu & Trwale w przeglądarce.\\
-Układ przeglądarki obrazów & \code{sessionStorage} & Do zamknięcia karty.\\
+Preferencje (motyw, domyślna seria i płaszczyzna, jeden albo trzy widoki, widoczność maski i ramki wokół zmian, podpowiedzi) & \code{localStorage}, osobno dla każdego loginu & Trwale w przeglądarce.\\
+Układ przeglądarki obrazów, pełny widok weryfikacji, zwinięty panel historii badań & \code{sessionStorage} & Do zamknięcia karty.\\
 Filtr listy badań i wybrane badanie & adres strony (np.\ \code{?filtr=}, \code{?badanie=}) & Zachowane przy odświeżeniu i powrocie do listy.\\
 \end{longtable}
 
