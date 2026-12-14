@@ -101,6 +101,35 @@ def cmd_render(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_synth_plan(args: argparse.Namespace, settings: Settings) -> int:
+    from .datagen.dataset import create
+
+    prompts = create(
+        args.directory, count=args.count, seed=args.seed, pilot=args.pilot, dev=args.dev
+    )
+    print(f"{args.count} scenarios, {len(prompts)} prompts in {args.directory}", file=sys.stderr)
+    return 0
+
+
+def cmd_synth_build(args: argparse.Namespace, settings: Settings) -> int:
+    from .datagen.dataset import build
+
+    summary = build(args.directory, real=args.real)
+    # Details quote the report, and whoever tunes the rules must not read the test split.
+    for what in ("rejected", "to_check"):
+        for name, notes in summary[what].items():
+            hidden = name in summary["test"]
+            details = ["test split, details in build.json"] if hidden else notes
+            print(f"{name} {what.replace('_', ' ')}:", *details, sep="\n  ", file=sys.stderr)
+    print("facts copied word for word:", summary["copied_facts"], file=sys.stderr)
+    print(
+        f"{summary['written']} reports written, {len(summary['rejected'])} rejected, "
+        f"{summary['unanswered']} without an answer",
+        file=sys.stderr,
+    )
+    return 1 if summary["rejected"] else 0
+
+
 def cmd_extract(args: argparse.Namespace, settings: Settings) -> int:
     text = args.input.read_text(encoding="utf-8")
     result = _extractor(settings).extract_text(text, source=args.input.name)
@@ -336,6 +365,21 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--marks", action="store_true", help="with --level: pen marks")
     p.add_argument("--crop", action="store_true", help="with --level: no header in the frame")
     p.set_defaults(handler=cmd_render)
+
+    p = sub.add_parser("synth-plan", help="scenarios and author prompts of a synthetic test set")
+    p.add_argument("directory", type=Path, help="new directory, e.g. data/synthetic_v2")
+    p.add_argument("--count", type=int, default=100)
+    p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--pilot", type=int, default=10, help="dev reports written first")
+    p.add_argument("--dev", type=float, default=0.4, help="share for changing rules; rest is test")
+    p.set_defaults(handler=cmd_synth_plan)
+
+    p = sub.add_parser("synth-build", help="checked reports and gold from the authors' answers")
+    p.add_argument("directory", type=Path, help="with plan.json and answers/*.md")
+    p.add_argument(
+        "--real", type=Path, default=GOLD_DIR, help="real reports no sentence may resemble"
+    )
+    p.set_defaults(handler=cmd_synth_build)
 
     p = sub.add_parser("extract", parents=[common], help="LLM only: extract from a .txt file")
     p.add_argument("input", type=Path)
