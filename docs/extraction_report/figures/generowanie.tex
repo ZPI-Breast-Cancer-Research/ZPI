@@ -1,0 +1,67 @@
+% Rysunek 1 raportu: generowanie opisów syntetycznych.
+% pdflatex generowanie.tex; pdftoppm -png -r 200 -singlefile generowanie.pdf generowanie
+\documentclass[border=6pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[polish]{babel}
+\usepackage{lmodern}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds}
+\renewcommand{\familydefault}{\sfdefault}
+% kolory programu i wzorca jak w docs/ZPI_doc/main.tex
+\definecolor{prog}{HTML}{1168BD}
+\definecolor{progdark}{HTML}{08427B}
+\definecolor{llm}{HTML}{D97706}
+\definecolor{llmdark}{HTML}{7A4B00}
+\definecolor{gold}{HTML}{2E7D32}
+\definecolor{golddark}{HTML}{1B5E20}
+
+\begin{document}
+\shorthandoff{"}
+\begin{tikzpicture}[
+  step/.style={draw=#1, line width=0.7pt, rounded corners=3pt, fill=white, align=center,
+               text width=4.1cm, minimum height=1.5cm, inner sep=4pt, font=\footnotesize},
+  lane/.style={fill=#1!8, draw=#1!35, rounded corners=6pt, inner xsep=9pt, inner ysep=9pt},
+  flow/.style={-{Stealth[length=2.4mm]}, line width=0.9pt, black!65},
+  goldflow/.style={-{Stealth[length=2.8mm]}, line width=1.5pt, gold},
+  lab/.style={font=\scriptsize, align=center},
+  title/.style={font=\small\bfseries, text=#1},
+]
+\newcommand{\krok}[3]{\textcolor{#1}{\textbf{\small #2}}\\[2pt]#3}
+
+% --- kroki ---
+\node[step=prog] (plan) {\krok{progdark}{1. Plan}{proporcje BI-RADS, badań\\i 5 stylów, stałe ziarno}};
+\node[step=prog, below=0.7cm of plan] (scen) {\krok{progdark}{2. Scenariusz}{lista faktów zgodnych\\z kategorią BI-RADS}};
+\node[step=prog, below=0.7cm of scen] (note) {\krok{progdark}{3. Notatki dla autora}{fakty po angielsku, styl\\i sposób pisania}};
+
+\node[step=llm, right=1.9cm of note] (text) {\krok{llmdark}{4. Tekst po polsku}{GPT albo Gemini,\\każdy fakt oznaczony}};
+
+\node[step=prog, right=1.9cm of text] (check) {\krok{progdark}{5. Kontrola}{komplet faktów, liczby,\\strony, cechy, BI-RADS}};
+\node[step=prog, above=0.7cm of check] (fin) {\krok{progdark}{6. Wykończenie}{bez znaczników, nagłówek,\\literówki w jednym ze stylów}};
+
+\node[step=gold, fill=gold!12] (gt) at (text |- scen) {\krok{golddark}{Dane wzorcowe}{poprawne odpowiedzi znane,\\zanim powstanie tekst}};
+\node[step=gold, fill=gold, text=white] (out) at (fin |- plan) {\krok{white}{Gotowy opis}{tekst + dane wzorcowe}};
+
+% --- przepływ ---
+\draw[flow] (plan) -- (scen);
+\draw[flow] (scen) -- (note);
+\draw[flow] (note) -- (text);
+\draw[flow] ([yshift=3mm]text.east) -- ([yshift=3mm]check.west);
+\draw[flow, dashed, llm] ([yshift=-3mm]check.west) -- node[lab, below=1pt, text=llmdark] {błąd:\\poprawka} ([yshift=-3mm]text.east);
+\draw[flow] (check) -- node[lab, right=1pt, text=progdark] {zgodny} (fin);
+\draw[flow] (fin) -- (out);
+\draw[goldflow] (scen) -- (gt);
+\draw[goldflow] (gt.east) -- ++(0.95,0) |- ([yshift=5.5mm]check.west);
+\draw[goldflow] (gt.north) |- (out.west);
+
+% --- tła i tytuły ---
+\begin{scope}[on background layer]
+  \node[lane=prog, fit=(plan)(scen)(note)] (l1) {};
+  \node[lane=llm, fit=(text)] (l2) {};
+  \node[lane=prog, fit=(check)(fin)(out)] (l3) {};
+\end{scope}
+\node[title=progdark, above=2pt of l1] {Przygotowanie (program)};
+\node[title=llmdark, below=2pt of l2] {Pisanie (model językowy)};
+\node[title=progdark, above=2pt of l3] {Sprawdzenie (program)};
+\end{tikzpicture}
+\end{document}

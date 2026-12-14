@@ -1,95 +1,163 @@
 {
-  "_comment": "Synthetic example written for the prompt. Not a real patient report.",
-  "report": "Opis badania:\n+ usg\nPiersi o przewadze utkania gruczołowego.\nW piersi lewej przy granicy kw górnych zmiana ogniskowa o zatartych zarysach wlk ok 20mm.\nPoj łagodne zwapnienia w obu piersiach.\nMikrozwapnień nie stwierdza się.\nZarys skóry piersi prawidłowy.\nDoły pachowe bez cech patologii.\n\nW badaniu usg w piersi lewej na godz 12 - 5cm od brodawki owalna, hypoechogeniczna, niejednorodna zmiana ogniskowa o wym 18x11mm, gł 9mm.\nW piersi prawej zmian ogniskowych nie stwierdza się.\nDoły pachowe bez cech patologii.\n\nR. Zmiana w piersi lewej podejrzana - BIRADS 4 - do BG.",
+  "_comment": "Invented for the prompt, not based on any report. It shares no 7-word sequence with the data sets.",
+  "report": "MAMMOGRAFIA\nObie piersi o utkaniu włóknisto-gruczołowym, skóra niepogrubiała.\nStrona prawa: w kwadrancie dolno-wewnętrznym okrągły guzek o nieostrym obrysie, średnica około 14 mm.\nStrona lewa: guzków nie uwidoczniono.\nMikrozwapnienia: brak, obustronnie.\nW prawym dole pachowym pojedynczy podejrzany węzeł 16 mm, bez widocznej wnęki. Lewy dół pachowy wolny od zmian.\n\nUSG\nPrawa pierś, godzina 5, 4 cm od brodawki: guzek hipoechogeniczny, niejednorodny, obrys nieostry, 13 x 9 mm, leży 7 mm pod skórą.\nLewa pierś, godzina 10, 2 cm od brodawki: torbiel prosta, bezechowa, dobrze odgraniczona, 0,6 cm.\n\nWniosek: Podejrzany guzek piersi prawej, BI-RADS 4B. Wskazana biopsja gruboigłowa. Torbiel piersi lewej łagodna, BI-RADS 2.",
   "output": {
-    "modalnosci": ["mammografia", "usg"],
+    "modalnosci": [
+      "mammografia",
+      "usg"
+    ],
     "piersi": {
       "lewa": {
-        "budowa": "o przewadze utkania gruczołowego",
+        "budowa": "o utkaniu włóknisto-gruczołowym",
         "obrzek": null,
-        "zwapnienia": true,
+        "zwapnienia": null,
         "mikrozwapnienia": false,
         "zmiany_ogniskowe": true,
-        "skora": {"stan": "prawidłowy", "naciek": null}
+        "skora": {
+          "stan": "niepogrubiała",
+          "naciek": null
+        }
       },
       "prawa": {
-        "budowa": "o przewadze utkania gruczołowego",
+        "budowa": "o utkaniu włóknisto-gruczołowym",
         "obrzek": null,
-        "zwapnienia": true,
+        "zwapnienia": null,
         "mikrozwapnienia": false,
-        "zmiany_ogniskowe": false,
-        "skora": {"stan": "prawidłowy", "naciek": null}
+        "zmiany_ogniskowe": true,
+        "skora": {
+          "stan": "niepogrubiała",
+          "naciek": null
+        }
       }
     },
     "zmiany": [
       {
         "id": 1,
-        "strona": "lewa",
-        "birads": null,
+        "strona": "prawa",
+        "birads": "4b",
         "obserwacje": [
           {
             "modalnosc": "mammografia",
-            "lokalizacje": ["przy granicy kw górnych"],
+            "lokalizacje": [
+              "kwadrancie dolno-wewnętrznym"
+            ],
             "godzina": null,
             "odleglosc_od_brodawki": null,
-            "typ": "zmiana ogniskowa",
-            "wymiary": {"wartosci": [20], "jednostka": "mm", "kwalifikator": "około"},
+            "typ": "guzek",
+            "wymiary": {
+              "wartosci": [
+                14
+              ],
+              "jednostka": "mm",
+              "kwalifikator": "około"
+            },
             "glebokosc": null,
-            "ksztalt": null,
-            "brzeg": "zatarty",
+            "ksztalt": "okrągły",
+            "brzeg": "nieostry",
             "echogenicznosc": null,
             "jednorodnosc": null,
             "naciek_skory": null,
-            "cytat": "W piersi lewej przy granicy kw górnych zmiana ogniskowa o zatartych zarysach wlk ok 20mm."
+            "cytat": "Strona prawa: w kwadrancie dolno-wewnętrznym okrągły guzek o nieostrym obrysie, średnica około 14 mm."
           },
           {
             "modalnosc": "usg",
             "lokalizacje": [],
-            "godzina": "12",
-            "odleglosc_od_brodawki": {"wartosc": 5, "jednostka": "cm"},
-            "typ": "zmiana ogniskowa",
-            "wymiary": {"wartosci": [18, 11], "jednostka": "mm", "kwalifikator": "dokładny"},
-            "glebokosc": {"wartosc": 9, "jednostka": "mm"},
-            "ksztalt": "owalny",
-            "brzeg": null,
+            "godzina": "5",
+            "odleglosc_od_brodawki": {
+              "wartosc": 4,
+              "jednostka": "cm"
+            },
+            "typ": "guzek",
+            "wymiary": {
+              "wartosci": [
+                13,
+                9
+              ],
+              "jednostka": "mm",
+              "kwalifikator": "dokładny"
+            },
+            "glebokosc": {
+              "wartosc": 7,
+              "jednostka": "mm"
+            },
+            "ksztalt": null,
+            "brzeg": "nieostry",
             "echogenicznosc": "hipoechogeniczna",
             "jednorodnosc": "niejednorodna",
             "naciek_skory": null,
-            "cytat": "W badaniu usg w piersi lewej na godz 12 - 5cm od brodawki owalna, hypoechogeniczna, niejednorodna zmiana ogniskowa o wym 18x11mm, gł 9mm."
+            "cytat": "Prawa pierś, godzina 5, 4 cm od brodawki: guzek hipoechogeniczny, niejednorodny, obrys nieostry, 13 x 9 mm, leży 7 mm pod skórą."
           }
         ],
         "polaczenie_obserwacji": {
           "pewne": false,
-          "powod": "ta sama pierś, okolica kwadrantów górnych, zbliżony wymiar"
+          "powod": "ta sama pierś i okolica, zbliżony wymiar"
         }
+      },
+      {
+        "id": 2,
+        "strona": "lewa",
+        "birads": "2",
+        "obserwacje": [
+          {
+            "modalnosc": "usg",
+            "lokalizacje": [],
+            "godzina": "10",
+            "odleglosc_od_brodawki": {
+              "wartosc": 2,
+              "jednostka": "cm"
+            },
+            "typ": "torbiel prosta",
+            "wymiary": {
+              "wartosci": [
+                0.6
+              ],
+              "jednostka": "cm",
+              "kwalifikator": "dokładny"
+            },
+            "glebokosc": null,
+            "ksztalt": null,
+            "brzeg": "obwiedziony",
+            "echogenicznosc": "bezechowa",
+            "jednorodnosc": null,
+            "naciek_skory": null,
+            "cytat": "Lewa pierś, godzina 10, 2 cm od brodawki: torbiel prosta, bezechowa, dobrze odgraniczona, 0,6 cm."
+          }
+        ],
+        "polaczenie_obserwacji": null
       }
     ],
     "wezly": [
       {
         "modalnosc": "mammografia",
-        "strona": "obustronnie",
+        "strona": "prawa",
         "okolica": "dół pachowy",
-        "liczba": null,
-        "wymiary": null,
-        "patologiczne": false,
-        "uwagi": null,
-        "cytat": "Doły pachowe bez cech patologii."
+        "liczba": "pojedynczy",
+        "wymiary": {
+          "wartosci": [
+            16
+          ],
+          "jednostka": "mm",
+          "kwalifikator": "dokładny"
+        },
+        "patologiczne": true,
+        "uwagi": "bez widocznej wnęki",
+        "cytat": "W prawym dole pachowym pojedynczy podejrzany węzeł 16 mm, bez widocznej wnęki."
       },
       {
-        "modalnosc": "usg",
-        "strona": "obustronnie",
+        "modalnosc": "mammografia",
+        "strona": "lewa",
         "okolica": "dół pachowy",
         "liczba": null,
         "wymiary": null,
         "patologiczne": false,
         "uwagi": null,
-        "cytat": "Doły pachowe bez cech patologii."
+        "cytat": "Lewy dół pachowy wolny od zmian."
       }
     ],
     "wniosek": {
-      "birads": "4",
-      "tekst": "Zmiana w piersi lewej podejrzana",
-      "zalecenie": "do BG"
+      "birads": "4b",
+      "tekst": "Podejrzany guzek piersi prawej",
+      "zalecenie": "biopsja gruboigłowa"
     }
   }
 }

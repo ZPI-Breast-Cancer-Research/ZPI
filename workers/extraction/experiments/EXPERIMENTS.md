@@ -101,6 +101,16 @@ python -m workers.extraction experiment baseline-ocr --input data/reports --note
 - **Decision:** kept / reverted – why
 -->
 
+### `prompt-v8` – 2026-12-14 (no model run yet)
+
+- **Why:** the old few-shot example shared 33 distinct 7-word sequences with the hospital reports
+  (7 of the 8 test ones) and 3 with the synthetic test set. It also left the BI-RADS of the lesion
+  empty, while the gold fills it in for 88 of 99 tuning lesions.
+- **Change:** a new, invented example; the instructions are those of v6. The field conventions come
+  from the tuning sets only. The test sets were only compared with the finished example by a script
+  that prints counts: no shared 7-word sequence with any set.
+- **Result:** not measured. v8 without rules is the baseline of the study.
+
 ### `holdout` – 2026-11-30 (`data/web_reports`, no run record) = queue 014
 - **Hypothesis:** the frozen rules of `postprocess-pipeline` keep their gain on real reports
   nobody tuned them on, and Qwen3 is not worse than Bielik there.
