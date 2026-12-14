@@ -29,7 +29,7 @@ ENGLISH = {
     "microcalcifications",
     "bardzo podejrzana zmiana lita": "highly suspicious solid mass",
     "zmiana o typowym wyglądzie raka": "malignant-looking mass",
-    "rak potwierdzony w biopsji, przed leczeniem": "biopsy-proven carcinoma, before treatment",
+    "rak potwierdzony w biopsji, przed leczeniem": "biopsy-proven malignancy, before treatment",
     "asymetria ogniskowa wymagająca dodatkowych badań": "focal asymmetry, needs more imaging",
     # places
     "granica kwadrantów górnych": "junction of the upper quadrants",

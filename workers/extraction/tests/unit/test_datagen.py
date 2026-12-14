@@ -161,9 +161,17 @@ def test_rejected_report_is_asked_for_again_and_replaced(tmp_path):
 
     # Assert
     assert list(summary["rejected"]) == [first.id]
-    retry = (tmp_path / "prompts" / "A-retry.md").read_text(encoding="utf-8")
+    retry = (tmp_path / "prompts" / "A-retry1-1.md").read_text(encoding="utf-8")
     assert f"### {first.id}" in retry
     assert "Poprzednia wersja odrzucona" in retry
+
+    # Act: the second version is no better
+    (tmp_path / "answers" / "A-retry1-1.md").write_text(f"### {first.id}\nnic\n", encoding="utf-8")
+    build(tmp_path, real=tmp_path / "none")
+
+    # Assert: a new round, the answered prompt stays
+    names = {p.name for p in (tmp_path / "prompts").glob("*-retry*.md")}
+    assert names == {"A-retry1-1.md", "A-retry2-1.md"}
 
 
 def test_prompt_names_facts_and_words_to_copy():

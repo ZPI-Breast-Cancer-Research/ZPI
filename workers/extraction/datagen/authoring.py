@@ -60,6 +60,7 @@ Zasady:
 2. Fakty są notatkami po angielsku, żebyś nie miał czego przepisać. Nie tłumacz ich słowo w słowo:
    napisz to, co w polskim opisie napisałby radiolog. Określenie zmiany (np. „suspicious
    solid mass”) mówi, co widać; nazwij to tak, jak się to nazywa w pracowni.
+   Nie używaj słowa „rak”; można napisać „nowotwór złośliwy”.
 3. Liczby pisz cyframi, z przecinkiem dziesiętnym, w tych samych jednostkach. Nie zmieniaj strony,
    godziny ani kategorii BI-RADS. Kształt i brzeg to osobne cechy: „nieregularny” pisz tylko
    o kształcie i tylko wtedy, gdy jest w notatce.
@@ -71,6 +72,8 @@ Zasady:
    zagnieżdżać ani nachodzić na siebie. Znacznik otwórz na samym początku zdania: strona (lewa,
    prawa), miejsce, godzina i wszystkie liczby muszą być w środku. Poza znacznikami mogą być
    tylko tytuły i słowa łączące, bez liczb. BI-RADS i zalecenie też są w środku [W1]...[/W1].
+   Identyfikator przepisz dokładnie z listy faktów: BUD, MZ, SKO, BRAKM, BRAKU, WNM, WNU i inne
+   to też identyfikatory, nie zamieniaj ich na Z1M ani Z1U. Każdy wystąpi dokładnie raz.
 6. Pod opisem, po linii ---, podaj słowa, o które prosi fakt („przepisz:”), DOKŁADNIE w tej formie,
    w jakiej stoją w opisie (ten sam przypadek): budowa – określenie utkania; stan – określenie
    skóry; typ – nazwa zmiany, bez cech takich jak kształt i wymiar; lokalizacje – położenie

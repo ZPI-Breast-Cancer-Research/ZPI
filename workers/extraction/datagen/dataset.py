@@ -8,11 +8,13 @@
 """
 
 import json
+import re
 from pathlib import Path
 
 from ..errors import EvaluationDataError
 from ..evaluation import load_transcripts
 from .authoring import (
+    BATCH,
     MARKED,
     Report,
     assemble,
@@ -87,14 +89,22 @@ def build(directory: Path, real: Path) -> dict:
 
 
 def _write_retries(directory: Path, rejected: list[Report]) -> None:
-    """Prompts asking again for the rejected reports; nobody has to read them to correct them."""
-    for old in directory.glob("*-retry.md"):
-        old.unlink()
-    for author in {r.scenario.author for r in rejected}:
-        own = {r.scenario.id: r for r in rejected if r.scenario.author == author}
-        text = prompt([r.scenario for r in own.values()], {i: r.problems for i, r in own.items()})
-        directory.mkdir(parents=True, exist_ok=True)
-        (directory / f"{author}-retry.md").write_text(text, encoding="utf-8")
+    """Prompts asking again for the rejected reports; nobody has to read them to correct them.
+
+    ``A-retry2-1.md``: author, round, file of the round. Answered prompts stay as a record."""
+    answered = {p.name for p in (directory.parent / "answers").glob("*-retry*.md")}
+    for old in directory.glob("*-retry*.md"):
+        if old.name not in answered:
+            old.unlink()
+    rounds = [int(m[1]) for name in answered if (m := re.search(r"-retry(\d+)-", name))]
+    for author in sorted({r.scenario.author for r in rejected}):
+        own = [r for r in rejected if r.scenario.author == author]
+        for n, start in enumerate(range(0, len(own), BATCH), start=1):
+            part = own[start : start + BATCH]
+            text = prompt([r.scenario for r in part], {r.scenario.id: r.problems for r in part})
+            directory.mkdir(parents=True, exist_ok=True)
+            name = f"{author}-retry{max(rounds, default=0) + 1}-{n}.md"
+            (directory / name).write_text(text, encoding="utf-8")
 
 
 def _copied_facts(scenarios: list[Scenario], answers: dict) -> dict[str, str]:

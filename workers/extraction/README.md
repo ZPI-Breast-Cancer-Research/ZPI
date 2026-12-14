@@ -235,7 +235,7 @@ python -m workers.extraction eval <predictions> --gold data/synthetic_test/test
 3. **Checks**: a report with a missing fact, another number, side or feature is rejected.
    Warnings of `check_extraction`, sentences like a real one and repeated ones go to `build.json`
    for a person to look at; they do not reject, or the set would keep only wording our rules know.
-   Rejected reports get a new prompt in `prompts/<author>-retry.md`. Corrections made by hand are
+   Rejected reports get a new prompt in `prompts/<author>-retry<round>-<n>.md`. Corrections made by hand are
    listed in `corrections.md` of the set.
 4. **Split**: `synthetic_dev` (35) is for changing rules and prompts. The test set (60) is written
    only after they are frozen and is scored once (`experiments/PROTOCOL.md`).
