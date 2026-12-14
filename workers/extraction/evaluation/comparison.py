@@ -186,7 +186,23 @@ class Comparison:
         counts.matched += len(pairs)
         self._doc.missed += len(gold) - len(pairs)
         self._doc.spurious += len(pred) - len(pairs)
+        unpaired = self.report.unpaired
+        unpaired.missed += sum(filled_fields(g) for i, g in enumerate(gold) if i not in used_gold)
+        unpaired.spurious += sum(filled_fields(p) for j, p in enumerate(pred) if j not in used_pred)
         return pairs
+
+
+def filled_fields(item: Any) -> int:
+    """How many scored fields a lesion (with its observations), observation or node fills in:
+    it is compared with an empty one, so a field counts exactly when it would in a pair."""
+    alone = Comparison()
+    if isinstance(item, Zmiana):
+        alone._lesion(item, Zmiana.model_construct(strona=None, obserwacje=[]))
+    elif isinstance(item, Obserwacja):
+        alone._observation(item, Obserwacja.model_construct())
+    else:
+        alone._node(item, Wezel.model_construct(strona=None, okolica=None))
+    return alone.report.group_score().missed + alone.report.unpaired.missed
 
 
 def lesion_type(text: str | None) -> str | None:

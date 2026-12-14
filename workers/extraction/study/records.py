@@ -83,6 +83,7 @@ def counts(
         "wrong": total.wrong,
         "missed": total.missed,
         "spurious": total.spurious,
+        "unpaired": [report.unpaired.missed, report.unpaired.spurious],
         "uncertainty": result.uncertainty,
         "error_rate": report.uncertainty.errors[key],
         "side_errors": sum(report.fields[f].wrong for f in SIDES if f in report.fields),

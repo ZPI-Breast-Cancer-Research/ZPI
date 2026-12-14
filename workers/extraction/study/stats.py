@@ -15,7 +15,8 @@ Documents = dict[str, dict[str, Any]]
 
 COLUMNS: dict[str, Callable[[dict[str, Any]], float]] = {
     "correct": lambda d: d["correct"],
-    "n": lambda d: d["correct"] + d["wrong"] + d["missed"] + d["spurious"],
+    "n": lambda d: d["correct"] + d["wrong"] + d["missed"] + d["spurious"] + sum(d["unpaired"]),
+    "n_paired": lambda d: d["correct"] + d["wrong"] + d["missed"] + d["spurious"],
     **{
         f"{entity}_{name}": lambda d, entity=entity, i=i: d[entity][i]
         for entity in ("zmiany", "wezly")
@@ -45,8 +46,12 @@ def _f1(entity: str) -> Callable[[np.ndarray], np.ndarray]:
     return lambda s: _ratio(2 * s[..., matched], s[..., gold] + s[..., predicted])
 
 
+# ``field_accuracy`` counts the filled fields of left out and made up lesions, observations and
+# nodes as errors. ``paired_accuracy`` leaves them out; it is what ``evaluation`` and the
+# ``experiment`` command call ``field_accuracy``.
 METRICS = {
     "field_accuracy": _share("correct", "n"),
+    "paired_accuracy": _share("correct", "n_paired"),
     "zmiany_f1": _f1("zmiany"),
     "wezly_f1": _f1("wezly"),
     "birads": _share("birads_hit", "birads_n"),
@@ -98,7 +103,7 @@ def correlation(documents: Documents) -> Estimate | None:
 
 def errors(document: dict[str, Any]) -> dict[str, int]:
     """Errors of one report by kind. A lesion, observation or node left out (or made up) counts
-    as one error; its fields were not compared, so they are not in ``field_accuracy``."""
+    as one error here, however many of its fields ``field_accuracy`` counts."""
     out = {kind: document[kind] for kind in ("missed", "spurious", "wrong")}
     for entity in ("zmiany", "obserwacje", "wezly"):
         gold, predicted, matched = document[entity]

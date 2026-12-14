@@ -110,14 +110,15 @@ Wszystkie eksperymenty wykonano na jednym komputerze, bez połączenia z zewnęt
 Między opisami robiono przerwy na chłodzenie karty; nie wliczamy ich do czasu na opis. Przy {{sprzet.spowolnione}} opisach karta zwolniła z powodu temperatury, a {{sprzet.powtorki}} razy przerwano odpowiedź i powtórzono ją po schłodzeniu. {{zdanie: sprzet}}
 
 ## 5. Metoda
-- **Dokładność pól** (główna miara): odsetek pól formularza lekarza zgodnych z wzorcem.
+- **Dokładność pól** (główna miara): odsetek pól formularza lekarza zgodnych z wzorcem. Gdy model pominie zmianę, obserwację lub węzeł, błędami są wszystkie ich pola wypełnione we wzorcu, a gdy je zmyśli, wszystkie pola wypełnione w odpowiedzi.
+- **Dokładność pól w parach** (miara dodatkowa): to samo, ale tylko dla zmian, obserwacji i węzłów, które model znalazł. Pokazuje, jak dokładnie je opisał, i nie uwzględnia pominięć.
 - **F1 zmian i węzłów:** czy model znalazł właściwe zmiany i węzły, bez pominięć i nadmiarowych.
 - **Pozostałe:** BI-RADS z wniosku, czas na opis, słowa spoza tekstu. Odpowiedź, której nie da się odczytać, liczymy jako błędną.
 - **Niepewność wyników:** sparowany bootstrap po opisach, 10 000 losowań, przedziały 95%.
 - **Porównanie główne (Q1)** obejmuje trzy pary modeli na 60 opisach, dlatego ich przedziały liczymy na poziomie 98,3% (poprawka Bonferroniego). Pozostałe porównania są pomocnicze.
 - **Wybór modelu**, ustalony przed testem: (1) najwyższa dokładność pól; (2) jeśli nie wykażemy różnicy, mniej błędów strony i BI-RADS; (3) potem krótszy czas na opis.
 - **Punkt odniesienia:** najwyższa kategoria BI-RADS znaleziona w tekście wyrażeniem regularnym, bez modelu.
-- **Analiza błędów:** pominięta albo dodana zmiana, obserwacja lub węzeł liczy się jako jeden błąd. Jej pól nie ma z czym porównać, więc nie wchodzą do dokładności pól; pokazuje je F1.
+- **Analiza błędów:** pominięta albo dodana zmiana, obserwacja lub węzeł liczy się tu jako jeden błąd, niezależnie od liczby jej pól.
 - **Strojenie:** {{strojenie.iteracje}} iteracji, w każdej jedna zmiana; przyjęto {{strojenie.przyjete}}. Konfigurację zamrożono przed testem (commit {{konf.commit}}).
 
 **Szum (Q0).** Ten sam przebieg powtórzono 3 razy. Dokładność pól różniła się najwyżej o {{Q0.qwen.rozstep}} (Qwen3), {{Q0.bielik.rozstep}} (Bielik) i {{Q0.gemma.rozstep}} (Gemma). Mniejszych różnic nie interpretujemy.
@@ -153,6 +154,7 @@ Pola z największą liczbą błędów:
 | 60 opisów syntetycznych | Qwen3 | Bielik | Gemma 3 |
 |---|---|---|---|
 | Dokładność pól | {{Q1.syn.qwen.field_accuracy}} | {{Q1.syn.bielik.field_accuracy}} | {{Q1.syn.gemma.field_accuracy}} |
+| Dokładność pól w parach | {{Q1.syn.qwen.paired_accuracy}} | {{Q1.syn.bielik.paired_accuracy}} | {{Q1.syn.gemma.paired_accuracy}} |
 | F1 zmian | {{Q1.syn.qwen.zmiany_f1}} | {{Q1.syn.bielik.zmiany_f1}} | {{Q1.syn.gemma.zmiany_f1}} |
 | F1 węzłów | {{Q1.syn.qwen.wezly_f1}} | {{Q1.syn.bielik.wezly_f1}} | {{Q1.syn.gemma.wezly_f1}} |
 | BI-RADS wniosku | {{Q1.syn.qwen.birads}} | {{Q1.syn.bielik.birads}} | {{Q1.syn.gemma.birads}} |
@@ -238,7 +240,7 @@ Na zbiorze testowym wybrany model popełnił {{bledy.wybrany.razem}} błędów: 
 
 ## 9. Ograniczenia
 - Większość testu to opisy napisane przez modele językowe; nie oceniał ich radiolog.
-- 60 opisów pozwala wykryć różnicę dokładności między dwoma modelami około 0,06. Mniejsza mogła pozostać niezauważona.
+- 60 opisów pozwala wykryć różnicę dokładności pól między dwoma modelami rzędu 0,05–0,08, zależnie od pary (szacunek na opisach do strojenia, moc 80%). Mniejsza mogła pozostać niezauważona.
 - Sprawdziliśmy trzy modele w jednej kwantyzacji i na jednym komputerze. {{zdanie: sprzet}}
 
 ## 10. Wnioski

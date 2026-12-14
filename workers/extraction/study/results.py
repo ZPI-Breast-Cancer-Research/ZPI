@@ -16,7 +16,7 @@ from .plan import MODELS, StudyError
 LABEL = {m.key: m.label for m in MODELS}
 PAIRS = list(combinations(LABEL, 2))
 Q1_LEVEL = 1 - 0.05 / len(PAIRS)  # Bonferroni: three pairs
-SCORES = ("field_accuracy", "zmiany_f1", "wezly_f1", "birads", "obce_slowa")
+SCORES = ("field_accuracy", "paired_accuracy", "zmiany_f1", "wezly_f1", "birads", "obce_slowa")
 SET_LABELS = {
     "real_dev": "szpitalne, strojenie",
     "synthetic_dev": "syntetyczne dev",
@@ -368,6 +368,7 @@ def choose(documents: dict[str, stats.Documents]) -> tuple[str, str]:
 def _baseline_tables(results: Results, records: list[dict[str, Any]], out: Path) -> None:
     scores = {
         "field_accuracy": "Dokładność pól",
+        "paired_accuracy": "Dokładność pól w parach",
         "zmiany_f1": "F1 zmian",
         "wezly_f1": "F1 węzłów",
         "birads": "BI-RADS wniosku",

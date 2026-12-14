@@ -314,7 +314,7 @@ def test_regex_birads(text, expected):
 def counts(correct, wrong=0, seconds=1.0, sides=0, uncertainty=0.0):
     return {
         "ok": True, "correct": correct, "wrong": wrong, "missed": 0, "spurious": 0,
-        "zmiany": [1, 1, 1], "obserwacje": [1, 1, 1], "wezly": [0, 0, 0],
+        "unpaired": [0, 0], "zmiany": [1, 1, 1], "obserwacje": [1, 1, 1], "wezly": [0, 0, 0],
         "birads": [1, 1], "birads_regex": [1, 1],
         "foreign_words": [0, 5], "seconds": seconds, "side_errors": sides,
         "uncertainty": uncertainty, "error_rate": wrong / (correct + wrong),
@@ -349,6 +349,64 @@ def test_the_few_shot_example_follows_its_own_text():
 def test_a_missed_lesion_is_an_error():
     document = {**counts(9, 1), "zmiany": [3, 2, 1]}  # 2 missed, 1 made up
     assert stats.errors(document) == {"missed": 2, "spurious": 1, "wrong": 1}
+
+
+def test_fields_of_unpaired_items_lower_only_the_primary_metric():
+    documents = {str(i): {**counts(9, 1), "unpaired": [6, 4]} for i in range(5)}
+    assert stats.estimate(documents, "field_accuracy").value == pytest.approx(9 / 20)
+    assert stats.estimate(documents, "paired_accuracy").value == pytest.approx(9 / 10)
+
+
+LESION = {
+    "id": 1,
+    "strona": "lewa",  # 1
+    "birads": "2",  # 2
+    "obserwacje": [
+        {
+            "modalnosc": "usg",
+            "typ": "torbiel",  # 3
+            "naciek_skory": False,  # 4: a denial is a filled field
+            "wymiary": {"wartosci": [8], "jednostka": "mm", "kwalifikator": "dokładny"},  # 5-8
+            "cytat": "torbiel 8 mm",
+        }
+    ],
+}
+NODE = {"modalnosc": "usg", "strona": "lewa", "okolica": "dół pachowy", "cytat": "węzeł"}
+
+
+def with_items(**items):
+    base = {"modalnosci": ["usg"], "wniosek": {"birads": "2"}}
+    return EkstrakcjaBadania.model_validate(base | items)
+
+
+def scored(gold, predicted, status="ok"):
+    data = datasets.Dataset("synthetic_dev", {"a": gold}, {"a": TEXT}, "")
+    result = answer(status=status).model_copy(
+        update={"data": predicted if status == "ok" else None}
+    )
+    document = records.counts(data, "a", result)
+    both = (stats.estimate({"a": document}, m).value for m in ("field_accuracy", "paired_accuracy"))
+    return document["unpaired"], *both
+
+
+def test_left_out_and_made_up_items_count_by_their_filled_fields():
+    full, empty = with_items(zmiany=[LESION], wezly=[NODE]), with_items()
+    assert scored(full, full) == ([0, 0], 1, 1)
+    # 8 fields of the lesion and 2 of the node; 2 fields outside them are right
+    assert scored(full, empty) == ([10, 0], pytest.approx(2 / 12), 1)
+    assert scored(empty, full) == ([0, 10], pytest.approx(2 / 12), 1)
+
+
+def test_a_left_out_observation_of_a_found_lesion_counts():
+    mmg = {"modalnosc": "mammografia", "ksztalt": "owalny", "cytat": "cień owalny"}
+    two = {**LESION, "obserwacje": [*LESION["obserwacje"], mmg]}
+    unpaired, primary, paired = scored(with_items(zmiany=[two]), with_items(zmiany=[LESION]))
+    assert (unpaired, primary, paired) == ([1, 0], pytest.approx(10 / 11), 1)
+
+
+def test_a_failed_answer_misses_the_fields_of_every_item():
+    unpaired, primary, _ = scored(with_items(zmiany=[LESION], wezly=[NODE]), None, "error")
+    assert (unpaired, primary) == ([10, 0], 0)
 
 
 def test_errors_found_follows_the_uncertainty():
