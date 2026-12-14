@@ -215,6 +215,31 @@ Each image gets its own mix, picked from the seed and saved in `images/render.js
 folder per level to see how scores fall as photos get worse. Rendering needs `matplotlib` (for
 its DejaVu fonts) and `numpy`.
 
+`data/synthetic_dev/` and, later, `data/synthetic_test/` (git-ignored) are the planned sets: what
+each report says is decided first, and the text is written from it (method: [Bose et al. 2026](https://arxiv.org/abs/2601.03232),
+[Doremus et al. 2025](https://arxiv.org/abs/2508.02771)).
+
+```powershell
+python -m workers.extraction synth-plan data/synthetic_test --count 60 --seed <new> --pilot 0 --dev 0
+# paste each prompts/A-*.md and B-*.md into a chat, save the answer under the same name in answers/
+python -m workers.extraction synth-build data/synthetic_test
+python -m workers.extraction eval <predictions> --gold data/synthetic_test/test
+```
+
+1. **Plan** (`scenarios.py`): fixed quotas of BI-RADS categories, kinds of examination and five
+   writing styles, with rare cases oversampled; the rest is drawn from the seed within what BI-RADS
+   allows for a finding. Each scenario is a list of facts and the gold they make.
+2. **Text** (`authoring.py`, `notes.py`): two language models, A and B, neither of them one we
+   evaluate, write half of the reports each. They get the facts as English notes, so that no Polish
+   wording can be copied, with a style and a drawn way of writing. They never see a real report.
+3. **Checks**: a report with a missing fact, another number, side or feature is rejected.
+   Warnings of `check_extraction`, sentences like a real one and repeated ones go to `build.json`
+   for a person to look at; they do not reject, or the set would keep only wording our rules know.
+   Rejected reports get a new prompt in `prompts/<author>-retry<round>-<n>.md`. Corrections made by hand are
+   listed in `corrections.md` of the set.
+4. **Split**: `synthetic_dev` (35) is for changing rules and prompts. The test set (60) is written
+   only after they are frozen and is scored once (`experiments/PROTOCOL.md`).
+
 Synthetic reports were written by a language model, so they are likely easier than real ones.
 Use them for broad checks (does a change break a kind of report, how OCR copes with bad photos)
 and keep the headline scores on `data/ground_truth`. Never copy them into `data/ground_truth` or
@@ -283,7 +308,7 @@ the row points at (`docs/database.md`).
 | `normalize.py` | layout-only clean-up of OCR text (never changes words or numbers); drops the form header before „Opis badania” and the footer („Wykonał/a:”, „Opis:”) |
 | `matching.py` | fuzzy text matching tolerant to OCR noise, case and diacritics: `fold`, `quote_similarity`, `text_similarity`; shared by checks and evaluation |
 | `structuring/` | report text → structured data: `prompting.py` + `prompts/` prompt, field list generated from the schema, few-shot examples; `parsing.py` JSON extraction from the answer + schema validation (one retry with feedback); `checks.py` warnings: quote not found in the report, verbatim fields not in the report, numbers not in the observation's quote, shape / margin / echogenicity not supported by the quote, USG-only fields in a mammography observation, inconsistent observation links, lesion in a breast marked without focal lesions; `uncertainty.py` uncertainty of a result from its error, warnings, OCR confidence and retries |
-| `datagen/` | synthetic test data: `render.py` report text → image like a phone photo of a printout (`render`), with levels of difficulty, rotation, pen marks and cropping; never used by the worker |
+| `datagen/` | synthetic test data: `render.py` report text → image like a phone photo of a printout (`render`), with levels of difficulty, rotation, pen marks and cropping; `scenarios.py`, `notes.py`, `authoring.py`, `dataset.py` the planned synthetic set (`synth-plan`, `synth-build`); never used by the worker |
 | `evaluation/` | scoring predictions against gold files (`eval`): `scoring.py` `evaluate` – which documents are scored (skipped, few-shot leak) and run-level data; `comparison.py` `Comparison` of one document – entity matching, per-field comparison; `scores.py` counters and metrics of one field (`FieldScore`), entity type (`EntityScore`) or OCR text (`OCRScore`: character error rate against the transcripts); `report.py` `Report` – all scores of a run, summary, JSON export; `loading.py` gold, transcript and prediction files; `formatting.py` text tables of a report and of the experiment history; `tracking.py` experiment history – records with configuration fingerprints and scores, journal (`experiment`, `experiments`) |
 | `experiments/` | experiment records (`runs/`) and journal `EXPERIMENTS.md` |
 | `__main__.py` | CLI |
