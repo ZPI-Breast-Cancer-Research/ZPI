@@ -209,6 +209,69 @@ def cmd_experiments(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_study_models(args: argparse.Namespace, settings: Settings) -> int:
+    from .study import plan, server
+
+    for model in plan.MODELS:
+        for file in (model.file, *model.extra):
+            server.ensure_file(file, download=True)
+    print("Wszystkie modele są gotowe.")
+    return 0
+
+
+def cmd_study_run(args: argparse.Namespace, settings: Settings) -> int:
+    from .study import runner
+
+    paths = _study_paths(args)
+    if args.stage == "final":
+        runner.require_freeze(args.final)
+    if args.dry_run:
+        runner.estimate(args.stage, args.data_root, paths)
+        return 0
+    options = runner.Options(
+        args.cool_at, args.cool_to, args.abort_at, args.limit, args.ignore_crashes
+    )
+    try:
+        runner.run_stage(args.stage, args.data_root, paths, options)
+    except KeyboardInterrupt:
+        print("\nPrzerwano. Ta sama komenda dokończy pozostałe opisy.", file=sys.stderr)
+        return 130
+    return cmd_study_report(args, settings)
+
+
+def cmd_study_report(args: argparse.Namespace, settings: Settings) -> int:
+    from .study import report
+
+    paths = _study_paths(args)
+    missing = report.build(args.data_root, paths)
+    print(f"Raport: {paths.report / 'raport.md'}; pola bez wyniku (BRAK): {len(missing)}")
+    if getattr(args, "check", False) and missing:
+        print("\n".join(f"  {m}" for m in missing))
+        return 1
+    return 0
+
+
+def cmd_study_pack(args: argparse.Namespace, settings: Settings) -> int:
+    from .study import pack
+
+    password = pack.pack(args.data_root, args.target)
+    note = args.target.with_suffix(".haslo.txt")
+    note.write_text(password + "\n", encoding="utf-8")
+    print(f"{args.target}: {args.target.stat().st_size / 1e6:.1f} MB; hasło: {note}")
+    return 0
+
+
+def _study_paths(args: argparse.Namespace):
+    from .study.runner import Paths
+
+    if args.out:
+        return Paths(args.out / "odpowiedzi", args.out / "przebiegi", args.out / "raport")
+    experiments = tracking.EXPERIMENTS_DIR.parent
+    return Paths(
+        args.data_root / "eval" / "study", experiments / "study_runs", experiments / "report"
+    )
+
+
 def _run_documents(
     documents: list[Document], extractor: Extractor, out: TextIO
 ) -> list[ExtractionResult]:
@@ -388,6 +451,35 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("experiments", help="table of all recorded experiments")
     p.set_defaults(handler=cmd_experiments)
+
+    study = argparse.ArgumentParser(add_help=False)
+    study.add_argument("--data-root", type=Path, default=Path("data"))
+    study.add_argument("--out", type=Path, help="one folder for answers, runs and the report")
+
+    p = sub.add_parser("study-models", help="download the model files of the study (11 GB)")
+    p.set_defaults(handler=cmd_study_models)
+
+    p = sub.add_parser(
+        "study-run", parents=[study], help="ask the models for one stage of the study, then report"
+    )
+    p.add_argument("--stage", choices=("baseline", "final"), default="baseline")
+    p.add_argument("--final", action="store_true", help="needed for the test set")
+    p.add_argument("--dry-run", action="store_true", help="only show what is left to run")
+    p.add_argument("--limit", type=int, help="a trial: only the first reports of each set")
+    p.add_argument("--cool-at", type=int, help="°C: wait before the next report")
+    p.add_argument("--cool-to", type=int, help="°C: wait until")
+    p.add_argument("--abort-at", type=int, help="°C: stop the running answer, cool, repeat")
+    p.add_argument("--ignore-crashes", action="store_true", help="go on after repeated crashes")
+    p.set_defaults(handler=cmd_study_run)
+
+    p = sub.add_parser("study-report", parents=[study], help="fill the report, without the models")
+    p.add_argument("--check", action="store_true", help="list the places without a result")
+    p.set_defaults(handler=cmd_study_report)
+
+    p = sub.add_parser("study-pack", help="encrypted ZIP with code and data for another computer")
+    p.add_argument("target", type=Path, help="the .zip to write")
+    p.add_argument("--data-root", type=Path, default=Path("data"))
+    p.set_defaults(handler=cmd_study_pack)
     return parser
 
 

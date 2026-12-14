@@ -49,11 +49,7 @@ def build_record(
         few_shot, structured_output = first.few_shot, first.structured_output
     # The hash is known only for the current prompt and a known number of examples.
     same_prompt = first is None or first.prompt_version == PROMPT_VERSION
-    prompt_sha = (
-        _sha(json.dumps([system_prompt(), load_few_shot()[:few_shot]], ensure_ascii=False))
-        if same_prompt and few_shot is not None
-        else None
-    )
+    used_prompt = prompt_sha(few_shot) if same_prompt and few_shot is not None else None
     return {
         "id": exp_id,
         "name": name,
@@ -69,9 +65,9 @@ def build_record(
             "ocr_engine_version": first.ocr_engine_version if scans and first else None,
             "ocr_orientation": first.orientation_detector if scans and first else None,
             "prompt_version": first.prompt_version if first else PROMPT_VERSION,
-            "prompt_sha": prompt_sha,
+            "prompt_sha": used_prompt,
             "schema_version": first.schema_version if first else SCHEMA_VERSION,
-            "schema_sha": _sha(json.dumps(llm_json_schema(), sort_keys=True)),
+            "schema_sha": schema_sha(),
         },
         "code": git_state(),
         "data": {"gold_sha": gold_sha(gold_dir), "documents": len(report.evaluated)},
@@ -128,6 +124,15 @@ def gold_sha(directory: Path) -> str:
         digest.update(path.relative_to(directory).as_posix().encode())
         digest.update(path.read_bytes())
     return digest.hexdigest()[:16]
+
+
+def prompt_sha(few_shot: int = 1) -> str:
+    """Of the current prompt with its examples."""
+    return _sha(json.dumps([system_prompt(), load_few_shot()[:few_shot]], ensure_ascii=False))
+
+
+def schema_sha() -> str:
+    return _sha(json.dumps(llm_json_schema(), sort_keys=True))
 
 
 def _mean(values: Any) -> float | None:

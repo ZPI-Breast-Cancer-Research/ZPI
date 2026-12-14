@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from ..llm.base import Message
 from ..schema import EkstrakcjaBadania
 
-PROMPT_VERSION = "v7"
+PROMPT_VERSION = "v8"  # v6 with a new example; v7 was dropped with the old rules
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 
 

@@ -26,6 +26,8 @@ class Report:
     provenance: list[dict[str, str]] = field(default_factory=list)
     entities: dict[str, EntityScore] = field(default_factory=dict)
     fields: dict[str, FieldScore] = field(default_factory=dict)
+    # Filled fields of lesions, observations and nodes without a pair; not part of ``fields``.
+    unpaired: FieldScore = field(default_factory=FieldScore)
     ocr: OCRScore = field(default_factory=OCRScore)
     uncertainty: UncertaintyScore = field(default_factory=UncertaintyScore)
 
