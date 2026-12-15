@@ -1,0 +1,114 @@
+{
+  "_comment": "Invented for the prompt, not based on any report. It shares no 7-word sequence with the data sets. For: groups of microcalcifications are lesions, zwapnienia stays null, the conclusion ends before its category (s005, s020, s101, s105).",
+  "report": "Mammografia.\nBudowa piersi mieszana.\nPierś prawa: w kwadrancie górno-wewnętrznym grupa drobnych mikrozwapnień, 7 mm.\nZa brodawką druga grupa mikrozwapnień, 5 mm.\nPierś lewa bez guzków i bez mikrozwapnień.\nWęzły chłonne pachowe niepowiększone.\n\nPodsumowanie: Dwie grupy mikrozwapnień piersi prawej odpowiadają kategorii BI-RADS 4B, konieczna biopsja stereotaktyczna.",
+  "output": {
+    "modalnosci": [
+      "mammografia"
+    ],
+    "piersi": {
+      "lewa": {
+        "budowa": "mieszana",
+        "obrzek": null,
+        "zwapnienia": null,
+        "mikrozwapnienia": false,
+        "zmiany_ogniskowe": false,
+        "skora": {
+          "stan": null,
+          "naciek": null
+        }
+      },
+      "prawa": {
+        "budowa": "mieszana",
+        "obrzek": null,
+        "zwapnienia": null,
+        "mikrozwapnienia": true,
+        "zmiany_ogniskowe": true,
+        "skora": {
+          "stan": null,
+          "naciek": null
+        }
+      }
+    },
+    "zmiany": [
+      {
+        "id": 1,
+        "strona": "prawa",
+        "birads": "4b",
+        "obserwacje": [
+          {
+            "modalnosc": "mammografia",
+            "lokalizacje": [
+              "kwadrancie górno-wewnętrznym"
+            ],
+            "godzina": null,
+            "odleglosc_od_brodawki": null,
+            "typ": "grupa drobnych mikrozwapnień",
+            "wymiary": {
+              "wartosci": [
+                7
+              ],
+              "jednostka": "mm",
+              "kwalifikator": "dokładny"
+            },
+            "glebokosc": null,
+            "ksztalt": null,
+            "brzeg": null,
+            "echogenicznosc": null,
+            "jednorodnosc": null,
+            "naciek_skory": null,
+            "cytat": "Pierś prawa: w kwadrancie górno-wewnętrznym grupa drobnych mikrozwapnień, 7 mm."
+          }
+        ],
+        "polaczenie_obserwacji": null
+      },
+      {
+        "id": 2,
+        "strona": "prawa",
+        "birads": "4b",
+        "obserwacje": [
+          {
+            "modalnosc": "mammografia",
+            "lokalizacje": [
+              "Za brodawką"
+            ],
+            "godzina": null,
+            "odleglosc_od_brodawki": null,
+            "typ": "grupa mikrozwapnień",
+            "wymiary": {
+              "wartosci": [
+                5
+              ],
+              "jednostka": "mm",
+              "kwalifikator": "dokładny"
+            },
+            "glebokosc": null,
+            "ksztalt": null,
+            "brzeg": null,
+            "echogenicznosc": null,
+            "jednorodnosc": null,
+            "naciek_skory": null,
+            "cytat": "Za brodawką druga grupa mikrozwapnień, 5 mm."
+          }
+        ],
+        "polaczenie_obserwacji": null
+      }
+    ],
+    "wezly": [
+      {
+        "modalnosc": "mammografia",
+        "strona": "obustronnie",
+        "okolica": "dół pachowy",
+        "liczba": null,
+        "wymiary": null,
+        "patologiczne": false,
+        "uwagi": null,
+        "cytat": "Węzły chłonne pachowe niepowiększone."
+      }
+    ],
+    "wniosek": {
+      "birads": "4b",
+      "tekst": "Dwie grupy mikrozwapnień piersi prawej",
+      "zalecenie": "biopsja stereotaktyczna"
+    }
+  }
+}

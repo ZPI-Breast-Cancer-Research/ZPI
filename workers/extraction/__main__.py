@@ -251,6 +251,21 @@ def cmd_study_report(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_study_rules(args: argparse.Namespace, settings: Settings) -> int:
+    from .study import rules
+
+    rules.ladder(args.data_root, _study_paths(args))
+    return 0
+
+
+def cmd_study_freeze(args: argparse.Namespace, settings: Settings) -> int:
+    from .study import freeze
+
+    found = freeze.write(args.without)
+    print(f"{freeze.FREEZE_FILE}: prompt {found['prompt_version']}, reguł: {len(found['rules'])}")
+    return 0
+
+
 def cmd_study_pack(args: argparse.Namespace, settings: Settings) -> int:
     from .study import pack
 
@@ -462,7 +477,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser(
         "study-run", parents=[study], help="ask the models for one stage of the study, then report"
     )
-    p.add_argument("--stage", choices=("baseline", "final"), default="baseline")
+    p.add_argument("--stage", choices=("baseline", "tuning", "final"), default="baseline")
     p.add_argument("--final", action="store_true", help="needed for the test set")
     p.add_argument("--dry-run", action="store_true", help="only show what is left to run")
     p.add_argument("--limit", type=int, help="a trial: only the first reports of each set")
@@ -475,6 +490,15 @@ def _build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("study-report", parents=[study], help="fill the report, without the models")
     p.add_argument("--check", action="store_true", help="list the places without a result")
     p.set_defaults(handler=cmd_study_report)
+
+    p = sub.add_parser(
+        "study-rules", parents=[study], help="what each rule gives on the saved tuning answers"
+    )
+    p.set_defaults(handler=cmd_study_rules)
+
+    p = sub.add_parser("study-freeze", help="fix the prompt and the rules before the test")
+    p.add_argument("--without", nargs="*", default=[], metavar="RULE", help="rules not adopted")
+    p.set_defaults(handler=cmd_study_freeze)
 
     p = sub.add_parser("study-pack", help="encrypted ZIP with code and data for another computer")
     p.add_argument("target", type=Path, help="the .zip to write")

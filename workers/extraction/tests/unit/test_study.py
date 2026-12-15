@@ -6,9 +6,20 @@ from datetime import UTC, datetime
 import pytest
 
 from workers.extraction.schema import EkstrakcjaBadania, ExtractionResult, Provenance
+from workers.extraction.structuring import postprocess
 from workers.extraction.structuring.checks import check_extraction
 from workers.extraction.structuring.prompting import load_few_shot
-from workers.extraction.study import datasets, gpu, quality, records, report, results, runner, stats
+from workers.extraction.study import (
+    datasets,
+    freeze,
+    gpu,
+    quality,
+    records,
+    report,
+    results,
+    runner,
+    stats,
+)
 from workers.extraction.study.plan import MODELS, Run, StudyError, runs
 
 TEXT = "USG: w piersi lewej torbiel 8 mm. BI-RADS 2."
@@ -264,7 +275,7 @@ def test_a_clean_end_is_not_a_crash(tmp_path):
 
 def test_test_set_is_closed_before_the_freeze(tmp_path, monkeypatch):
     frozen = tmp_path / "FREEZE.json"
-    monkeypatch.setattr(runner, "FREEZE_FILE", frozen)
+    monkeypatch.setattr(freeze, "FREEZE_FILE", frozen)
     with pytest.raises(StudyError, match="--final"):
         runner.require_freeze(False)
     with pytest.raises(StudyError, match="zamknięty"):
@@ -272,8 +283,37 @@ def test_test_set_is_closed_before_the_freeze(tmp_path, monkeypatch):
     frozen.write_text('{"prompt_sha": "other"}')
     with pytest.raises(StudyError, match="Prompt"):
         runner.require_freeze(True)
-    frozen.write_text(json.dumps({"prompt_sha": runner.prompt_sha()}))
+    frozen.write_text(json.dumps({"prompt_sha": runner.prompt_sha(), "rules_sha": "other"}))
+    with pytest.raises(StudyError, match="reguł"):
+        runner.require_freeze(True)
+
+
+def test_freeze_is_written_once_from_a_clean_commit(tmp_path, monkeypatch):
+    monkeypatch.setattr(freeze, "FREEZE_FILE", tmp_path / "FREEZE.json")
+    state = {"git_commit": "abc", "git_dirty": True}
+    monkeypatch.setattr(freeze, "git_state", lambda: state)
+    with pytest.raises(StudyError, match="zacommituj"):
+        freeze.write([])
+    state["git_dirty"] = False
+    with pytest.raises(StudyError, match="Nie ma reguł"):
+        freeze.write(["nieznana"])
+    assert "jednostki" not in freeze.write(["jednostki"])["rules"]
     runner.require_freeze(True)
+    with pytest.raises(StudyError, match="już istnieje"):
+        freeze.write([])
+
+
+def test_the_reference_is_prompt_v8():
+    found = runner._prompt_identity("v8")
+    assert found == {"prompt_version": "v8", "prompt_sha": "c647b20b89e4f79e"}
+
+
+def test_the_final_stage_asks_both_prompts_about_the_same_reports():
+    final = runs("final")
+    by_prompt = {p: {(r.model.key, r.dataset) for r in final if r.prompt == p} for p in
+                 ("current", "v8")}  # fmt: skip
+    assert by_prompt["current"] == by_prompt["v8"]
+    assert len({r.name for r in final}) == len(final) == 12
 
 
 def test_baseline_never_touches_the_test_set():
@@ -292,6 +332,47 @@ def test_a_record_holds_no_text(tmp_path):
     text = (tmp_path / "runs" / f"{run.name}.json").read_text(encoding="utf-8")
     assert "torbiel" not in text
     assert json.loads(text)["documents"]["a"]["birads"] == [1, 1]
+
+
+def test_rules_are_scored_next_to_the_answers_as_they_are(tmp_path):
+    paths = runner.Paths(tmp_path, tmp_path / "runs", tmp_path / "report")
+    run = Run(MODEL, "synthetic_dev", 1)
+    a, _ = asker(tmp_path, Extractor(answer("a", birads="3")))
+    runner._make(run, dataset("a"), common(), a, paths)
+    records.save(run, dataset("a"), paths, trial=False, rules=("birads_wniosku", "badania"))
+    raw, ruled = (json.loads((tmp_path / "runs" / f"{run.name}{s}.json").read_text("utf-8"))
+                  for s in ("", "__reguly"))  # fmt: skip
+    assert (raw["rules"], raw["documents"]["a"]["birads"]) == ([], [0, 1])
+    assert ruled["documents"]["a"]["birads"] == [1, 1]
+    assert ruled["without"]["birads_wniosku"]["a"]["wrong"] == 1
+    assert ruled["without"]["badania"]["a"]["wrong"] == 0
+
+
+def record(model, dataset, documents, prompt="current", rules=(), **more):
+    return {"model": model, "dataset": dataset, "repeat": 1, "prompt": prompt,
+            "rules": list(rules), "documents": documents,
+            "identity": {"prompt_version": "v9"}, **more}  # fmt: skip
+
+
+def test_every_rule_is_described_for_the_report():
+    assert results.RULE_TEXT.keys() == postprocess.RULES.keys()
+
+
+def test_effect_of_prompt_and_rules():
+    made = []
+    for m in MODELS:
+        made.append(record(m.key, "synthetic_test", group(4), "v8"))
+        made.append(record(m.key, "synthetic_test", group(6)))
+    without = {"jednostki": group(7)}
+    ruled = [record(m.key, "synthetic_test", group(8), rules=["jednostki"], without=without)
+             for m in MODELS]  # fmt: skip
+    found = results.Results()
+    results._prompt_and_rules(found, made, ruled, "qwen")
+    texts = [found.values[f"Q2.syn.qwen.{k}"].value for k in ("v8", "prompt", "final")]
+    assert texts == pytest.approx([0.4, 0.6, 0.8])
+    assert found.values["Q2.syn.wybrany.reguly.diff"].value == pytest.approx(0.2)
+    assert found.tables["T3"].rows[0][1].startswith("0,100")
+    assert found.sentences["Q2"] == "Reguły zwiększyły dokładność wszystkich trzech modeli."
 
 
 @pytest.mark.parametrize(

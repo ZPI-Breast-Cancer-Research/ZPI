@@ -10,7 +10,8 @@ from pydantic import BaseModel
 from ..llm.base import Message
 from ..schema import EkstrakcjaBadania
 
-PROMPT_VERSION = "v8"  # v6 with a new example; v7 was dropped with the old rules
+PROMPT_VERSION = "v9"  # new examples; the instructions are still those of v6
+FEW_SHOT = 2  # example files used; a third one leaves too little of 8192 tokens for the answer
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 
 
@@ -91,10 +92,15 @@ def system_prompt() -> str:
 
 
 def build_messages(
-    report_text: str, *, few_shot: int = 1, examples: list[Example] | None = None
+    report_text: str,
+    *,
+    few_shot: int = FEW_SHOT,
+    examples: list[Example] | None = None,
+    system: str | None = None,
 ) -> list[Message]:
-    """``examples`` (all of them) when given, otherwise the first ``few_shot`` example files."""
-    messages: list[Message] = [{"role": "system", "content": system_prompt()}]
+    """``examples`` (all of them) when given, otherwise the first ``few_shot`` example files.
+    ``system`` replaces the current instructions (an earlier prompt, in the study)."""
+    messages: list[Message] = [{"role": "system", "content": system or system_prompt()}]
     chosen = examples if examples is not None else load_few_shot()[:few_shot]
     for example_report, example_output in chosen:
         messages.append({"role": "user", "content": _user_content(example_report)})

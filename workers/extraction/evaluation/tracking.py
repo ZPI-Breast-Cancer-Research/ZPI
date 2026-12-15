@@ -9,7 +9,7 @@ from typing import Any
 
 from ..config import Settings
 from ..schema import SCHEMA_VERSION, ExtractionResult, llm_json_schema
-from ..structuring.prompting import PROMPT_VERSION, load_few_shot, system_prompt
+from ..structuring.prompting import FEW_SHOT, PROMPT_VERSION, load_few_shot, system_prompt
 from .report import Report
 
 EXPERIMENTS_DIR = Path(__file__).parents[1] / "experiments" / "runs"
@@ -126,13 +126,13 @@ def gold_sha(directory: Path) -> str:
     return digest.hexdigest()[:16]
 
 
-def prompt_sha(few_shot: int = 1) -> str:
+def prompt_sha(few_shot: int = FEW_SHOT) -> str:
     """Of the current prompt with its examples."""
-    return _sha(json.dumps([system_prompt(), load_few_shot()[:few_shot]], ensure_ascii=False))
+    return sha_of(json.dumps([system_prompt(), load_few_shot()[:few_shot]], ensure_ascii=False))
 
 
 def schema_sha() -> str:
-    return _sha(json.dumps(llm_json_schema(), sort_keys=True))
+    return sha_of(json.dumps(llm_json_schema(), sort_keys=True))
 
 
 def _mean(values: Any) -> float | None:
@@ -140,5 +140,5 @@ def _mean(values: Any) -> float | None:
     return round(mean(present), 2) if present else None
 
 
-def _sha(text: str) -> str:
+def sha_of(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]

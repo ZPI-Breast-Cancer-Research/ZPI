@@ -58,7 +58,7 @@ class Settings:
     llm_timeout: float = 300.0
     llm_allowed_hosts: tuple[str, ...] = DEFAULT_ALLOWED_HOSTS
     llm_structured_output: bool = True
-    few_shot_examples: int = 1
+    few_shot_examples: int = 2
 
     @classmethod
     def from_env(cls) -> "Settings":

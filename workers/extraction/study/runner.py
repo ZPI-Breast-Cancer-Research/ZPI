@@ -9,24 +9,24 @@ import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
 
-from ..evaluation.tracking import prompt_sha, schema_sha
+from ..evaluation.tracking import prompt_sha, schema_sha, sha_of
 from ..llm.local_http import LocalHttpChatClient
 from ..pipeline import Extractor
 from ..schema import SCHEMA_VERSION, ExtractionResult
 from ..structuring.prompting import PROMPT_VERSION
-from . import datasets, gpu, hardware, records
-from .plan import CONTEXT, MODELS, Model, Run, StudyError, runs
+from . import datasets, freeze, gpu, hardware, records
+from .plan import CONTEXT, CURRENT, MODELS, REFERENCE, Model, Run, StudyError, runs
 from .server import URL, LmStudio, ensure_file, identifier
 
 TIMEOUT = 600  # s per request; a normal answer takes 5-100 s
 MAX_HEAT_RETRIES = 3
 MAX_CRASHES = 2
-FREEZE_FILE = Path(__file__).parents[1] / "experiments" / "FREEZE.json"
 
 
 @dataclass
@@ -49,14 +49,22 @@ def require_freeze(final: bool) -> None:
     """The test set is scored once, after prompt and rules are frozen."""
     if not final:
         raise StudyError("Zbiór testowy wymaga dodatkowo opcji --final")
-    if not FREEZE_FILE.exists():
-        raise StudyError(
-            "Zbiór testowy jest zamknięty: prompt i reguły nie są jeszcze zamrożone "
-            f"(brak {FREEZE_FILE.name})"
-        )
-    frozen = json.loads(FREEZE_FILE.read_text(encoding="utf-8"))
-    if frozen.get("prompt_sha") != prompt_sha():
-        raise StudyError("Prompt jest inny niż zamrożony; nie uruchamiam zbioru testowego")
+    freeze.frozen()
+
+
+@cache
+def reference_prompt() -> dict[str, Any]:
+    """Prompt v8 as it was: its whole system message and its example."""
+    found = json.loads((Path(__file__).parent / "prompt_v8.json").read_text(encoding="utf-8"))
+    return {"system": found["system"], "examples": [tuple(e) for e in found["examples"]]}
+
+
+def _prompt_identity(prompt: str) -> dict[str, str]:
+    if prompt == CURRENT:
+        return {"prompt_version": PROMPT_VERSION, "prompt_sha": prompt_sha()}
+    found = reference_prompt()
+    sha = sha_of(json.dumps([found["system"], found["examples"]], ensure_ascii=False))
+    return {"prompt_version": prompt, "prompt_sha": sha}
 
 
 def run_stage(stage: str, data_root: Path, paths: Paths, options: Options) -> None:
@@ -71,8 +79,9 @@ def run_stage(stage: str, data_root: Path, paths: Paths, options: Options) -> No
         print("Wszystkie przebiegi tego etapu są już gotowe.")
     else:
         _ask_models(pending, todo, sets, paths, options)
+    rules = tuple(freeze.frozen()["rules"]) if stage == "final" else ()
     for run in todo:
-        records.save(run, sets[run.dataset], paths, trial=bool(options.limit))
+        records.save(run, sets[run.dataset], paths, trial=bool(options.limit), rules=rules)
 
 
 def _ask_models(
@@ -168,7 +177,13 @@ class Asker:
         client = LocalHttpChatClient(
             URL, identifier(model), allowed_hosts=("localhost",), timeout=TIMEOUT
         )
-        self._extractor = extractor or Extractor(client, orientation="none")
+        self._extractors = {
+            CURRENT: Extractor(client, orientation="none"),
+            REFERENCE: Extractor(client, orientation="none", **reference_prompt()),
+        }
+        if extractor:
+            self._extractors = dict.fromkeys(self._extractors, extractor)
+        self.prompt = CURRENT
 
     def load(self) -> None:
         self._crashes.begin(self.model)
@@ -180,7 +195,7 @@ class Asker:
         while True:
             self._guard.begin(f"{self.model.key}/{key}")
             try:
-                result = self._extractor.extract_text(text, source=key)
+                result = self._extractors[self.prompt].extract_text(text, source=key)
             finally:
                 self._guard.end()
             about = {"source": key, "throttled": self._guard.throttled, "heat_retries": heat,
@@ -220,7 +235,8 @@ class Asker:
 
     def _answers(self) -> bool:
         try:
-            self._extractor.llm.complete([{"role": "user", "content": "Odpowiedz: OK"}])
+            llm = self._extractors[self.prompt].llm
+            llm.complete([{"role": "user", "content": "Odpowiedz: OK"}])
         except Exception:  # any failure means the same: no answer
             return False
         return True
@@ -234,8 +250,7 @@ def _make(
     if not left:
         return
     identity = {
-        "prompt_version": PROMPT_VERSION,
-        "prompt_sha": prompt_sha(),
+        **_prompt_identity(run.prompt),
         "schema_version": SCHEMA_VERSION,
         "schema_sha": schema_sha(),
         "dataset_sha": data.sha,
@@ -260,7 +275,8 @@ def _make(
             f"wyniki z {paths.answers} w inne miejsce i zacznij od nowa."
         )
     guard = asker._guard
-    print(f"\n== {run.model.label} | {run.dataset} | przebieg {run.repeat}: {len(left)} opisów ==")
+    asker.prompt = run.prompt
+    print(f"\n== {run.model.label} | {run.dataset} | {_label(run)}: {len(left)} opisów ==")
     with (
         _append(_answers_path(run, paths)) as out,
         _append(_about_path(run, paths)) as about_out,
@@ -268,6 +284,7 @@ def _make(
         for n, key in enumerate(left, start=1):
             guard.cool_down(pause=n > 1 and (n - 1) % gpu.PAUSE_EVERY == 0)
             result, about = asker.ask(key, data.texts[key])
+            result.provenance.prompt_version = identity["prompt_version"]
             _line(out, result.model_dump_json())
             _line(about_out, json.dumps(about))
             # no content of the report or of the answer on the screen
@@ -317,6 +334,11 @@ def _last_readings(directory: Path) -> str:
     return f"{lines[-1]} ({logs[-1].name})" if lines else "brak"
 
 
+def _label(run: Run) -> str:
+    text = f"przebieg {run.repeat}"
+    return text if run.prompt == CURRENT else f"{text}, prompt {run.prompt}"
+
+
 def estimate(stage: str, data_root: Path, paths: Paths) -> None:
     """--dry-run: what is left."""
     total = 0
@@ -324,7 +346,7 @@ def estimate(stage: str, data_root: Path, paths: Paths) -> None:
         data = datasets.load(run.dataset, data_root)
         left = len(data.gold) - len(answers(run, paths).keys() & data.gold.keys())
         total += left
-        print(f"{run.model.label:12} {run.dataset:15} przebieg {run.repeat}: {left} opisów")
+        print(f"{run.model.label:12} {run.dataset:15} {_label(run)}: {left} opisów")
     print(f"Razem {total} opisów ({platform.node()})")
 
 

@@ -101,6 +101,34 @@ python -m workers.extraction experiment baseline-ocr --input data/reports --note
 - **Decision:** kept / reverted – why
 -->
 
+### `prompt-v9` – 2026-12-15 (iteration 1 of the study, no model run yet)
+
+- **Hypothesis:** after the rules the largest error left is a missed lesion. Qwen3 does not list
+  groups of microcalcifications (s005, s105), and all three models put separate lesions of one
+  breast into one (s016, s902, s907). Examples can show this; a rule cannot repair it.
+- **Change:** two new invented examples instead of one: (1) mammography without a header and USG,
+  two lesions of one breast, one of them joined with the mammography in words, nodes of both
+  examinations; (2) two groups of microcalcifications, normal nodes, a conclusion in one sentence.
+  The instructions are still those of v6.
+- **Checked:** no shared 7-word sequence with any set (counts only). Three examples were tried on
+  the tokenizers first: with Bielik they left 1423 of the 8192 tokens for the answer, while its
+  longest one took about 1700.
+- **Result:** not measured. Run: `study-run --stage tuning` (39 reports, three models).
+
+### `rules-v1` – 2026-12-15 (saved answers of the baseline, no model run)
+
+- **Hypothesis:** many errors of the baseline repeat and can be repaired from the text of the report.
+- **Change:** 15 rules in `structuring/postprocess.py`; each docstring names its reports. Errors were
+  read only on the 20 read reports of `synthetic_dev`, for all three models.
+- **Result** (`study-rules`, mean `field_accuracy` of the three models): 39 reports 0.496 → 0.721;
+  15 check reports 0.483 → 0.782; `real_dev` 0.382 → 0.572; `synthetic_v1` 0.489 → 0.731. On the 39:
+  Qwen3 0.558 → 0.737, Bielik 0.477 → 0.744, Gemma 0.454 → 0.681. No rule lowers the mean of any
+  group.
+- **Below 0.005 on the 39 reports:** `puste_wartosci` (0.003), `jednostki` (0.002),
+  `lokalizacja_bez_godziny` (0.003), `polaczenie` (0: its field is not counted).
+- **Decision:** open. The set as a whole is far above the threshold of the protocol (0.028, the
+  noise of Gemma 3), but taken one by one only `badania` and `prawidlowe_wezly` are.
+
 ### `prompt-v8` – 2026-12-14 (no model run yet)
 
 - **Why:** the old few-shot example shared 33 distinct 7-word sequences with the hospital reports

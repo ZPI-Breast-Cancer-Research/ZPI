@@ -16,7 +16,7 @@ from .orientation import OrientationDetector, get_orientation_detector, make_upr
 from .schema import ExtractionResult, Provenance, llm_json_schema
 from .structuring.checks import check_extraction
 from .structuring.parsing import parse_response
-from .structuring.prompting import PROMPT_VERSION, Example, build_messages
+from .structuring.prompting import FEW_SHOT, PROMPT_VERSION, Example, build_messages
 
 MAX_ATTEMPTS = 2
 
@@ -33,14 +33,16 @@ class Extractor:
         ocr_lang: str = "pl",
         orientation: str = "paddle",
         ocr_options: dict[str, Any] | None = None,
-        few_shot: int = 1,
+        few_shot: int = FEW_SHOT,
         examples: list[Example] | None = None,
+        system: str | None = None,
         structured_output: bool = True,
         log: Callable[[str], None] | None = None,
     ):
         self.llm = llm
         # the examples of an extraction version; None: the first ``few_shot`` example files
         self.examples = examples
+        self.system = system  # None: the current instructions
         # passed to the engine as they are, e.g. {"unwarp": True} for PaddleOCR
         self._ocr_options = dict(ocr_options or {})
         self.few_shot = len(examples) if examples is not None else few_shot
@@ -112,6 +114,7 @@ class Extractor:
             source=source,
             few_shot=self.few_shot,
             examples=self.examples,
+            system=self.system,
             structured_output=self.structured_output,
         )
 
@@ -153,7 +156,7 @@ def extract_from_images(
     *,
     orientation: OrientationDetector | None = None,
     source: str | None = None,
-    few_shot: int = 1,
+    few_shot: int = FEW_SHOT,
     examples: list[Example] | None = None,
     structured_output: bool = True,
 ) -> ExtractionResult:
@@ -182,8 +185,9 @@ def extract_from_text(
     llm: LLMClient,
     *,
     source: str = "text",
-    few_shot: int = 1,
+    few_shot: int = FEW_SHOT,
     examples: list[Example] | None = None,
+    system: str | None = None,
     structured_output: bool = True,
 ) -> ExtractionResult:
     if examples is not None:
@@ -195,7 +199,7 @@ def extract_from_text(
         error = "Empty report text (did OCR read nothing?)"
         return _error_result(source, error, text, provenance())
 
-    messages = build_messages(text, few_shot=few_shot, examples=examples)
+    messages = build_messages(text, few_shot=few_shot, examples=examples, system=system)
     schema = llm_json_schema() if structured_output else None
     llm_seconds = 0.0
     last_error = ""

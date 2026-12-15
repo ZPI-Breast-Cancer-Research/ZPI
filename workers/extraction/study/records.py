@@ -12,7 +12,7 @@ from ..schema import EkstrakcjaBadania, ExtractionResult
 from ..structuring.checks import check_extraction
 from ..structuring.postprocess import apply_rules
 from . import datasets
-from .plan import Run
+from .plan import CURRENT, Run
 
 if TYPE_CHECKING:
     from .runner import Paths
@@ -20,6 +20,8 @@ if TYPE_CHECKING:
 # gold, found and paired: an item that was not paired is missed or spurious as a whole
 ENTITIES = ("zmiany", "obserwacje", "wezly")
 CATEGORIES = ("0", "1", "2", "3", "4", "4a", "4b", "4c", "5", "6")
+# enough for field_accuracy, for each rule left out
+ACCURACY = ("correct", "wrong", "missed", "spurious", "unpaired")
 SIDES = ("zmiana.strona", "wezel.strona")
 VERSION_FILE = Path(__file__).parents[1] / "VERSION.json"  # in the package, which has no git
 BIRADS = re.compile(
@@ -34,7 +36,15 @@ def code_state() -> dict[str, Any]:
     return state
 
 
-def save(run: Run, data: datasets.Dataset, paths: "Paths", *, trial: bool) -> None:
+def save(
+    run: Run,
+    data: datasets.Dataset,
+    paths: "Paths",
+    *,
+    trial: bool,
+    rules: tuple[str, ...] = (),
+) -> None:
+    """The answers as they are and, for the current prompt, once more corrected by ``rules``."""
     from . import runner
 
     answers = runner.answers(run, paths)
@@ -42,24 +52,38 @@ def save(run: Run, data: datasets.Dataset, paths: "Paths", *, trial: bool) -> No
         return
     meta = runner._meta(run, paths)
     about = runner.about(run, paths)
-    documents = {
-        key: {**counts(data, key, answers[key]), **{
-            k: about.get(key, {}).get(k) for k in ("throttled", "heat_retries", "restarts")}}
-        for key in data.gold
-    }  # fmt: skip
+    paths.runs.mkdir(parents=True, exist_ok=True)
+
+    def scored(names: tuple[str, ...]) -> dict[str, Any]:
+        return {
+            key: {**counts(data, key, answers[key], names), **{
+                k: about.get(key, {}).get(k) for k in ("throttled", "heat_retries", "restarts")}}
+            for key in data.gold
+        }  # fmt: skip
+
     record = {
         "run": run.name,
         "model": run.model.key,
         "dataset": run.dataset,
         "repeat": run.repeat,
+        "prompt": run.prompt,
         "rules": [],
         "trial": trial,
         "file": run.model.file.path,
         **(meta or {}),
-        "documents": documents,
+        "documents": scored(()),
     }
-    paths.runs.mkdir(parents=True, exist_ok=True)
     runner._write_json(paths.runs / f"{run.name}.json", record)
+    if rules and run.prompt == CURRENT:
+        without = {
+            name: {
+                key: {k: d[k] for k in ACCURACY}
+                for key, d in scored(tuple(r for r in rules if r != name)).items()
+            }
+            for name in rules
+        }
+        corrected = {**record, "rules": list(rules), "documents": scored(rules), "without": without}
+        runner._write_json(paths.runs / f"{run.name}__reguly.json", corrected)
 
 
 def counts(

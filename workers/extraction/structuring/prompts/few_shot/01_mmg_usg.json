@@ -1,6 +1,6 @@
 {
-  "_comment": "Invented for the prompt, not based on any report. It shares no 7-word sequence with the data sets.",
-  "report": "MAMMOGRAFIA\nObie piersi o utkaniu włóknisto-gruczołowym, skóra niepogrubiała.\nStrona prawa: w kwadrancie dolno-wewnętrznym okrągły guzek o nieostrym obrysie, średnica około 14 mm.\nStrona lewa: guzków nie uwidoczniono.\nMikrozwapnienia: brak, obustronnie.\nW prawym dole pachowym pojedynczy podejrzany węzeł 16 mm, bez widocznej wnęki. Lewy dół pachowy wolny od zmian.\n\nUSG\nPrawa pierś, godzina 5, 4 cm od brodawki: guzek hipoechogeniczny, niejednorodny, obrys nieostry, 13 x 9 mm, leży 7 mm pod skórą.\nLewa pierś, godzina 10, 2 cm od brodawki: torbiel prosta, bezechowa, dobrze odgraniczona, 0,6 cm.\n\nWniosek: Podejrzany guzek piersi prawej, BI-RADS 4B. Wskazana biopsja gruboigłowa. Torbiel piersi lewej łagodna, BI-RADS 2.",
+  "_comment": "Invented for the prompt, not based on any report. It shares no 7-word sequence with the data sets. For: mammography without a header, two lesions of one breast kept apart, nodes of both examinations (s015, s016, s026, s902).",
+  "report": "Opis badania:\n+ usg\nUtkanie piersi skąpe, tłuszczowe.\nW kw górno-wewn lewej piersi owalne zagęszczenie, wym ok 18mm.\nMikrozwapnień brak.\nZarys skóry prawidłowy.\nDoły pachowe prawidłowe.\n\nW badaniu usg:\nLewa pierś, godz 11, 4cm od brodawki, gł 9mm - lity guz hipoechogeniczny, niejednorodny, o kątowych brzegach, 17x12mm, odpowiada zagęszczeniu z mammografii.\nLewa pierś, godz 4 - torbiel o gęstej treści, okrągła, 8mm.\nPrawa pierś bez ognisk.\nW lewym dole pachowym pojedynczy podejrzany węzeł 14mm, o zatartej wnęce.\nPrawy dół pachowy wolny.\n\nR. Podejrzany guz piersi lewej - BIRADS 4C - wskazana biopsja.\nTorbiel piersi lewej - BIRADS 3 - kontrola usg za pół roku.",
   "output": {
     "modalnosci": [
       "mammografia",
@@ -8,24 +8,24 @@
     ],
     "piersi": {
       "lewa": {
-        "budowa": "o utkaniu włóknisto-gruczołowym",
+        "budowa": "skąpe, tłuszczowe",
         "obrzek": null,
         "zwapnienia": null,
         "mikrozwapnienia": false,
         "zmiany_ogniskowe": true,
         "skora": {
-          "stan": "niepogrubiała",
+          "stan": "prawidłowy",
           "naciek": null
         }
       },
       "prawa": {
-        "budowa": "o utkaniu włóknisto-gruczołowym",
+        "budowa": "skąpe, tłuszczowe",
         "obrzek": null,
         "zwapnienia": null,
         "mikrozwapnienia": false,
-        "zmiany_ogniskowe": true,
+        "zmiany_ogniskowe": false,
         "skora": {
-          "stan": "niepogrubiała",
+          "stan": "prawidłowy",
           "naciek": null
         }
       }
@@ -33,94 +33,91 @@
     "zmiany": [
       {
         "id": 1,
-        "strona": "prawa",
-        "birads": "4b",
+        "strona": "lewa",
+        "birads": "4c",
         "obserwacje": [
           {
             "modalnosc": "mammografia",
             "lokalizacje": [
-              "kwadrancie dolno-wewnętrznym"
+              "kw górno-wewn"
             ],
             "godzina": null,
             "odleglosc_od_brodawki": null,
-            "typ": "guzek",
+            "typ": "zagęszczenie",
             "wymiary": {
               "wartosci": [
-                14
+                18
               ],
               "jednostka": "mm",
               "kwalifikator": "około"
             },
             "glebokosc": null,
-            "ksztalt": "okrągły",
-            "brzeg": "nieostry",
+            "ksztalt": "owalny",
+            "brzeg": null,
             "echogenicznosc": null,
             "jednorodnosc": null,
             "naciek_skory": null,
-            "cytat": "Strona prawa: w kwadrancie dolno-wewnętrznym okrągły guzek o nieostrym obrysie, średnica około 14 mm."
+            "cytat": "W kw górno-wewn lewej piersi owalne zagęszczenie, wym ok 18mm."
           },
           {
             "modalnosc": "usg",
             "lokalizacje": [],
-            "godzina": "5",
+            "godzina": "11",
             "odleglosc_od_brodawki": {
               "wartosc": 4,
               "jednostka": "cm"
             },
-            "typ": "guzek",
+            "typ": "lity guz",
             "wymiary": {
               "wartosci": [
-                13,
-                9
+                17,
+                12
               ],
               "jednostka": "mm",
               "kwalifikator": "dokładny"
             },
             "glebokosc": {
-              "wartosc": 7,
+              "wartosc": 9,
               "jednostka": "mm"
             },
             "ksztalt": null,
-            "brzeg": "nieostry",
+            "brzeg": "kątowy",
             "echogenicznosc": "hipoechogeniczna",
             "jednorodnosc": "niejednorodna",
             "naciek_skory": null,
-            "cytat": "Prawa pierś, godzina 5, 4 cm od brodawki: guzek hipoechogeniczny, niejednorodny, obrys nieostry, 13 x 9 mm, leży 7 mm pod skórą."
+            "cytat": "Lewa pierś, godz 11, 4cm od brodawki, gł 9mm - lity guz hipoechogeniczny, niejednorodny, o kątowych brzegach, 17x12mm, odpowiada zagęszczeniu z mammografii."
           }
         ],
         "polaczenie_obserwacji": {
-          "pewne": false,
-          "powod": "ta sama pierś i okolica, zbliżony wymiar"
+          "pewne": true,
+          "powod": "opis wprost łączy zmianę z mammografią"
         }
       },
       {
         "id": 2,
         "strona": "lewa",
-        "birads": "2",
+        "birads": "3",
         "obserwacje": [
           {
             "modalnosc": "usg",
             "lokalizacje": [],
-            "godzina": "10",
-            "odleglosc_od_brodawki": {
-              "wartosc": 2,
-              "jednostka": "cm"
-            },
-            "typ": "torbiel prosta",
+            "godzina": "4",
+            "odleglosc_od_brodawki": null,
+            "typ": "torbiel o gęstej treści",
             "wymiary": {
               "wartosci": [
-                0.6
+                8
               ],
-              "jednostka": "cm",
+              "jednostka": "mm",
               "kwalifikator": "dokładny"
             },
             "glebokosc": null,
-            "ksztalt": null,
-            "brzeg": "obwiedziony",
-            "echogenicznosc": "bezechowa",
+            "ksztalt": "okrągły",
+            "brzeg": null,
+            "echogenicznosc": null,
             "jednorodnosc": null,
             "naciek_skory": null,
-            "cytat": "Lewa pierś, godzina 10, 2 cm od brodawki: torbiel prosta, bezechowa, dobrze odgraniczona, 0,6 cm."
+            "cytat": "Lewa pierś, godz 4 - torbiel o gęstej treści, okrągła, 8mm."
           }
         ],
         "polaczenie_obserwacji": null
@@ -129,35 +126,45 @@
     "wezly": [
       {
         "modalnosc": "mammografia",
-        "strona": "prawa",
-        "okolica": "dół pachowy",
-        "liczba": "pojedynczy",
-        "wymiary": {
-          "wartosci": [
-            16
-          ],
-          "jednostka": "mm",
-          "kwalifikator": "dokładny"
-        },
-        "patologiczne": true,
-        "uwagi": "bez widocznej wnęki",
-        "cytat": "W prawym dole pachowym pojedynczy podejrzany węzeł 16 mm, bez widocznej wnęki."
-      },
-      {
-        "modalnosc": "mammografia",
-        "strona": "lewa",
+        "strona": "obustronnie",
         "okolica": "dół pachowy",
         "liczba": null,
         "wymiary": null,
         "patologiczne": false,
         "uwagi": null,
-        "cytat": "Lewy dół pachowy wolny od zmian."
+        "cytat": "Doły pachowe prawidłowe."
+      },
+      {
+        "modalnosc": "usg",
+        "strona": "lewa",
+        "okolica": "dół pachowy",
+        "liczba": "pojedynczy",
+        "wymiary": {
+          "wartosci": [
+            14
+          ],
+          "jednostka": "mm",
+          "kwalifikator": "dokładny"
+        },
+        "patologiczne": true,
+        "uwagi": "o zatartej wnęce",
+        "cytat": "W lewym dole pachowym pojedynczy podejrzany węzeł 14mm, o zatartej wnęce."
+      },
+      {
+        "modalnosc": "usg",
+        "strona": "prawa",
+        "okolica": "dół pachowy",
+        "liczba": null,
+        "wymiary": null,
+        "patologiczne": false,
+        "uwagi": null,
+        "cytat": "Prawy dół pachowy wolny."
       }
     ],
     "wniosek": {
-      "birads": "4b",
-      "tekst": "Podejrzany guzek piersi prawej",
-      "zalecenie": "biopsja gruboigłowa"
+      "birads": "4c",
+      "tekst": "Podejrzany guz piersi lewej",
+      "zalecenie": "wskazana biopsja"
     }
   }
 }

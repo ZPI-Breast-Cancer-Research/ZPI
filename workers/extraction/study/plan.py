@@ -76,23 +76,30 @@ TUNING = ("real_dev", "synthetic_dev", "synthetic_v1")
 TEST = ("real_test", "synthetic_test")
 
 
+CURRENT, REFERENCE = "current", "v8"  # prompts: the one of this code and study/prompt_v8.json
+
+
 @dataclass(frozen=True)
 class Run:
     model: Model
     dataset: str
     repeat: int
+    prompt: str = CURRENT
 
     @property
     def name(self) -> str:
-        return f"{self.model.key}__{self.dataset}__r{self.repeat}"
+        name = f"{self.model.key}__{self.dataset}__r{self.repeat}"
+        return name if self.prompt == CURRENT else f"{name}__{self.prompt}"
 
 
 def runs(stage: str) -> list[Run]:
     """In the order they are made: one model at a time, so each is loaded once."""
     if stage == "baseline":
         sets = [(d, 1) for d in TUNING] + [(d, r) for r in (2, 3) for d in TUNING[:2]]
-    elif stage == "final":
-        sets = [(d, 1) for d in TEST]
+    elif stage == "tuning":  # one iteration: a changed prompt
+        sets = [(d, 1) for d in TUNING[:2]]
+    elif stage == "final":  # the frozen prompt and the reference on the same reports
+        return [Run(m, d, 1, p) for m in MODELS for p in (CURRENT, REFERENCE) for d in TEST]
     else:
         raise StudyError(f"Unknown stage {stage!r}")
     return [Run(model, dataset, repeat) for model in MODELS for dataset, repeat in sets]

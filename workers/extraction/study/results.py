@@ -9,9 +9,8 @@ from typing import Any
 
 from ..evaluation.tracking import schema_sha
 from ..schema import SCHEMA_VERSION
-from ..structuring.postprocess import RULES
 from . import charts, datasets, quality, stats
-from .plan import MODELS, StudyError
+from .plan import CURRENT, MODELS, REFERENCE, TUNING, StudyError
 
 LABEL = {m.key: m.label for m in MODELS}
 PAIRS = list(combinations(LABEL, 2))
@@ -36,6 +35,33 @@ BASELINE = {
     "synthetic_v1": ("synthetic_v1",),
 }
 WHOLE = {"zmiany": "cała zmiana", "obserwacje": "cała obserwacja", "wezly": "cały węzeł"}
+# what a rule does and the reports of synthetic_dev that asked for it; for the report
+RULE_TEXT = {
+    "badania": ("rodzaj badania z nagłówków i z miejsca cytatu w opisie", "s003, s012"),
+    "puste_wartosci": ("słowa typu „brak” w polu tekstowym to brak wartości", "s007, s105"),
+    "cechy_nieopisane": (
+        "cecha, o której opis nie wspomina, jest pusta, a nie zaprzeczona",
+        "s001, s005, s016",
+    ),
+    "zmiany_pozorne": (
+        "zdanie o węzłach albo zaprzeczenie nie jest zmianą; powtórzenia są usuwane",
+        "s001, s026, s104, s105",
+    ),
+    "polaczenie": ("pewne połączenie tylko wtedy, gdy opis je podaje", "s008, s902"),
+    "ognisko_w_piersi": ("pierś ze zmianą ma zaznaczone zmiany ogniskowe", "s005, s015, s907"),
+    "cechy_z_cytatu": (
+        "kształt, brzeg, echogeniczność i odległości muszą wynikać z cytatu",
+        "s016, s101, s105",
+    ),
+    "jednostki": ("jednostka jest tą, która stoi przy liczbie", "s004"),
+    "lokalizacja_bez_godziny": ("godzina i odległość nie są lokalizacją", "s004, s012, s905"),
+    "wezly_z_cytatu": ("węzeł wymaga zdania o dołach pachowych", "s003, s007, s017"),
+    "strona_wezla": ("strona węzła ze zdania; obie strony razem to jeden wpis", "s004, s012"),
+    "prawidlowe_wezly": ("dopisuje pominięte prawidłowe węzły", "s001, s005, s026"),
+    "opis_wezla": ("jedna nazwa okolicy; prawidłowy węzeł bez uwag i liczby", "s001, s008"),
+    "birads_wniosku": ("najwyższa kategoria BI-RADS zapisana w opisie", "s004, s007, s107"),
+    "tekst_wniosku": ("tekst wniosku kończy się przed kategorią", "s003, s012, s020"),
+}
 AUTHORS = {"A": "GPT", "B": "Gemini", "C": "Claude"}
 
 
@@ -77,18 +103,34 @@ def with_interval(e: stats.Estimate, digits: int = 3, runs: str = "") -> Value:
 def compute(records: list[dict[str, Any]], data_root: Path, out: Path) -> Results:
     results = Results()
     _sets(results, data_root, out)
-    if records:
-        _conditions(results, records)
-        _noise(results, records)
-        _comparison(results, records, "B", BASELINE, out)
-        _baseline_tables(results, records, out)
-        if chosen := _comparison(results, records, "Q1", GROUPS, out):
-            _chosen(results, records, chosen, data_root, out)
+    asked = [r for r in records if not r["rules"]]
+    raw = [r for r in asked if _prompt(r) == CURRENT]
+    corrected = [r for r in records if r["rules"]]
+    if asked:
+        _conditions(results, asked)
+        # The baseline is the reference prompt; a tuning run alone stands in its place.
+        before = [r for r in asked if _prompt(r) == REFERENCE and r["dataset"] in TUNING] or raw
+        _noise(results, before)
+        _comparison(results, before, "B", BASELINE, out)
+        _baseline_tables(results, before, out)
+        # The frozen configuration is the prompt with its rules.
+        frozen = corrected or raw
+        chosen = _comparison(results, frozen, "Q1", GROUPS, out)
+        _prompt_and_rules(results, asked, corrected, chosen)
+        if chosen:
+            _chosen(results, frozen, chosen, data_root, out)
     return results
 
 
+def _prompt(record: dict[str, Any]) -> str:
+    # records from before 2026-12-15 have no such key
+    old = REFERENCE if record["identity"]["prompt_version"] == REFERENCE else CURRENT
+    return record.get("prompt", old)
+
+
 def require_one_prompt(records: list[dict[str, Any]]) -> None:
-    if len({r["identity"]["prompt_sha"] for r in records}) > 1:
+    found = {(_prompt(r), r["identity"]["prompt_sha"]) for r in records}
+    if len(found) > len({prompt for prompt, _ in found}):
         raise StudyError("Przebiegi mają różne prompty; przenieś stare wyniki w inne miejsce")
 
 
@@ -433,6 +475,68 @@ def _fields(documents: stats.Documents) -> list[tuple[str, list[int]]]:
     return sorted(wrong, key=lambda item: (-sum(item[1][1:]), item[0]))
 
 
+# ---- Q2: prompt and rules ------------------------------------------------------------------------
+
+
+def _prompt_and_rules(
+    results: Results,
+    asked: list[dict[str, Any]],
+    corrected: list[dict[str, Any]],
+    chosen: str | None,
+) -> None:
+    values, names = results.values, GROUPS["syn"]
+    current = _Runs([r for r in asked if _prompt(r) == CURRENT])
+    reference = _Runs([r for r in asked if _prompt(r) == REFERENCE])
+    ruled = _Runs(corrected)
+    effects, rows = {}, {}
+    for m in LABEL:
+        before, after = current.documents(m, names), ruled.documents(m, names)
+        for key, documents, source in (
+            ("v8", reference.documents(m, names), f"{_names([m], names)}__{REFERENCE}"),
+            ("prompt", before, _names([m], names)),
+            ("final", after, f"{_names([m], names)}__reguly"),
+        ):
+            if documents:
+                values[f"Q2.syn.{m}.{key}"] = with_interval(
+                    stats.estimate(documents, "field_accuracy"), runs=source
+                )
+        if not (before and after):
+            continue
+        effects[m] = stats.difference(after, before, "field_accuracy")
+        values[f"Q2.syn.{m}.reguly.diff"] = with_interval(effects[m])
+        if m == chosen:
+            values["Q2.syn.wybrany.reguly.diff"] = with_interval(effects[m])
+        record = ruled.by[m, names[0]]
+        results.tables["TR"] = Table(
+            ["Reguła", "Co poprawia", "Opisy, które ją uzasadniły"],
+            [[f"`{r}`", *RULE_TEXT[r]] for r in record["rules"]],
+        )
+        for rule, left in record["without"].items():
+            # the records of a rule left out hold only the counts of field_accuracy
+            full = {k: {**d, **left[k]} for k, d in record["documents"].items()}
+            effect = stats.difference(record["documents"], full, "field_accuracy")
+            rows.setdefault(rule, {})[m] = with_interval(effect).text
+    if rows:
+        results.tables["T3"] = Table(
+            ["Reguła (spadek po jej usunięciu)", *LABEL.values()],
+            [[f"`{rule}`", *(cells.get(m, "BRAK") for m in LABEL)] for rule, cells in rows.items()],
+        )
+    if len(effects) == len(LABEL):
+        better = [LABEL[m] for m, e in effects.items() if e.clear == 1]
+        worse = [LABEL[m] for m, e in effects.items() if e.clear == -1]
+        if len(better) == len(LABEL):
+            text = "Reguły zwiększyły dokładność wszystkich trzech modeli."
+        elif better or worse:
+            parts = [f"zwiększyły dokładność: {', '.join(better)}"] if better else []
+            parts += [f"zmniejszyły dokładność: {', '.join(worse)}"] if worse else []
+            text = f"Reguły {'; '.join(parts)}. Dla pozostałych modeli nie wykazaliśmy zmiany."
+            if len(better) + len(worse) == len(LABEL):
+                text = f"Reguły {'; '.join(parts)}."
+        else:
+            text = "Nie wykazaliśmy, że reguły zmieniły dokładność."
+        results.sentences["Q2"] = text
+
+
 # ---- the chosen model on the test set ------------------------------------------------------------
 
 
@@ -440,10 +544,6 @@ def _chosen(
     results: Results, records: list[dict[str, Any]], model: str, data_root: Path, out: Path
 ) -> None:
     runs, values = _Runs(records), results.values
-    for m in LABEL:
-        record = runs.by[m, "synthetic_test"]
-        if record["identity"]["prompt_version"] == "v8" and not RULES:
-            values[f"Q2.syn.{m}.v8"] = values[f"Q1.syn.{m}.field_accuracy"]
     for group in ("syn", "real"):
         if found := values.get(f"Q1.{group}.{model}.field_accuracy"):
             values[f"Q3.{group}.wybrany"] = found

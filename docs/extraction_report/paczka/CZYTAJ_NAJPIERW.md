@@ -33,7 +33,15 @@ Modele działają lokalnie. Internet jest potrzebny tylko do pobrania bibliotek 
    Linux: `bash uruchom.sh --limit 1 --out proba`. Powstanie `proba/raport/raport.md` z napisem, że to próba.
 4. Jeśli próba się udała, uruchom całość: `uruchom.bat` (Linux: `bash uruchom.sh`).
 
-To 441 pytań. Na laptopie z RTX 4050 zajęłyby około 5 godzin; na RTX 5090 powinno pójść dużo szybciej, ale tego nie mierzyliśmy.
+**Jeśli dostałeś paczkę do sprawdzenia nowego promptu** (strojenie), zamiast punktu 4 uruchom krótszy etap i zapisz wyniki w nowym folderze:
+
+```
+uruchom.bat --stage tuning --out wyniki-strojenie
+```
+
+To 117 pytań; na RTX 5090 powinno to zająć około 10 minut. Odeślij folder `wyniki-strojenie`. Reszta tej instrukcji opisuje pełny etap.
+
+Pełny etap to 441 pytań. Na laptopie z RTX 4050 zajęłyby około 5 godzin; na RTX 5090 powinno pójść dużo szybciej, ale tego nie mierzyliśmy.
 
 **Nie zmieniaj niczego w połowie** (karty, wersji LM Studio, plików). Wszystkie modele muszą działać w tych samych warunkach, inaczej nie da się ich porównać.
 

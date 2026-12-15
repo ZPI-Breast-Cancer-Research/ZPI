@@ -31,7 +31,7 @@ def test_defaults_without_environment():
     assert settings == Settings()
     assert settings.llm_allowed_hosts == DEFAULT_ALLOWED_HOSTS
     assert settings.llm_structured_output is True
-    assert settings.few_shot_examples == 1
+    assert settings.few_shot_examples == 2
 
 
 def test_environment_overrides_defaults(monkeypatch):
