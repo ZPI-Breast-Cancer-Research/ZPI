@@ -45,6 +45,23 @@ class Options:
     ignore_crashes: bool = False
 
 
+def rescore(data_root: Path, paths: Paths) -> int:
+    """New records from the saved answers of the tuning sets, after a change of the scoring."""
+    done = 0
+    sets: dict[str, datasets.Dataset] = {}
+    for run in runs("baseline"):
+        if not _answers_path(run, paths).exists():
+            continue
+        if run.dataset not in sets:
+            sets[run.dataset] = datasets.load(run.dataset, data_root)
+        if _left(run, sets, paths):
+            print(f"{run.name}: niepełny, pomijam")
+            continue
+        records.save(run, sets[run.dataset], paths, trial=False)
+        done += 1
+    return done
+
+
 def require_freeze(final: bool) -> None:
     """The test set is scored once, after prompt and rules are frozen."""
     if not final:

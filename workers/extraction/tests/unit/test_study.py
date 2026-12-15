@@ -348,6 +348,17 @@ def test_rules_are_scored_next_to_the_answers_as_they_are(tmp_path):
     assert ruled["without"]["badania"]["a"]["wrong"] == 0
 
 
+def test_rescoring_needs_no_model_and_skips_unfinished_runs(tmp_path, monkeypatch):
+    paths = runner.Paths(tmp_path, tmp_path / "runs", tmp_path / "report")
+    whole, part = Run(MODEL, "synthetic_dev", 1), Run(MODEL, "synthetic_dev", 2)
+    for run, keys in ((whole, "ab"), (part, "a")):
+        a, _ = asker(tmp_path, Extractor(*map(answer, keys)))
+        runner._make(run, dataset(*keys), common(), a, paths)
+    monkeypatch.setattr(datasets, "load", lambda name, root: dataset("a", "b"))
+    assert runner.rescore(tmp_path, paths) == 1
+    assert [p.name for p in (tmp_path / "runs").iterdir()] == [f"{whole.name}.json"]
+
+
 def record(model, dataset, documents, prompt="current", rules=(), **more):
     return {"model": model, "dataset": dataset, "repeat": 1, "prompt": prompt,
             "rules": list(rules), "documents": documents,

@@ -251,6 +251,13 @@ def cmd_study_report(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_study_rescore(args: argparse.Namespace, settings: Settings) -> int:
+    from .study import runner
+
+    print(f"Przeliczone przebiegi: {runner.rescore(args.data_root, _study_paths(args))}")
+    return cmd_study_report(args, settings)
+
+
 def cmd_study_rules(args: argparse.Namespace, settings: Settings) -> int:
     from .study import rules
 
@@ -490,6 +497,11 @@ def _build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("study-report", parents=[study], help="fill the report, without the models")
     p.add_argument("--check", action="store_true", help="list the places without a result")
     p.set_defaults(handler=cmd_study_report)
+
+    p = sub.add_parser(
+        "study-rescore", parents=[study], help="score the saved tuning answers again, then report"
+    )
+    p.set_defaults(handler=cmd_study_rescore)
 
     p = sub.add_parser(
         "study-rules", parents=[study], help="what each rule gives on the saved tuning answers"

@@ -71,6 +71,7 @@ def save(
         "trial": trial,
         "file": run.model.file.path,
         **(meta or {}),
+        "scored_by": code_state(),  # "code" is the one that asked the model
         "documents": scored(()),
     }
     runner._write_json(paths.runs / f"{run.name}.json", record)

@@ -1,6 +1,6 @@
 import pytest
 
-from workers.extraction.evaluation.comparison import Comparison, lesion_type
+from workers.extraction.evaluation.comparison import Comparison, lesion_type, place
 from workers.extraction.evaluation.scores import EntityScore, FieldScore
 from workers.extraction.schema import (
     Jednostka,
@@ -229,3 +229,17 @@ def test_link_certainty_listed_but_not_pooled():
     assert report.group_score().wrong == 0
     assert report.group_score("zmiana").wrong == 0
     assert doc.wrong == 0
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("w kwadrancie górnym", "kwadrancie gornym"),
+        ("Na granicy kwadrantów", "granicy kwadrantow"),
+        ("kwadrant górny", "kwadrant gorny"),
+        ("za brodawką", "za brodawka"),
+        ("wewnętrznie", "wewnetrznie"),
+    ],
+)
+def test_place_drops_only_an_empty_preposition(text, expected):
+    assert place(text) == expected

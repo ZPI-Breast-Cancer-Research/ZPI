@@ -89,8 +89,8 @@ class Comparison:
         prefix = f"obserwacja.{gold.modalnosc}"
         self._compare_field(
             f"{prefix}.lokalizacje",
-            {fold(x) for x in gold.lokalizacje} or None,
-            {fold(x) for x in pred.lokalizacje} or None,
+            {place(x) for x in gold.lokalizacje} or None,
+            {place(x) for x in pred.lokalizacje} or None,
         )
         self._compare_field(f"{prefix}.typ", lesion_type(gold.typ), lesion_type(pred.typ))
         for name in OBS_EXACT:
@@ -203,6 +203,16 @@ def filled_fields(item: Any) -> int:
     else:
         alone._node(item, Wezel.model_construct(strona=None, okolica=None))
     return alone.report.group_score().missed + alone.report.unpaired.missed
+
+
+def place(text: str) -> str:
+    """A location without the preposition in front: the gold copies it with and without one.
+
+    EXAMPLE:
+        place("w kwadrancie górnym")  -> "kwadrancie gornym"
+        place("za brodawką")          -> "za brodawka"  (this one carries meaning)
+    """
+    return re.sub(r"^(?:we?|na) ", "", fold(text))
 
 
 def lesion_type(text: str | None) -> str | None:

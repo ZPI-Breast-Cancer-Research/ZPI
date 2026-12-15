@@ -101,6 +101,18 @@ python -m workers.extraction experiment baseline-ocr --input data/reports --note
 - **Decision:** kept / reverted – why
 -->
 
+### `scoring-places` – 2026-12-15 (scoring change, no model run)
+
+- **Why:** the gold of the tuning sets copies a location with „w” or „na” in front (34 times) and
+  without (36 times), so a right answer was often counted as wrong.
+- **Change:** `place()` in `evaluation/comparison.py` drops a leading „w”, „we” or „na”. All 21 runs
+  of the baseline were scored again from their saved answers (`study-rescore`).
+- **Result:** baseline on 69 reports: Qwen3 0.519 → 0.524, Bielik 0.472 → 0.476, Gemma 0.486 →
+  0.488. With the rules, mean of the three models: 39 reports 0.502 → 0.730, 15 check reports
+  0.492 → 0.796, `real_dev` 0.382 → 0.574, `synthetic_v1` 0.489 → 0.732. The scores in the entries
+  below are from before this change.
+- **Decision:** kept (author of the project).
+
 ### `prompt-v9` – 2026-12-15 (iteration 1 of the study, no model run yet)
 
 - **Hypothesis:** after the rules the largest error left is a missed lesion. Qwen3 does not list
@@ -126,8 +138,9 @@ python -m workers.extraction experiment baseline-ocr --input data/reports --note
   group.
 - **Below 0.005 on the 39 reports:** `puste_wartosci` (0.003), `jednostki` (0.002),
   `lokalizacja_bez_godziny` (0.003), `polaczenie` (0: its field is not counted).
-- **Decision:** open. The set as a whole is far above the threshold of the protocol (0.028, the
-  noise of Gemma 3), but taken one by one only `badania` and `prawidlowe_wezly` are.
+- **Decision:** kept, all 15 as one change (author of the project, 2026-12-15). The set is far above
+  the threshold of the protocol (0.028, the noise of Gemma 3); taken one by one, only `badania` and
+  `prawidlowe_wezly` are. See "Changes to the protocol".
 
 ### `prompt-v8` – 2026-12-14 (no model run yet)
 
